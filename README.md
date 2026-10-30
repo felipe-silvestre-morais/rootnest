@@ -51,7 +51,7 @@ A parent-led learning web app for children aged **3–13**. Parents find short, 
 | Files | Any S3-compatible store (SeaweedFS locally, AWS S3 possible) |
 | Rendering | Sharp and pdf-lib, with bundled fonts and no Chromium |
 | Tests | Vitest and Playwright with axe accessibility checks |
-| CI | GitHub Actions (checks, database, build, browser tests and container build; no deployment) |
+| CI | GitHub Actions runs the unit tests only; no deployment |
 
 ## Project layout
 
@@ -211,7 +211,7 @@ docker run --rm -p 127.0.0.1:3001:3000 --name rootnest-preview rootnest:local
 
 Open [http://127.0.0.1:3001](http://127.0.0.1:3001). The non-root container contains standalone Next.js output. Supply account/database runtime environment variables through your chosen secret management system. Do not bake secrets into an image.
 
-The GitHub Actions workflow performs checks, a real database readiness query, production build, browser tests and a container build. It has no deployment credentials and does not deploy. It runs on pushes to this repository.
+The GitHub Actions workflow runs the unit tests on pull requests and pushes to `main`. It has no deployment credentials and does not deploy. Run the integration and browser tests locally, as described in [Checks](#checks).
 
 ## Product and architecture records
 

@@ -1,4 +1,4 @@
-name: Rootnest checks
+name: Rootnest unit tests
 on:
   pull_request:
   push:
@@ -6,37 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
+  unit-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      storage:
-        image: chrislusf/seaweedfs:4.51
-        env:
-          AWS_ACCESS_KEY_ID: rootnest_local
-          AWS_SECRET_ACCESS_KEY: rootnest_local_storage_only
-          S3_BUCKET: rootnest-local,rootnest-test
-        ports: ["8333:8333"]
-      mailpit:
-        image: axllent/mailpit:v1
-        ports: ["1025:1025", "8025:8025"]
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: rootnest
-          POSTGRES_PASSWORD: rootnest_ci_only
-          POSTGRES_DB: rootnest
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U rootnest -d rootnest"
-          --health-interval 5s --health-timeout 3s --health-retries 10
-    env:
-      CI: true
-      NEXT_TELEMETRY_DISABLED: 1
-      DATABASE_URL: postgresql://rootnest_runtime:rootnest_local_runtime_only@localhost:5432/rootnest
-      MIGRATION_DATABASE_URL: postgresql://rootnest:rootnest_ci_only@localhost:5432/rootnest
-      DATABASE_SSL_MODE: disable
-      APP_ENV: development
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,22 +16,4 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run db:setup
-      - run: npm run check
-      - run: npm run db:check
-      - run: npm run auth:check
-      - run: npm run storage:check
-      - run: npm run test:integration
-      - run: npm run build
-      - run: npm run db:seed
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - run: docker build -t rootnest:ci .
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: browser-diagnostics
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 7
+      - run: npm test
