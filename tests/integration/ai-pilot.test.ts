@@ -1,0 +1,128 @@
+import {randomUUID} from 'node:crypto';
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {createPool} from '@/server/db/connection';
+import {createObjectStore} from '@/server/media/store';
+import {cleanupMedia} from '@/server/media/service';
+import {withContentActor} from '@/server/db/content-context';
+import {getLesson} from '@/server/authoring/service';
+import {readAiConfig} from '@/config/ai';
+import {createFakeProvider} from '@/server/ai/fake';
+import {processRequest} from '@/server/ai/pipeline';
+import {runQueuedRequests} from '@/server/ai/worker';
+import {SAFETY_PROMPT} from '@/server/ai/prompts';
+import {createGenerationRequest,getGenerationRequest,evaluateGenerationRequest,resumeGenerationRequest,setPilotPaused,pilotOverview,exportPilotCsv} from '@/server/ai/service';
+import type {AiProvider} from '@/server/ai/provider';
+
+if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
+const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
+const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
+const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const admin=`ai-admin-${randomUUID()}`,parent=`ai-parent-${randomUUID()}`;
+const config=readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake',AI_PILOT_ENABLED:'true',AI_PILOT_MONTHLY_BUDGET_USD:'1000',AI_REQUEST_MAX_USD:'50'});
+const ctx=(overrides:Partial<typeof config>={},provider:AiProvider=createFakeProvider())=>({pool,store,provider,config:{...config,...overrides}});
+let topicId:string;
+const request=(notes='',pageCount:1|2=1)=>createGenerationRequest(pool,admin,config,{topicId,ageMin:6,ageMax:9,pageCount,goal:'Recognise circles and squares around the home',activityStyle:'hands-on',notes});
+const trace=(id:string)=>getGenerationRequest(pool,admin,id);
+
+beforeAll(async()=>{
+  for(const id of [admin,parent]) await owner.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$1,$2,true)',[id,`${id}@example.test`]);
+  await owner.query("UPDATE app_profile SET role='admin' WHERE user_id=$1",[admin]);
+  await owner.query("INSERT INTO subject(id,name) VALUES('ai-test','AI test maths') ON CONFLICT DO NOTHING");
+  topicId=(await owner.query("INSERT INTO topic(subject_id,slug,title) VALUES('ai-test',$1,'Shapes') RETURNING id",[randomUUID()])).rows[0].id;
+});
+afterAll(async()=>{
+  await owner.query('UPDATE ai_pilot_control SET paused=false');
+  await owner.query('DELETE FROM generation_request WHERE owner_id=$1',[admin]);
+  await owner.query('DELETE FROM auth_user WHERE id=ANY($1)',[[admin,parent]]);
+  await cleanupMedia(pool,store);
+  if(topicId) await owner.query('DELETE FROM topic WHERE id=$1',[topicId]);
+  await pool.end();await owner.end();store.close();
+});
+
+describe('admin AI pilot pipeline',()=>{
+  it('plans, generates, reviews with one regeneration and saves a private AI draft with a full trace',async()=>{
+    const {id}=await request('fake:revise',2);
+    expect(await runQueuedRequests(ctx(),1)).toBe(1);
+    const {request:done,attempts}=await trace(id);
+    expect(done.status).toBe('ready_for_review');expect(done.outcome).toMatch(/2 regenerated after review/);
+    const stages=attempts.map(a=>`${a.stage}${a.page_number??''}.${a.iteration}`);
+    expect(stages).toEqual(['input_moderation.1','plan.1','plan_moderation.1','page_image1.1','image_moderation1.1','image_review1.1','page_image1.2','image_moderation1.2','image_review1.2','page_image2.1','image_moderation2.1','image_review2.1','page_image2.2','image_moderation2.2','image_review2.2']);
+    expect(attempts.every(a=>a.status==='succeeded'&&a.prompt_version&&a.provider_request_id&&a.latency_ms!==null)).toBe(true);
+    const plan=attempts.find(a=>a.stage==='plan')!,image=attempts.find(a=>a.stage==='page_image')!,review=attempts.find(a=>a.stage==='image_review')!;
+    expect(plan.system_prompt).toContain(SAFETY_PROMPT);expect(image.user_prompt).toContain(SAFETY_PROMPT);expect(review.system_prompt).toContain(SAFETY_PROMPT);
+    expect(plan.response.lesson.title).toBeTruthy();expect(image.asset_id).toBeTruthy();expect(review.response.verdict).toBe('revise');
+    expect(attempts.find(a=>a.stage==='page_image'&&a.iteration===2)!.user_prompt).toContain('Spell the heading exactly');
+    expect(image.cost).toBeGreaterThan(0);expect(image.image_output_tokens).toBe(1600);expect(image.cost_basis).toBe('reported');
+    expect(done.cost).toBeCloseTo(attempts.reduce((sum,a)=>sum+(a.cost??0),0),5);
+    const lesson=await getLesson(pool,admin,done.revision_id);
+    expect(lesson.origin).toBe('ai');expect(lesson.aiRequestId).toBe(id);expect(lesson.status).toBe('draft');
+    expect(lesson.document.pages.map(page=>page.assetId)).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));
+    expect(lesson.document.answers.length).toBeGreaterThan(0);expect(lesson.document.parentGuidance).toBeTruthy();
+    await evaluateGenerationRequest(pool,admin,id,{rating:4,usable:true,notes:'Good start'});
+    const overview=await pilotOverview(pool,admin,config);
+    expect(overview.stats.evaluated).toBeGreaterThan(0);expect(overview.monthSpend).toBeGreaterThan(0);
+  });
+  it('blocks unsafe input before any paid generation',async()=>{
+    const {id}=await request('fake:unsafe');await processRequest(ctx(),id,admin);
+    const {request:done,attempts}=await trace(id);
+    expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/violence/);
+    expect(attempts.map(a=>a.stage)).toEqual(['input_moderation']);
+  });
+  it('blocks refusals and safety rejections from the reviewer',async()=>{
+    const refused=await request('fake:refuse');await processRequest(ctx(),refused.id,admin);
+    expect((await trace(refused.id)).request.status).toBe('blocked');
+    const rejected=await request('fake:reject');await processRequest(ctx(),rejected.id,admin);
+    const {request:done}=await trace(rejected.id);
+    expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/safety/);expect(done.revision_id).toBeNull();
+  });
+  it('stops before a call that would exceed the request limit or monthly budget',async()=>{
+    const {id}=await request();await processRequest(ctx({requestMaxUsd:0.001}),id,admin);
+    const {request:done,attempts}=await trace(id);
+    expect(done.status).toBe('budget_stopped');expect(attempts.map(a=>a.stage)).toEqual(['input_moderation']);
+    await processRequest(ctx({monthlyBudgetUsd:0}),id,admin);
+    expect((await trace(id)).request.outcome).toMatch(/month/);
+  });
+  it('retries rate limits and resumes from checkpoints without repeating paid stages',async()=>{
+    let crash=true;const fake=createFakeProvider();
+    const flaky:AiProvider={...fake,name:'fake',async image(call){if(crash){crash=false;throw new Error('worker crashed');}return fake.image(call);}};
+    const {id}=await request('fake:error');
+    await processRequest(ctx({},flaky),id,admin);
+    expect((await trace(id)).request.status).toBe('failed');
+    await resumeGenerationRequest(pool,admin,id);
+    await processRequest(ctx({},flaky),id,admin);
+    const {request:done,attempts}=await trace(id);
+    expect(done.status).toBe('ready_for_review');
+    expect(attempts.filter(a=>a.stage==='plan')).toHaveLength(1);
+    const images=attempts.filter(a=>a.stage==='page_image');
+    expect(images.map(a=>[a.try_number,a.status])).toEqual([[1,'failed'],[1,'failed'],[2,'succeeded']]);
+    expect(images[1].error).toBe('Rate limited.');
+  });
+  it('settles calls abandoned by a stopped worker as uncertain at their estimate',async()=>{
+    const {id}=await request();
+    await owner.query("INSERT INTO generation_attempt(request_id,stage,provider,model,prompt_version,estimated_usd) VALUES($1,'plan','fake','gpt-5-mini','test',0.02)",[id]);
+    await processRequest(ctx(),id,admin);
+    const abandoned=(await trace(id)).attempts.find(a=>a.prompt_version==='test')!;
+    expect(abandoned).toMatchObject({status:'uncertain',cost:0.02,cost_basis:'estimated'});
+  });
+  it('honours the pause switch and the global off switch',async()=>{
+    await setPilotPaused(pool,admin,true);
+    await expect(request()).rejects.toMatchObject({status:409});
+    const {id}=(await owner.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version) SELECT owner_id,input,provider,prompt_version FROM generation_request WHERE owner_id=$1 LIMIT 1 RETURNING id",[admin])).rows[0];
+    expect(await runQueuedRequests(ctx(),1)).toBe(0);
+    await setPilotPaused(pool,admin,false);
+    expect(await runQueuedRequests(ctx({enabled:false}),1)).toBe(0);
+    await expect(createGenerationRequest(pool,admin,{...config,enabled:false},{topicId,ageMin:6,ageMax:9,pageCount:1,goal:'Count to ten together',activityStyle:'quiz',notes:''})).rejects.toMatchObject({status:503});
+    expect(await runQueuedRequests(ctx(),1)).toBe(1);
+    expect((await trace(id)).request.status).toBe('ready_for_review');
+  });
+  it('keeps requests and traces admin-only and exports analysable CSV',async()=>{
+    await expect(createGenerationRequest(pool,parent,config,{topicId,ageMin:6,ageMax:9,pageCount:1,goal:'Count to ten together',activityStyle:'quiz',notes:''})).rejects.toMatchObject({status:403});
+    expect((await withContentActor(pool,parent,client=>client.query('SELECT * FROM generation_attempt'))).rowCount).toBe(0);
+    expect((await withContentActor(pool,null,client=>client.query('SELECT * FROM generation_request'))).rowCount).toBe(0);
+    await expect(getGenerationRequest(pool,parent,randomUUID())).rejects.toMatchObject({status:403});
+    const {id}=await request('=HYPERLINK("x")');await processRequest(ctx(),id,admin);
+    const requests=await exportPilotCsv(pool,admin,'requests'),attempts=await exportPilotCsv(pool,admin,'attempts');
+    expect(requests.split('\r\n')[0]).toContain('total_cost_usd');expect(requests).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(attempts.split('\r\n')[0]).toContain('user_prompt');expect(attempts).toContain('image_review');
+  });
+});

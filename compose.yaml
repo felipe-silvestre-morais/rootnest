@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: rootnest
+      POSTGRES_PASSWORD: rootnest_local_only
+      POSTGRES_DB: rootnest
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rootnest -d rootnest"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  mailpit:
+    image: axllent/mailpit:v1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+  storage:
+    image: chrislusf/seaweedfs:4.51
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: rootnest_local
+      AWS_SECRET_ACCESS_KEY: rootnest_local_storage_only
+      S3_BUCKET: rootnest-local,rootnest-test
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - storage_data:/data
+volumes:
+  postgres_data:
+  storage_data:

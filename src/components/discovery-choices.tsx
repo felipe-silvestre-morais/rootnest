@@ -1,0 +1,192 @@
+import Link from "next/link";
+import { BadgeCheck, Check, Search, Sparkles, Users, X } from "lucide-react";
+import { SubjectCarousel } from "./subject-carousel";
+import { lessonTypes } from "@/features/authoring/document";
+import { ages, catalogueHref, difficulties, hasFilters, timeBands, type CatalogueFilters, type MadeBy } from "@/features/catalogue/filters";
+
+import { artFor, type ArtKey } from "@/features/subjects/illustrations";
+// The subject illustration library (src/features/subjects/illustrations.ts); admins choose one per subject.
+export { artFor };
+
+export function SubjectArt({ subject }: { subject: ArtKey }) {
+  return <svg viewBox="0 0 120 96" fill="none" aria-hidden="true" className="subject-art">
+    {subject === "all" && <>
+      <rect x="19" y="24" width="43" height="54" rx="9" fill="#ffab90" transform="rotate(-12 19 24)" />
+      <rect x="63" y="13" width="41" height="57" rx="9" fill="#b5a0ee" transform="rotate(12 63 13)" />
+      <path d="m59 25 8 16 18 2-13 12 3 18-16-9-16 9 3-18-13-12 18-2Z" fill="#ffdc71" stroke="#be8f2c" strokeWidth="2" strokeLinejoin="round" />
+      <path d="m23 13 3 6m-11 0 5 1m80 61 5 4" stroke="#4057d6" strokeWidth="3" strokeLinecap="round" />
+    </>}
+    {subject === "Maths" && <>
+      <rect x="21" y="14" width="78" height="68" rx="11" fill="#fff9ed" stroke="#c66a50" strokeWidth="3" />
+      {[32, 48, 64].map(y => <path key={y} d={`M30 ${y}h60`} stroke="#cfaa8f" strokeWidth="3" />)}
+      {[39, 55, 71].map(x => <rect key={x} x={x-5} y="23" width="11" height="18" rx="5" fill="#ed947a" />)}
+      {[46, 62].map(x => <rect key={x} x={x-5} y="39" width="11" height="18" rx="5" fill="#7e8bea" />)}
+      <rect x="66" y="55" width="11" height="18" rx="5" fill="#e3b64a" />
+    </>}
+    {subject === "Geography" && <>
+      <circle cx="60" cy="44" r="31" fill="#92baf0" stroke="#465bb8" strokeWidth="2.5" />
+      <path d="m43 19 18 6 3 12-11 10-11-4-10 7-3-10Zm21 29 18-6 7 12-14 16-7 5-5-13Z" fill="#ffe18e" stroke="#465bb8" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M98 40c0 23-17 40-38 40-12 0-23-5-31-14M60 81v8m-17 0h34" stroke="#465bb8" strokeWidth="3" strokeLinecap="round" />
+    </>}
+    {subject === "History" && <>
+      <path d="M32 13h56m-56 70h56M38 14c0 22 4 24 22 34-18 10-22 12-22 34m44-68c0 22-4 24-22 34 18 10 22 12 22 34" fill="#fff7e5" stroke="#a8783c" strokeWidth="3" strokeLinecap="round" />
+      <path d="M44 28h32c-3 8-8 12-16 16-8-4-13-8-16-16Zm-1 48c4-9 10-15 17-18 7 3 13 9 17 18Z" fill="#edc66b" />
+      <path d="M60 47v9m-39-31 4 4m0-4-4 4m77 32 3 3m0-3-3 3" stroke="#a8783c" strokeWidth="2" strokeLinecap="round" />
+    </>}
+    {subject === "Art" && <>
+      <path d="M61 14c-26-3-44 14-44 35 0 23 23 36 45 34 13-1 13-12 5-16-7-4-4-12 5-11 18 3 31 0 31-13 0-16-20-27-42-29Z" fill="#ffe1bf" stroke="#bc7c52" strokeWidth="2.5" />
+      <circle cx="39" cy="36" r="7" fill="#ef977c" /><circle cx="60" cy="28" r="7" fill="#e9c45f" /><circle cx="82" cy="35" r="7" fill="#92acd9" /><circle cx="32" cy="58" r="7" fill="#ae94da" />
+      <path d="m77 68 24-48c2-4 8-1 6 3L85 72Z" fill="#9b8adb" stroke="#6e59a0" strokeWidth="2" strokeLinejoin="round" />
+      <path d="m77 68 8 4c-1 11-6 14-14 13 6-4 1-10 6-17Z" fill="#e78f77" stroke="#ad6b54" strokeWidth="2" />
+    </>}
+    {subject === "Bible" && <>
+      <path d="M32 15h58v65H32c-9 0-12-8-12-15V27c0-8 4-12 12-12Z" fill="#aa98dd" stroke="#6e559e" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M32 15v53m0 0h58v13H32c-13 0-13-13 0-13Z" fill="#fff9e7" stroke="#6e559e" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M61 28v27m-10-17h20" stroke="#fff2c0" strokeWidth="5" strokeLinecap="round" />
+      <path d="m73 69 1 20 7-5 7 3V69" fill="#efac8c" stroke="#b47760" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="m103 19 3 5m-9-1 5 1" stroke="#d5a445" strokeWidth="2" strokeLinecap="round" />
+    </>}
+    {subject === "Music" && <>
+      <path d="M46 67V25l49-10v43" stroke="#5a66b4" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M46 25v13l49-10V15Z" fill="#9ca9ed" stroke="#5a66b4" strokeWidth="2" />
+      <ellipse cx="34" cy="69" rx="13" ry="10" transform="rotate(-20 34 69)" fill="#efab91" stroke="#b7765f" strokeWidth="2" />
+      <ellipse cx="83" cy="60" rx="13" ry="10" transform="rotate(-20 83 60)" fill="#af9ddd" stroke="#7960a9" strokeWidth="2" />
+      <path d="m21 25 3 7 8 1-6 5 1 8-6-4-7 4 2-8-6-5 8-1Z" fill="#f7d67c" />
+      <path d="m64 79 3 4m0-4-3 4" stroke="#b88b43" strokeWidth="2" strokeLinecap="round" />
+    </>}
+    {subject === "Science" && <>
+      <path d="M45 16h30m-25 0v28L27 76c-3 5 0 9 7 9h52c7 0 10-4 7-9L70 44V16" fill="#fffdfd" stroke="#7052ad" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m42 59-14 20c-1 2 1 4 5 4h54c4 0 6-2 5-4L78 59c-12 8-24-7-36 0Z" fill="#b4a0ee" />
+      <circle cx="57" cy="68" r="4" fill="#fff" /><circle cx="72" cy="76" r="3" fill="#fff" />
+      <circle cx="86" cy="31" r="7" fill="#ffcf76" /><circle cx="98" cy="13" r="4" fill="#ea9a85" />
+      <path d="m27 29 4 4m0-4-4 4" stroke="#7052ad" strokeWidth="2" strokeLinecap="round" />
+    </>}
+    {subject === "Astronomy" && <>
+      <circle cx="58" cy="50" r="24" fill="#b5a0ee" stroke="#6e559e" strokeWidth="2.5" />
+      <path d="M41 40c6 4 18 5 30-1M38 55c8 3 22 3 37-4" stroke="#8d74c9" strokeWidth="2" strokeLinecap="round" />
+      <ellipse cx="58" cy="52" rx="43" ry="11" transform="rotate(-14 58 52)" stroke="#d48b6f" strokeWidth="3.5" />
+      <path d="m98 14 2 6 6 1-5 4 2 6-5-4-5 4 1-6-4-4 6-1Z" fill="#ffdc71" stroke="#be8f2c" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="20" cy="22" r="3" fill="#ffdc71" /><circle cx="101" cy="80" r="2.5" fill="#ffdc71" /><circle cx="18" cy="76" r="2" fill="#4057d6" />
+    </>}
+    {subject === "Nature" && <>
+      <path d="M30 80C24 48 42 22 76 16c4 34-12 58-46 64Z" fill="#9fd4ae" stroke="#3f7d55" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M30 80c10-18 22-34 40-56M44 58l-12-4m22-12-4-12" stroke="#3f7d55" strokeWidth="2" strokeLinecap="round" />
+      {[0, 72, 144, 216, 288].map(angle => <ellipse key={angle} cx="91" cy="60" rx="6" ry="11" transform={`rotate(${angle} 91 72)`} fill="#ffab90" stroke="#c66a50" strokeWidth="1.5" />)}
+      <circle cx="91" cy="72" r="5" fill="#ffdc71" stroke="#be8f2c" strokeWidth="1.5" />
+      <path d="M91 79v12" stroke="#3f7d55" strokeWidth="2.5" strokeLinecap="round" />
+    </>}
+    {subject === "Languages" && <>
+      <path d="M16 18h52a8 8 0 0 1 8 8v24a8 8 0 0 1-8 8H38l-12 11V58h-10a8 8 0 0 1-8-8V26a8 8 0 0 1 8-8Z" fill="#9ca9ed" stroke="#4057d6" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M52 40h50a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8h-8v11L82 78H52a8 8 0 0 1-8-8V48a8 8 0 0 1 8-8Z" fill="#ffe1bf" stroke="#bc7c52" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M22 32h36M22 43h24" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="64" cy="59" r="4" fill="#bc7c52" /><circle cx="77" cy="59" r="4" fill="#bc7c52" /><circle cx="90" cy="59" r="4" fill="#bc7c52" />
+    </>}
+    {subject === "Computing" && <>
+      <rect x="24" y="16" width="72" height="50" rx="7" fill="#eae4ff" stroke="#4057d6" strokeWidth="3" />
+      <rect x="31" y="23" width="58" height="36" rx="3" fill="#fff" />
+      <path d="m45 34-7 7 7 7m30-14 7 7-7 7m-11-17-8 20" stroke="#6e559e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 70h92l-6 12H20Z" fill="#9ca9ed" stroke="#4057d6" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M52 76h16" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+    </>}
+    {subject === "Sport" && <>
+      <circle cx="66" cy="48" r="30" fill="#fff" stroke="#2b304b" strokeWidth="2.5" />
+      <path d="m66 36 11 8-4 13H59l-4-13Z" fill="#2b304b" />
+      <path d="M66 36V19m11 25 15-6m-19 19 9 14m-23-14-9 14m-4-19-15-6" stroke="#2b304b" strokeWidth="2" strokeLinecap="round" />
+      <path d="M12 34h16M8 48h18M12 62h16" stroke="#ffab90" strokeWidth="4" strokeLinecap="round" />
+      <path d="m101 15 2 5m4-1-5 1" stroke="#be8f2c" strokeWidth="2" strokeLinecap="round" />
+    </>}
+    {subject === "Cooking" && <>
+      <path d="M50 22c-5-6 5-9 0-15M62 22c-5-6 5-9 0-15M74 22c-5-6 5-9 0-15" stroke="#b5a0ee" strokeWidth="3" strokeLinecap="round" />
+      <path d="M24 38h72v30c0 10-8 16-18 16H42c-10 0-18-6-18-16Z" fill="#ffab90" stroke="#c66a50" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M18 34h84v8H18Z" fill="#ffdc71" stroke="#be8f2c" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M24 50H12m84 0h12" stroke="#c66a50" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="46" cy="58" r="4" fill="#fff4ec" /><circle cx="62" cy="64" r="3" fill="#fff4ec" /><circle cx="76" cy="56" r="3.5" fill="#fff4ec" />
+    </>}
+    {subject === "Building" && <>
+      <rect x="18" y="56" width="32" height="26" rx="4" fill="#9ca9ed" stroke="#4057d6" strokeWidth="2.5" />
+      <rect x="54" y="56" width="32" height="26" rx="4" fill="#ffab90" stroke="#c66a50" strokeWidth="2.5" />
+      <rect x="36" y="28" width="32" height="26" rx="4" fill="#ffdc71" stroke="#be8f2c" strokeWidth="2.5" />
+      <path d="m52 6 18 20H34Z" fill="#b5a0ee" stroke="#6e559e" strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="34" cy="69" r="4" fill="#fff" /><circle cx="70" cy="69" r="4" fill="#fff" /><circle cx="52" cy="41" r="4" fill="#fff" />
+      <path d="m96 30 3 6m0-6-3 6" stroke="#4057d6" strokeWidth="2" strokeLinecap="round" />
+    </>}
+    {subject === "Wellbeing" && <>
+      <path d="M60 84C30 64 16 48 16 32c0-11 9-19 20-19 10 0 18 6 24 15 6-9 14-15 24-15 11 0 20 8 20 19 0 16-14 32-44 52Z" fill="#ffab90" stroke="#c66a50" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M36 30c-6 2-8 8-6 13" stroke="#fff4ec" strokeWidth="4" strokeLinecap="round" />
+      <path d="M38 48h12l5-9 8 18 5-9h14" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m102 66 2 5 5 1-4 3 1 5-4-3-5 3 2-5-4-3 5-1Z" fill="#ffdc71" />
+    </>}
+  </svg>;
+}
+
+export type SubjectChoice = { id: string; name: string; icon?: string | null; lessons: number; topics: { slug: string; title: string; lessons: number }[] };
+
+function Chips<T extends string>({ label, filters, field, options }: { label: string; filters: CatalogueFilters; field: "time" | "type" | "difficulty"; options: [T, string][] }) {
+  const current = filters[field];
+  return <div className="chip-group" role="group" aria-label={label}><span className="chip-label">{label}</span>
+    <Link href={catalogueHref(filters, { [field]: null })} scroll={false} className="chip" aria-current={current === null ? "true" : undefined}>Any</Link>
+    {options.map(([value, text]) => <Link key={value} href={catalogueHref(filters, { [field]: value })} scroll={false} className="chip" aria-current={current === value ? "true" : undefined}>{text}</Link>)}
+  </div>;
+}
+
+// Shared by the lesson and path pages, so both offer the same age, subject and maker choices.
+export function AgeTiles({ current, href }: { current: number | null; href: (age: number | null) => string }) {
+  return <><div className="choice-heading"><h3>How old is your explorer?</h3><span>Every age. A new adventure.</span></div>
+    <nav aria-label="Choose your child's age" className="age-grid">
+      <Link href={href(null)} scroll={false} className="age-tile age-all" aria-label="All ages" aria-current={current === null ? "true" : undefined}>
+        <span className="age-icon"><Sparkles size={25} aria-hidden="true" /></span><span>All ages</span>{current === null && <Check className="selection-check" size={13} aria-hidden="true" />}
+      </Link>
+      {ages.map((age, index) => <Link key={age} href={href(age)} scroll={false} className={`age-tile age-colour-${index % 4}`}
+        aria-label={`Age ${age}`} aria-current={current === age ? "true" : undefined}>
+        <span className="age-icon">{age}<span className="age-spark" aria-hidden="true">✦</span></span><span>years</span>
+        {current === age && <Check className="selection-check" size={13} aria-hidden="true" />}
+      </Link>)}
+    </nav></>;
+}
+export function SubjectTiles({ current, subjects, href }: { current: string | null; subjects: SubjectChoice[]; href: (subject: string | null) => string }) {
+  return <><div className="choice-heading subject-heading"><h3>What are they curious about?</h3><span>Pick a subject to explore.</span><Link className="text-link suggest-subject-link" href="/suggest-subject">Suggest a new subject</Link></div>
+    <SubjectCarousel>
+      <Link href={href(null)} scroll={false} className="subject-tile subject-all" aria-label="All subjects" aria-current={current === null ? "true" : undefined}>
+        <span className="subject-icon"><SubjectArt subject="all" /></span><span>All subjects</span>{current === null && <Check className="selection-check" size={15} aria-hidden="true" />}
+      </Link>
+      {/* A newly added subject appears once it has a published lesson. */}
+      {subjects.filter(subject => subject.lessons > 0 || current === subject.id).map(subject => <Link key={subject.id} href={href(subject.id)} scroll={false}
+        className={`subject-tile subject-${artFor(subject.name, subject.icon).toLowerCase()}`} aria-label={subject.name} aria-current={current === subject.id ? "true" : undefined}>
+        <span className="subject-icon"><SubjectArt subject={artFor(subject.name, subject.icon)} /></span><span>{subject.name}</span>
+        {current === subject.id && <Check className="selection-check" size={15} aria-hidden="true" />}
+      </Link>)}
+    </SubjectCarousel></>;
+}
+export function MadeByChoices({ current, href }: { current: MadeBy | null; href: (from: MadeBy | null) => string }) {
+  const options: [MadeBy | null, string, typeof Sparkles][] = [[null, "All", Sparkles], ["rootnest", "Rootnest", BadgeCheck], ["parents", "Parents", Users]];
+  return <div className="made-by-row"><span className="made-by-label">Made by</span>
+    <nav aria-label="Made by" className="made-by-choices">{options.map(([value, label, Icon]) => <Link key={label} href={href(value)} scroll={false} className={`made-by-option made-by-${value ?? "all"}`} aria-current={current === value ? "true" : undefined}>
+      <span className="made-by-icon" aria-hidden="true"><Icon size={17} /></span>{label}</Link>)}</nav></div>;
+}
+
+export function DiscoveryChoices({ filters, subjects }: { filters: CatalogueFilters; subjects: SubjectChoice[] }) {
+  const selected = subjects.find(subject => subject.id === filters.subject);
+  const topics = selected?.topics.filter(topic => topic.lessons > 0 || topic.slug === filters.topic) ?? [];
+  return <div className="discovery-choices">
+    <form className="catalogue-search" action="/explore#lessons" method="get" role="search">
+      <label htmlFor="catalogue-q">Search lessons</label>
+      <div className="search-row"><input id="catalogue-q" name="q" type="search" defaultValue={filters.q} maxLength={100} placeholder="Try “fractions”, “volcano” or “shapes”" autoComplete="off" />
+        {(["age", "subject", "topic", "time", "type", "difficulty", "from", "tag"] as const).map(key => filters[key] ? <input key={key} type="hidden" name={key} value={String(filters[key])} /> : null)}
+        <button type="submit" className="button button-primary"><Search size={17} aria-hidden="true" />Search</button></div>
+      {filters.tag && <Link className="active-tag" href={catalogueHref(filters, { tag: null })} aria-label={`Remove the tag ${filters.tag}`}>#{filters.tag}<X size={14} aria-hidden="true" /></Link>}
+      {filters.q && <Link className="text-link clear-search" href={catalogueHref(filters, { q: "" })}><X size={14} aria-hidden="true" />Clear search for “{filters.q}”</Link>}
+    </form>
+    <AgeTiles current={filters.age} href={age => catalogueHref(filters, { age })} />
+    <SubjectTiles current={filters.subject} subjects={subjects} href={subject => catalogueHref(filters, { subject })} />
+    {selected && topics.length > 0 && <div className="chip-group topic-chips" role="group" aria-label={`Topics in ${selected.name}`}><span className="chip-label">Topics</span>
+      <Link href={catalogueHref(filters, { topic: null })} scroll={false} className="chip" aria-current={filters.topic === null ? "true" : undefined}>All {selected.name}</Link>
+      {topics.map(topic => <Link key={topic.slug} href={catalogueHref(filters, { topic: topic.slug })} scroll={false} className="chip" aria-current={filters.topic === topic.slug ? "true" : undefined}>{topic.title} <span className="chip-count">{topic.lessons}</span></Link>)}</div>}
+    <MadeByChoices current={filters.from} href={from => catalogueHref(filters, { from })} />
+    <details className="refine" open={!!(filters.time || filters.type || filters.difficulty)}><summary>More ways to choose: time, type and difficulty</summary>
+      <Chips label="Time" filters={filters} field="time" options={Object.entries(timeBands).map(([value, band]) => [value, band.label])} />
+      <Chips label="Type" filters={filters} field="type" options={Object.entries(lessonTypes)} />
+      <Chips label="Difficulty" filters={filters} field="difficulty" options={Object.entries(difficulties)} />
+    </details>
+    {hasFilters(filters) && <p className="filter-summary"><Link href="/explore#lessons">Clear all choices</Link></p>}
+  </div>;
+}

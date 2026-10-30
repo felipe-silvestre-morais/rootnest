@@ -1,0 +1,15 @@
+import type {MetadataRoute} from 'next';
+import {siteOrigin} from '@/config/site';
+import {getPool} from '@/server/db/client';
+import {sitemapEntries} from '@/server/catalogue/service';
+import {lessonPath} from '@/features/catalogue/filters';
+import {pathHref} from '@/components/paths/path-card';
+export const dynamic='force-dynamic';
+export default async function sitemap():Promise<MetadataRoute.Sitemap>{
+  const origin=siteOrigin(),entries=await sitemapEntries(getPool());
+  return [
+    ...['/explore','/paths','/help','/privacy'].map(path=>({url:`${origin}${path}`,changeFrequency:'weekly' as const,priority:path==='/explore'?1:0.6})),
+    ...entries.lessons.map(item=>({url:`${origin}${lessonPath(item.title,item.id)}`,lastModified:item.updated,changeFrequency:'monthly' as const,priority:0.8})),
+    ...entries.paths.map(item=>({url:`${origin}${pathHref(item.title,item.id)}`,lastModified:item.updated,changeFrequency:'monthly' as const,priority:0.7}))
+  ];
+}

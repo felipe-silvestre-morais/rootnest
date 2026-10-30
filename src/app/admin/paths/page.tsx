@@ -1,0 +1,6 @@
+import Link from 'next/link';
+import {requireReviewer} from '@/server/authoring/http';
+import {adminPaths} from '@/server/paths/service';
+import {getPool} from '@/server/db/client';
+export const dynamic='force-dynamic';export const metadata={title:'Curated path workshop'};
+export default async function AdminPaths(){const parent=await requireReviewer(),rows=await adminPaths(getPool(),parent.id);return <div className="container studio-page"><header className="studio-title"><div><Link className="text-link" href="/admin">← Control centre</Link><h1>The path workshop</h1><p>Thoughtful sequences, made from reviewed lesson pages.</p></div>{parent.role==='admin'&&<Link className="button button-primary" href="/admin/paths/new">Create a learning path</Link>}</header><ul className="studio-lesson-list">{rows.map(row=><li key={row.id}><div><p className="subject-label">{row.subject} · Ages {row.age_min}–{row.age_max}</p><h2><Link href={`/admin/paths/${row.id}`}>{row.title}</Link></h2><p>Revision {row.revision_number} · {row.status} · {row.visibility}</p></div></li>)}</ul>{!rows.length&&<p className="form-notice">No learning paths yet. Begin with a few published lessons and a clear goal.</p>}</div>;}

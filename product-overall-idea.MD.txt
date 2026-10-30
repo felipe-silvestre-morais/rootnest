@@ -1,0 +1,473 @@
+# Parent-Led Learning Platform
+**Product Concept & Domain Model — Version 1.0**
+
+**Target Audience:** Parents of children aged 3–13  
+**Product Type:** Educational resource platform with AI-assisted content creation and personalised learning.
+
+---
+
+## 1. Vision
+
+To empower parents to take an active role in their children's intellectual development by providing accessible, engaging, and high-quality educational resources.
+
+In a world where children are increasingly exposed to screens, games, and passive entertainment, the platform seeks to encourage meaningful learning experiences and strengthen the relationship between parents and children through education.
+
+**Core principle:** Parents should not be merely observers of their children's education, but active participants in developing their knowledge, curiosity, and understanding of the world.
+
+## 2. The Problem
+
+Many parents want to become more involved in their children's education but face several challenges:
+
+- They do not know what subjects or topics to teach at different ages.
+- They lack the time or expertise to create educational materials.
+- Educational resources are scattered across different websites.
+- They struggle to organise learning into a structured, progressive plan.
+- Children increasingly spend their free time consuming digital entertainment rather than engaging in meaningful intellectual activities.
+
+## 3. The Solution
+
+An online educational platform where parents can **discover, generate, organise, share, and download educational lessons and Learning Paths** appropriate to their children's ages.
+
+The platform will provide a structured catalogue of subjects, topics, and printable lessons, together with recommended Learning Paths that guide parents through a logical sequence of learning.
+
+Parents will also be able to create their own lessons using AI, organise lessons into personalised Learning Paths, and optionally share their creations with the wider community.
+
+The platform serves homeschooling families, parents who supplement their children's school education, and anyone wishing to take a more active role in their children's intellectual development.
+
+## 4. Core Product Features
+
+### 4.1 Educational Catalogue
+
+A growing library of educational content organised by:
+
+- **Subjects:** Geography, Mathematics, Science, History, Languages, Literature, Art, Music, etc.
+- **Topics:** Specific areas of knowledge within a subject.
+- **Lessons:** Individual educational units targeting particular concepts and age ranges.
+- **Learning Paths:** Ordered collections of lessons that guide parents through a progressive learning experience.
+
+Parents can search and filter by subject, topic, age, difficulty, resource type, and community rating.
+
+### 4.2 Printable Lessons
+
+A Lesson is a small, self-contained educational unit designed to teach a particular concept.
+
+Each lesson contains **one or two printable pages**, allowing parents to print it on one A4 sheet, front and back.
+
+Pages may contain:
+
+- Illustrated explanations and educational diagrams.
+- Exercises and activity sheets.
+- Quizzes and assessments.
+- Maps, charts, and illustrations.
+- Colouring and interactive learning activities.
+
+Lessons can be viewed online, downloaded as PDFs, printed, and saved to a parent's personal library.
+
+### 4.3 Learning Paths
+
+A Learning Path is an ordered sequence of lessons designed to teach a subject or a particular area of knowledge progressively.
+
+Each subject can contain multiple Learning Paths, targeting different ages, difficulties, or educational approaches.
+
+For example, Geography might offer:
+
+- Discovering Our Planet — Ages 4–6
+- Introduction to Geography — Ages 7–9
+- Exploring World Geography — Ages 10–13
+
+**Lessons are independent of Learning Paths.** The same lesson can be reused in multiple paths and appear in different positions.
+
+Parents can follow existing Learning Paths, create their own, or adapt existing paths by adding, removing, and rearranging lessons.
+
+### 4.4 Personal Library and Curriculum
+
+Registered parents can:
+
+- Save lessons and Learning Paths to their personal library.
+- Create custom Learning Paths.
+- Combine multiple subjects and Learning Paths into a personal curriculum.
+- Organise educational content for each child.
+- Track completed lessons and learning progress.
+
+A personal curriculum is different from a Learning Path: it represents the broader educational plan assembled by a parent, potentially across multiple subjects.
+
+### 4.5 AI-Powered Lesson Generation
+
+Parents can generate customised educational lessons using AI directly within the platform.
+
+For example:
+
+*"Create a two-page A4 geography lesson about the seven continents for a seven-year-old child. The first page should explain the continents with illustrations, and the second should contain practical exercises."*
+
+The platform will process the request through an integrated AI service and produce printable educational material.
+
+Parents can review, save, download, and optionally submit their generated lessons for publication in the community catalogue.
+
+### 4.6 Community Contributions
+
+The platform will initially be seeded by the product owner with a curated collection of subjects, topics, lessons, and Learning Paths.
+
+As the platform grows, registered parents can contribute by:
+
+- Generating new lessons using AI.
+- Creating their own Learning Paths using existing or newly generated lessons.
+- Sharing their Learning Paths with the community.
+- Rating and reviewing lessons and Learning Paths created by others.
+
+Publicly shared content should undergo appropriate quality and safety checks, including factual accuracy, educational suitability, and print quality.
+
+This creates a community-driven educational library that grows through the contributions of its users.
+
+### 4.7 Ratings and Reviews
+
+Both **Lessons and Learning Paths** can receive ratings and written reviews from registered users.
+
+Ratings help parents identify useful content and assist the platform in recommending high-quality materials.
+
+For example:
+
+- Lesson rating: Clarity, usefulness, and suitability for the recommended age.
+- Learning Path rating: Quality of lesson selection, progression, and overall learning experience.
+
+Ratings can also be used to rank and discover the most valuable community contributions.
+
+---
+
+## 5. Domain Model — System Entities
+
+The system separates educational content from educational sequencing, allowing lessons to be reused freely across different Learning Paths.
+
+### 5.1 Subject
+
+Represents a broad academic discipline.
+
+Examples: Geography, Mathematics, History, Science, English.
+
+**Main attributes:**
+- ID
+- Name
+- Description
+- Icon
+
+**Relationships:** A Subject contains multiple Topics and can have multiple Learning Paths.
+
+### 5.2 Topic
+
+Represents a specific category of knowledge within a Subject.
+
+For example, Geography may contain Earth and Space, Continents and Oceans, Physical Features, and Maps.
+
+**Main attributes:**
+- ID
+- Subject ID
+- Title
+- Description
+
+**Relationships:** A Topic belongs to a Subject and contains multiple Lessons.
+
+Topics organise content but do not determine the order in which lessons must be taught.
+
+### 5.3 Lesson
+
+The central educational content entity.
+
+A Lesson represents one independent educational unit, associated with a topic and recommended age range.
+
+**Main attributes:**
+- ID
+- Topic ID
+- Title
+- Description
+- Minimum Age
+- Maximum Age
+- Difficulty
+- Learning Objectives
+- Author ID
+- Origin (Platform or User)
+- Publication Status (Draft, Pending Review, Published, Rejected)
+- Created At
+- Updated At
+
+**Relationships:** A Lesson belongs to a primary Topic, contains one or two Lesson Pages, can appear in multiple Learning Paths, and can receive ratings and reviews.
+
+### 5.4 Lesson Page
+
+Represents one printable side of a Lesson.
+
+**Main attributes:**
+- ID
+- Lesson ID
+- Page Number (1 or 2)
+- Page Type
+- Content File
+- Print Orientation
+
+**Business rule:** Every published Lesson must contain at least one and no more than two printable A4 pages.
+
+### 5.5 Learning Path
+
+Represents an ordered collection of lessons designed around an educational objective.
+
+**Main attributes:**
+- ID
+- Subject ID
+- Title
+- Description
+- Minimum Age
+- Maximum Age
+- Author ID
+- Visibility (Private or Public)
+- Publication Status
+- Created At
+- Updated At
+
+**Relationships:** A Learning Path belongs to a primary Subject, contains multiple Lessons through Learning Path Items, and can receive ratings and reviews.
+
+A Learning Path may be created by the platform or by an individual parent.
+
+### 5.6 Learning Path Item
+
+An association entity connecting a Lesson to a Learning Path while defining its position.
+
+**Main attributes:**
+- ID
+- Learning Path ID
+- Lesson ID
+- Position
+
+This enables a many-to-many relationship: the same Lesson may appear in multiple Learning Paths without content duplication.
+
+### 5.7 User
+
+Represents a registered parent, content creator, or administrator.
+
+**Main attributes:**
+- ID
+- Name
+- Email
+- Account Role
+- Subscription Plan
+- Created At
+
+**Relationships:** A User can create Lessons and Learning Paths, save educational content, submit reviews, request AI-generated content, and manage child profiles and curricula.
+
+### 5.8 Child Profile
+
+Represents a child whose education is being organised by a parent.
+
+**Main attributes:**
+- ID
+- Parent/User ID
+- Display Name
+- Age or Age Range
+
+**Relationships:** A Child Profile can have personalised curricula and learning progress records.
+
+Child profiles are private by default and store only information necessary to support educational recommendations and planning.
+
+### 5.9 Personal Curriculum
+
+Represents a personalised educational plan created by a parent for a particular child.
+
+**Main attributes:**
+- ID
+- Child Profile ID
+- Title
+- Description
+- Created At
+
+**Relationships:** A Personal Curriculum can contain multiple Learning Paths and individual Lessons, potentially from different Subjects.
+
+### 5.10 Saved Content
+
+Represents educational material bookmarked by a user.
+
+**Main attributes:**
+- ID
+- User ID
+- Lesson ID or Learning Path ID
+- Saved At
+
+Saved content is independent of curriculum membership. Parents can save content without adding it to their child's educational plan.
+
+### 5.11 Review
+
+Represents a user's rating and optional written feedback on a Lesson or Learning Path.
+
+**Main attributes:**
+- ID
+- User ID
+- Lesson ID or Learning Path ID
+- Rating
+- Comment
+- Created At
+
+A review belongs to exactly one Lesson or one Learning Path. Average ratings are calculated from the associated reviews.
+
+### 5.12 AI Generation Request
+
+Represents a user's request to generate new educational content.
+
+**Main attributes:**
+- ID
+- User ID
+- Prompt
+- Subject/Topic
+- Target Age Range
+- Generation Status
+- Generated Lesson ID
+- Created At
+
+A successful request produces a draft Lesson that the parent can review and save.
+
+### 5.13 Learning Progress
+
+Tracks the progress of an individual child through educational content.
+
+**Main attributes:**
+- ID
+- Child Profile ID
+- Lesson ID
+- Curriculum or Learning Path Context
+- Completion Status
+- Completed At
+
+This allows parents to monitor completed lessons without modifying the original educational content.
+
+---
+
+## 6. Entity Relationships
+
+| Entity | Relationship | Entity |
+|---|---|---|
+| Subject | One to many | Topic |
+| Subject | One to many | Learning Path |
+| Topic | One to many | Lesson |
+| Lesson | One to one/two | Lesson Page |
+| Learning Path | One to many | Learning Path Item |
+| Lesson | One to many | Learning Path Item |
+| User | One to many | Created Lessons |
+| User | One to many | Created Learning Paths |
+| User | One to many | Child Profile |
+| User | One to many | Saved Content |
+| User | One to many | Review |
+| User | One to many | AI Generation Request |
+| Child Profile | One to many | Personal Curriculum |
+| Child Profile | One to many | Learning Progress |
+| Personal Curriculum | Many to many | Lessons / Learning Paths |
+
+**Important architectural principle:** Subject and Topic determine how educational content is classified. Learning Paths determine the sequence in which lessons are taught.
+
+These concerns remain independent.
+
+---
+
+## 7. Example User Journey
+
+A parent wants to teach geography to their seven-year-old child.
+
+1. They access the platform and select Geography.
+2. They filter Learning Paths for ages 6–8.
+3. They discover *Introduction to Geography*, a highly rated Learning Path containing 15 lessons.
+4. They open the first lesson, *Earth as a Planet*, containing two printable pages.
+5. They download and print the lesson, complete it with their child, and mark it as finished.
+6. They save the Learning Path to their child's curriculum.
+7. The next lesson is presented according to the Learning Path sequence.
+8. Later, they decide to add a lesson about the Solar System.
+9. They generate the lesson through AI and insert it into their personal Learning Path.
+10. After reviewing their materials, they may share their customised Learning Path with the community.
+
+The parent can therefore use curated content, contribute new materials, and personalise the learning experience without starting from scratch.
+
+---
+
+## 8. Content Creation and Publication
+
+The platform will support two primary sources of educational content.
+
+**Platform-created content**
+
+Initially generated and curated by the product owner, establishing a high-quality catalogue of Subjects, Topics, Lessons, and Learning Paths.
+
+**Community-created content**
+
+Lessons generated by parents and Learning Paths assembled by parents from existing or new materials.
+
+Community-generated content follows a simple lifecycle:
+
+**Creation → Draft → Review → Publication → Community Ratings**
+
+Private drafts can remain in a user's personal library without being publicly published.
+
+Publishing should include checks for factual accuracy, age appropriateness, image quality, and educational usefulness.
+
+Published resources remain reusable across Learning Paths, while versioning can preserve materials already selected by parents.
+
+---
+
+## 9. Business Model
+
+A potential freemium subscription model:
+
+**Free Plan**
+- Browse the public catalogue.
+- Download and print lessons.
+- Access community Learning Paths.
+- Save lessons and Learning Paths.
+- Create basic personal Learning Paths.
+- Rate and review community materials.
+
+**Premium Plan**
+- Monthly AI lesson generation allowance.
+- Advanced AI customisation.
+- Expanded curriculum management.
+- Personalised learning recommendations.
+- Advanced progress tracking.
+
+Generation quotas and usage limits will help control AI operating costs while keeping the core educational catalogue accessible.
+
+---
+
+## 10. Minimum Viable Product (MVP)
+
+The first release should validate whether parents find value in the catalogue, return regularly, and use the materials with their children.
+
+**Phase 1 — Core Platform**
+
+- Subjects and Topics.
+- Seeded Lessons containing one or two printable pages.
+- Seeded Learning Paths with ordered lessons.
+- Age and subject filters.
+- Lesson previews and PDF downloads.
+- User accounts and personal libraries.
+- Ratings for Lessons and Learning Paths.
+
+**Phase 2 — Personalisation and Community**
+
+- Parent-created Learning Paths.
+- Editing, ordering, and sharing Learning Paths.
+- Personal curricula and child profiles.
+- Learning progress tracking.
+- Community publishing and moderation.
+
+**Phase 3 — AI-Powered Content Creation**
+
+- AI-generated lessons.
+- Generation history and draft management.
+- AI-assisted Lesson Page creation.
+- Submission of generated Lessons to the public catalogue.
+- Premium generation quotas and advanced personalisation.
+
+This phased approach allows the platform to establish a useful educational catalogue before investing heavily in AI generation and moderation infrastructure.
+
+---
+
+## 11. Long-Term Vision
+
+To become a trusted, community-driven educational platform where parents can find guidance, organise structured learning, create new teaching materials, and actively participate in their children's intellectual development.
+
+The catalogue will grow through a combination of carefully curated content and parent contributions.
+
+As more families participate, the platform can develop an extensive collection of educational lessons and Learning Paths covering foundational disciplines across different ages and levels of ability.
+
+**Ultimately, the platform is not intended to replace schools or teachers, but to restore and strengthen the role of parents as active educators in their children's lives.**

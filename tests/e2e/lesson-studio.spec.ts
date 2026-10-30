@@ -1,0 +1,114 @@
+import {randomUUID} from 'node:crypto';
+import {expect,test} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import {execFileSync} from 'node:child_process';
+import sharp from 'sharp';
+import {mkdir,readFile} from 'node:fs/promises';
+import {parseEnv} from 'node:util';
+import {createPool} from '../../src/server/db/connection';
+import {createObjectStore} from '../../src/server/media/store';
+import {cleanupMedia} from '../../src/server/media/service';
+
+let cleanupEmail='';
+test.afterEach(async()=>{
+  if(!cleanupEmail)return;
+  const env={...parseEnv(await readFile('.env.local','utf8')),...process.env};
+  if(env.APP_ENV!=='development'||!['localhost','127.0.0.1'].includes(new URL(env.MIGRATION_DATABASE_URL??'').hostname))throw new Error('Browser cleanup requires local development services.');
+  const pool=createPool({...env,DATABASE_URL:env.MIGRATION_DATABASE_URL}),store=createObjectStore(env);
+  try{await pool.query('DELETE FROM auth_user WHERE email=$1',[cleanupEmail]);await cleanupMedia(pool,store);}finally{await pool.end();store.close();cleanupEmail='';}
+});
+
+// Operator CLI uses migration credentials only in the local test process, never HTTP.
+function operator(email:string,role:string){execFileSync(process.execPath,['--env-file-if-exists=.env.local','--import','tsx','scripts/set-account-role.ts',email,role],{cwd:process.cwd(),stdio:'pipe'});}
+test('admin can author two pages, upload an image, reopen and create a new revision',async({page,request},testInfo)=>{
+  const email=`studio-browser-${randomUUID()}@example.test`,password='A creative parent password 123!';
+  test.setTimeout(60000);
+  cleanupEmail=email;
+  await page.goto('/admin/lessons');await expect(page).toHaveURL(/sign-in/);
+  const registered=await request.post('/api/auth/sign-up/email',{headers:{origin:'http://127.0.0.1:3000'},data:{name:'Studio Parent',email,password,parentConfirmed:true,callbackURL:'http://127.0.0.1:3000/sign-in?verified=1'}});expect(registered.status()).toBe(200);
+  let message:{ID:string}|undefined;
+  await expect.poll(async()=>{const inbox=await(await request.get('http://127.0.0.1:8025/api/v1/messages')).json();message=inbox.messages.find((m:{To:{Address:string}[]})=>m.To.some(to=>to.Address===email));return !!message;}).toBe(true);
+  const mail=await(await request.get(`http://127.0.0.1:8025/api/v1/message/${message!.ID}`)).json();await page.goto(mail.Text.match(/https?:\/\/\S+/)[0]);
+  await page.getByLabel('Email address',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/account/);
+  expect((await page.request.get('/api/admin/lessons')).status()).toBe(403);
+  operator(email,'admin');await page.reload();await page.getByRole('link',{name:'Open the control centre'}).click();await expect(page.locator('.admin-bar')).toContainText('Admin area');await page.locator('#main-content').getByRole('link',{name:/Lesson Studio/}).click();
+  await page.getByRole('link',{name:'Create a lesson'}).click();
+  await page.getByLabel('Lesson title',{exact:true}).fill('A circle adventure');
+  await page.getByLabel('Summary',{exact:true}).fill('Find round things together.');
+  await page.getByLabel('Learning goals',{exact:true}).fill('Recognise a circle\nFind shapes in everyday objects');
+  await expect(page.getByRole('button',{name:'Add activity',exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('Page orientation',{exact:true})).toHaveCount(0);
+  const bytes=await sharp({create:{width:150,height:220,channels:3,background:'#ffe596'}}).png().toBuffer();
+  async function uploadPage(number:number,name:string){
+    await page.getByLabel(`Page ${number} source and rights`,{exact:true}).fill('Original complete worksheet created for testing');
+    await page.getByLabel(`Page ${number} licence`,{exact:true}).fill('Original work');
+    await page.getByLabel(`Page ${number} file`,{exact:true}).setInputFiles({name,mimeType:'image/png',buffer:bytes});
+    const uploaded=page.waitForResponse(response=>response.url().endsWith('/api/media')&&response.request().method()==='POST');
+    await page.getByRole('button',{name:`Upload page ${number}`,exact:true}).click();
+    const result=await(await uploaded).json();
+    await expect(page.getByRole('status')).toContainText(`Page ${number} uploaded`);
+    await page.getByLabel(`Page ${number} description`,{exact:true}).fill(`Complete worksheet page ${number}`);
+    return result;
+  }
+  const asset=await uploadPage(1,'page-one.png');
+  const grant=await(await page.request.get(`/api/media/${asset.id}/url`)).json();
+  expect((await page.request.get(grant.url)).status()).toBe(200);
+  expect((await request.get(grant.url)).status()).toBe(403);
+  expect((await request.get(`/api/media/${asset.id}/url`)).status()).toBe(404);
+  expect((await page.request.get(`${grant.url}tampered`)).status()).toBe(403);
+  await page.getByRole('button',{name:'Add a second page'}).click();
+  const second=await uploadPage(2,'page-two.png');
+  await page.getByRole('button',{name:'Remove second page',exact:true}).click();
+  await page.getByLabel('Page 1 description',{exact:true}).fill('Updated first page description');
+  await page.getByRole('button',{name:'Undo page removal',exact:true}).click();
+  await expect(page.getByLabel('Page 1 description',{exact:true})).toHaveValue('Updated first page description');
+  await page.getByLabel('Page 1 description',{exact:true}).fill('Complete worksheet page 1');
+  await page.getByRole('button',{name:'Swap page order'}).click();
+  await expect(page.getByLabel('Page 1 description',{exact:true})).toHaveValue('Complete worksheet page 2');
+  await page.getByRole('button',{name:'Swap page order'}).click();
+  await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  await expect(page).toHaveURL(/admin\/lessons\/[0-9a-f-]{36}\?saved=1$/);await expect(page.getByRole('status')).toContainText('Draft saved');
+  const savedUrl=page.url();await page.reload();await expect(page.getByLabel('Lesson title',{exact:true})).toHaveValue('A circle adventure');
+  await expect(page.getByRole('heading',{name:'Page 2',exact:true})).toBeVisible();
+  await page.getByLabel('Lesson title',{exact:true}).fill('An idea worth keeping');
+  await page.goBack();await expect(page).toHaveURL(/admin\/lessons$/);
+  await page.goto(savedUrl);await page.getByRole('button',{name:'Restore unsaved changes',exact:true}).click();
+  await expect(page.getByLabel('Lesson title',{exact:true})).toHaveValue('An idea worth keeping');
+  await page.getByLabel('Lesson title',{exact:true}).fill('A circle adventure');
+  await page.getByRole('button',{name:'Save draft',exact:true}).click();await expect(page.getByRole('status')).toContainText('Draft saved');
+  const id=new URL(savedUrl).pathname.split('/').at(-1)!;
+  const snapshot=await(await page.request.get(`/api/admin/lessons/${id}`)).json();
+  expect(snapshot.document.pages.map((p:{assetId:string})=>p.assetId)).toEqual([asset.id,second.id]);
+  expect(JSON.stringify(snapshot.document.pages)).not.toMatch(/blocks|orientation/);
+  const preview=page.getByRole('complementary',{name:'Lesson page preview'});
+  await expect(preview.getByRole('img').first()).toBeVisible();
+  expect(await preview.getByRole('img').first().getAttribute('src')).toMatch(/^\/api\/admin\/render\//);
+  await expect(preview.getByRole('region',{name:'Print check'})).toContainText('DPI');
+  const pdfHref=await preview.getByRole('link',{name:'Download PDF'}).getAttribute('href');
+  const pdf=await page.request.get(pdfHref!);
+  expect(pdf.status()).toBe(200);expect(pdf.headers()['content-type']).toBe('application/pdf');expect(pdf.headers()['content-disposition']).toMatch(/^attachment; filename="a-circle-adventure-rootnest\.pdf"/);
+  expect((await pdf.body()).subarray(0,5).toString()).toBe('%PDF-');
+  expect((await page.request.get(await preview.getByRole('link',{name:'Parent guide PDF'}).getAttribute('href')??'')).headers()['content-type']).toBe('application/pdf');
+  expect((await page.request.get(await preview.getByRole('link',{name:'Page 2 image'}).getAttribute('href')??'')).headers()['content-type']).toBe('image/png');
+  expect((await request.get(pdfHref!)).status()).toBe(404);
+  await page.getByLabel('Page 1 description',{exact:true}).fill('Complete worksheet page 1 edited');
+  await expect(preview.getByRole('link',{name:'Download PDF'})).toHaveCount(0);
+  await expect(preview.getByText('Save your draft to download the latest version.')).toBeVisible();
+  await page.getByLabel('Page 1 description',{exact:true}).fill('Complete worksheet page 1');
+  const updated=await page.request.put(`/api/admin/lessons/${id}`,{headers:{origin:'http://127.0.0.1:3000'},data:{document:{...snapshot.document,title:'Newer saved title'},editVersion:snapshot.editVersion}});expect(updated.status()).toBe(200);
+  await page.getByLabel('Lesson title',{exact:true}).fill('My stale title');await page.getByRole('button',{name:'Save draft',exact:true}).click();await expect(page.getByRole('alert').filter({hasText:'newer version'})).toBeVisible();await expect(page.getByLabel('Lesson title',{exact:true})).toHaveValue('My stale title');
+  await page.getByLabel('Lesson title',{exact:true}).fill('A circle adventure');
+  page.once('dialog',dialog=>dialog.accept());await page.reload();
+  await page.getByRole('button',{name:'Create new revision',exact:true}).click();await expect(page).not.toHaveURL(savedUrl);await expect(page.getByText('Revision 2',{exact:true})).toBeVisible();
+  expect((await page.request.post('/api/admin/lessons',{headers:{origin:'https://untrusted.example'},data:{}})).status()).toBe(403);
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const exported=await(await page.request.get('/api/account/export')).json();
+  expect(exported.media.some((image:{id:string})=>image.id===asset.id)).toBe(true);
+  expect(JSON.stringify(exported)).not.toMatch(/original_key|preview_key|S3_SECRET/);
+  await mkdir('artifacts/image-pages',{recursive:true});
+  await page.screenshot({path:`artifacts/image-pages/studio-${testInfo.project.name}.png`,fullPage:true});
+  await page.locator('.page-composer').screenshot({path:`artifacts/image-pages/pages-${testInfo.project.name}.png`});
+  // Leave no credentialed browser test account or private uploads behind.
+  await page.request.post('/api/account/delete',{headers:{origin:'http://127.0.0.1:3000'},data:{password,confirmed:true}});
+});

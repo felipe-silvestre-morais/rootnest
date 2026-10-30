@@ -1,0 +1,89 @@
+import {createHash,randomUUID} from 'node:crypto';
+import type {Pool} from 'pg';
+import {ContentError} from '@/features/authoring/document';
+import {readSiteAddress} from '@/config/site';
+import {withContentActor} from '../db/content-context';
+import {consumeLimit} from '../auth/rate-limit';
+import {getAuthorisedAsset} from '../media/service';
+import type {ObjectStore} from '../media/store';
+import {RENDER_VERSION,renderLessonPdf,renderGuidePdf,renderSheetImage,printChecks,type SourcePage} from './a4';
+
+export type RenderKind='pdf'|'guide'|'page-1'|'page-2'|'preview-1'|'preview-2';
+type Page={number:number;key:string;width:number;height:number;sha256:string};
+type Revision={id:string;published:boolean;title:string;ageMin:number;ageMax:number;objectives:string[];prerequisites:string[];parentGuidance:string;answers:string[];pages:Page[]};
+
+// Two renders per process keep memory bounded; others wait their turn.
+let active=0;const waiting:(()=>void)[]=[];
+async function limited<T>(run:()=>Promise<T>){
+  if(active>=2)await new Promise<void>(resolve=>waiting.push(resolve));
+  active++;
+  try{return await run();}finally{active--;waiting.shift()?.();}
+}
+
+async function loadRevision(pool:Pool,actor:string|null,id:string):Promise<Revision>{
+  return withContentActor(pool,actor,async client=>{
+    // RLS limits this to owners, editors and approved public revisions.
+    const row=(await client.query(`SELECT id,title,age_min,age_max,objectives,prerequisites,parent_guidance,answers,status='approved' AND visibility='public' AS published FROM lesson_revision WHERE id=$1`,[id])).rows[0];
+    if(!row) throw new ContentError('This lesson is not available.',404);
+    const pages=(await client.query(`SELECT p.page_number,m.original_key,m.width,m.height,m.sha256 FROM lesson_page p JOIN media_asset m ON m.id=p.asset_id AND m.state='ready'
+      WHERE p.revision_id=$1 ORDER BY p.page_number`,[id])).rows;
+    if(!pages.length) throw new ContentError('Add complete page images and save the lesson before downloading it.',409);
+    return {id:row.id,published:row.published as boolean,title:row.title,ageMin:row.age_min,ageMax:row.age_max,objectives:row.objectives,prerequisites:row.prerequisites,parentGuidance:row.parent_guidance,answers:row.answers,
+      pages:pages.map(page=>({number:page.page_number,key:page.original_key,width:page.width,height:page.height,sha256:page.sha256}))};
+  });
+}
+function guideOf(revision:Revision){const {title,ageMin,ageMax,objectives,prerequisites,parentGuidance,answers}=revision;return {title,ageMin,ageMax,objectives,prerequisites,parentGuidance,answers};}
+export function renderFilename(title:string,kind:RenderKind){
+  const slug=title.normalize('NFKD').replace(/[^\w\s-]/g,'').trim().toLowerCase().replace(/[\s_-]+/g,'-').slice(0,60).replace(/-$/,'')||'lesson';
+  return kind==='pdf'?`${slug}-rootnest.pdf`:kind==='guide'?`${slug}-parent-guide-rootnest.pdf`:`${slug}-${kind}-rootnest.${kind.startsWith('page')?'png':'webp'}`;
+}
+
+// Serve the stored render when its fingerprint still matches; otherwise render, store and record it.
+export async function renderLesson(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string){
+  const revision=await loadRevision(pool,actor,id),site=readSiteAddress();
+  const pageNumber=kind.includes('-')?Number(kind.split('-')[1]):0;
+  if(pageNumber&&!revision.pages.some(page=>page.number===pageNumber)) throw new ContentError('This page is not part of the lesson.',404);
+  const source=pageNumber?revision.pages.filter(page=>page.number===pageNumber):revision.pages;
+  const fingerprint=createHash('sha256').update(JSON.stringify([RENDER_VERSION,kind,site,revision.pages.length,source.map(page=>[page.number,page.sha256,page.width,page.height]),kind==='guide'?guideOf(revision):kind==='pdf'?revision.title:''])).digest('hex');
+  const mimeType=kind==='pdf'||kind==='guide'?'application/pdf':kind.startsWith('page')?'image/png':'image/webp';
+  const result={mimeType,filename:renderFilename(revision.title,kind)};
+  const stored=(await withContentActor(pool,actor,client=>client.query('SELECT object_key FROM lesson_render WHERE revision_id=$1 AND kind=$2 AND fingerprint=$3',[id,kind,fingerprint]))).rows[0];
+  if(stored){try{return {...result,bytes:await store.get(stored.object_key)};}catch{/* A missing object is rendered again below. */}}
+  // Published revisions are a fixed, cached set, so the catalogue never hits this limit; it bounds
+  // re-renders of drafts and private revisions, whose content can keep changing.
+  if(!revision.published){
+    const limit=await consumeLimit(pool,`lesson-render:${limitKey}`,60,3600);
+    if(!limit.allowed) throw new ContentError('Too many new downloads were prepared. Please try again later.',429);
+  }
+  const bytes=await limited(async()=>{
+    if(kind==='guide')return renderGuidePdf(guideOf(revision),site);
+    const pages:SourcePage[]=await Promise.all(source.map(async page=>({image:await store.get(page.key),width:page.width,height:page.height})));
+    if(kind==='pdf')return renderLessonPdf(pages,{title:revision.title},site);
+    return renderSheetImage(pages[0],site,{dpi:kind.startsWith('page')?200:96,format:kind.startsWith('page')?'png':'webp',index:pageNumber-1,count:revision.pages.length});
+  });
+  const key=`renders/${id}/${randomUUID()}.${mimeType==='application/pdf'?'pdf':mimeType==='image/png'?'png':'webp'}`;
+  try{
+    await withContentActor(pool,actor,client=>client.query('SELECT reserve_render_object($1,$2)',[id,key]));
+    await store.put(key,bytes,mimeType);
+    await withContentActor(pool,actor,client=>client.query('SELECT record_lesson_render($1,$2,$3,$4,$5,$6)',[id,kind,fingerprint,key,mimeType,bytes.length]));
+  }catch{console.error('A lesson render could not be stored. It was delivered without caching; cleanup reclaims any partial object.');}
+  return {...result,bytes};
+}
+
+// Lesson Studio previews unsaved page choices; only people who may open the original file can render it.
+async function assetPage(pool:Pool,store:ObjectStore,actor:string,assetId:string):Promise<SourcePage>{
+  const asset=await getAuthorisedAsset(pool,actor,assetId,'original');
+  const meta=await withContentActor(pool,actor,client=>client.query("SELECT width,height FROM media_asset WHERE id=$1 AND state='ready'",[assetId]));
+  return {image:await store.get(asset.key),width:meta.rows[0].width,height:meta.rows[0].height};
+}
+export async function renderAssetPreview(pool:Pool,store:ObjectStore,actor:string,assetId:string,index:number,count:number){
+  const limit=await consumeLimit(pool,`studio-preview:${actor}`,300,3600);
+  if(!limit.allowed) throw new ContentError('Too many previews were prepared. Please try again later.',429);
+  return limited(async()=>renderSheetImage(await assetPage(pool,store,actor,assetId),readSiteAddress(),{dpi:96,format:'webp',index,count}));
+}
+export async function assetPrintChecks(pool:Pool,store:ObjectStore,actor:string,assetIds:string[]){
+  if(assetIds.length<1||assetIds.length>2) throw new ContentError('Choose one or two pages to check.');
+  const limit=await consumeLimit(pool,`studio-preview:${actor}`,300,3600);
+  if(!limit.allowed) throw new ContentError('Too many previews were prepared. Please try again later.',429);
+  return limited(async()=>printChecks(await Promise.all(assetIds.map(id=>assetPage(pool,store,actor,id)))));
+}

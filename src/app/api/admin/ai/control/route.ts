@@ -1,0 +1,10 @@
+import {adminRequest,apiError,documentBody} from '@/server/authoring/http';
+import {getPool} from '@/server/db/client';
+import {setPilotPaused} from '@/server/ai/service';
+import {ContentError} from '@/features/authoring/document';
+// Operational kill switch: pausing stops new provider calls at the next stage.
+export async function POST(request:Request){try{
+  const actor=await adminRequest(request,true),body=await documentBody(request);
+  if(typeof body.paused!=='boolean') throw new ContentError('Choose pause or resume.');
+  await setPilotPaused(getPool(),actor.id,body.paused);return new Response(null,{status:204});
+}catch(error){return apiError(error);}}
