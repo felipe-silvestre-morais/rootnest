@@ -106,7 +106,7 @@ test("a lesson page shows previews, guidance, hidden answers, printing help and 
 });
 
 test("navigation protects the personal library and reaches the future plan state", async ({ page, isMobile }) => {
-  await page.goto("/");
+  await page.goto("/explore");
   if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "My Library" }).click();
   await expect(page).toHaveURL(/sign-in/);

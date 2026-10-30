@@ -8,11 +8,13 @@ import { Brand } from "./brand";
 import { authClient } from "@/lib/auth-client";
 
 const destinations = [{ href: "/explore", label: "Explore", icon: Compass }, { href: "/library", label: "My Library", icon: BookHeart }, { href: "/plan", label: "My Plan", icon: Route }];
+const welcomeDestinations = [{ href: "/#why-rootnest", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }];
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const {data:session}=authClient.useSession();
+  const isWelcome = pathname === "/" && !session;
   const trigger = useRef<HTMLButtonElement>(null);
   // Staff see a link to the admin control centre; the role lives on the server only.
   const actor = session?.user.id;
@@ -36,10 +38,10 @@ export function SiteHeader() {
         {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
       </button>
       <nav id="main-navigation" aria-label="Main navigation" className={`main-nav ${open ? "is-open" : ""}`}>
-        {destinations.map(item => <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
-          aria-current={pathname === item.href ? "page" : undefined} className="nav-link"><item.icon size={18} aria-hidden="true" />{item.label}</Link>)}
+        {(isWelcome ? welcomeDestinations : destinations).map(item => <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
+          aria-current={pathname === item.href ? "page" : undefined} className="nav-link">{!isWelcome && <item.icon size={18} aria-hidden="true" />}{item.label}</Link>)}
         {isStaff && <Link href="/admin" onClick={() => setOpen(false)} aria-current={pathname.startsWith("/admin") ? "page" : undefined} className="nav-link nav-admin"><ShieldCheck size={18} aria-hidden="true" />Admin</Link>}
-        <Link href="/help" className="mobile-help" aria-current={pathname === "/help" ? "page" : undefined} onClick={() => setOpen(false)}>How it works</Link>
+        <Link href={isWelcome ? "/explore" : "/help"} className="mobile-help" aria-current={pathname === "/help" ? "page" : undefined} onClick={() => setOpen(false)}>{isWelcome ? "Explore lessons" : "How it works"}</Link>
         <div className="mobile-account-actions">{session ? <Link href="/account" className="button button-secondary" onClick={()=>setOpen(false)}>My account</Link> : <><Link href="/sign-in" className="button button-secondary" onClick={()=>setOpen(false)}>Sign in</Link><Link href="/sign-up" className="button button-primary" onClick={()=>setOpen(false)}>Join Rootnest</Link></>}</div>
       </nav>
       <div className="header-account">{session ? <Link href="/account" className="button button-secondary"><CircleUserRound size={18} aria-hidden="true" />My account</Link> : <><Link href="/sign-in" className="header-sign-in">Sign in</Link><Link href="/sign-up" className="button button-primary">Join Rootnest</Link></>}</div>

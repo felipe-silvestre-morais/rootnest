@@ -5,7 +5,7 @@ export function BrandMark({ size }: { size: number }) {
 }
 
 export function Brand() {
-  return <Link href="/explore" className="brand" aria-label="Rootnest home">
+  return <Link href="/" className="brand" aria-label="Rootnest home">
     <span className="brand-symbol"><BrandMark size={38} /></span>
     <span>rootnest<span className="brand-dot">.</span></span>
   </Link>;

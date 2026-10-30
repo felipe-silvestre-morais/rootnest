@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, Heart, Search, ArrowRight, Sparkles } from "lucide-react";
+import { BookOpen, Heart, Search, ArrowRight } from "lucide-react";
 import { HeroArt } from "@/components/learning-art";
 import { LessonCard } from "@/components/lesson-card";
 import { DiscoveryChoices } from "@/components/discovery-choices";
@@ -28,11 +28,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   after(() => recordFunnel(pool, filters.q ? "search" : "explore_view", request));
   return <>
     <div className="container"><section className="hero" aria-labelledby="hero-title">
-      <div className="hero-copy"><p className="welcome-note"><Sparkles size={17} aria-hidden="true" /> A little curiosity. A whole lot of possibility.</p>
-        <h1 id="hero-title">Little lessons.<br />Big adventures.</h1>
-        <p className="hero-description">Turn “why?” into a little adventure. Explore simple, hands-on lessons for ages 3–13, together.</p>
-        <a href="#find-a-lesson" className="button button-primary">Let&apos;s find a lesson <ArrowRight size={18} aria-hidden="true" /></a>
-        <p className="hero-footnote"><Heart size={14} aria-hidden="true" /> Made for parents. Checked by our editors.</p>
+      <div className="hero-copy"><p className="welcome-note">A little time. A lasting connection.</p>
+        <h1 id="hero-title">Be part of their<br />“I did it!” moments.</h1>
+        <p className="hero-description">You know your child best. We help you turn everyday curiosity into learning, with simple, hands-on lessons for ages 3–13. So you can teach them something new, and make a memory along the way.</p>
+        <a href="#find-a-lesson" className="button button-primary">Find a lesson to share <ArrowRight size={18} aria-hidden="true" /></a>
+        <p className="hero-footnote"><Heart size={15} aria-hidden="true" /> No teaching experience needed. Just you, together.</p>
       </div><HeroArt />
     </section></div>
     <section className="container discovery-section" id="find-a-lesson" aria-labelledby="discovery-title">

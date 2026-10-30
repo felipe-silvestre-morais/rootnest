@@ -45,12 +45,12 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
 .button-secondary:hover { background: #f2efff; }
 .button:disabled { background: #e9e8f0; color: #626178; box-shadow: none; transform: none; }
 .button-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
-.hero { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 20px; margin-top: 28px; padding: 30px 46px; background: #f0ecfc; border-radius: 30px; min-height: 360px; overflow: hidden; }
+.hero { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 24px; margin-top: 28px; padding: 38px 46px; background: #f0ecfc; border-radius: 30px; min-height: 410px; overflow: hidden; }
 .hero-copy { position: relative; z-index: 1; }
 .welcome-note { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-bottom: 18px; color: #665393; font-weight: 600; }
-.hero h1 { font-size: clamp(2.4rem, 4.2vw, 3.65rem); line-height: 1.06; max-width: 620px; }
-.hero-description { max-width: 430px; color: #646077; margin-block: 17px 22px; font-size: 16px; line-height: 1.7; }
-.hero-footnote { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #665d7b; margin-top: 17px; }
+.hero h1 { font-size: clamp(2.4rem, 4vw, 3.4rem); line-height: 1.08; max-width: 620px; }
+.hero-description { max-width: 450px; color: #646077; margin-block: 19px 24px; font-size: 16px; line-height: 1.7; }
+.hero-footnote { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #665d7b; margin-top: 17px; }
 .hero-art { position: relative; min-width: 0; text-align: center; }
 .hero-art > svg { width: 100%; height: auto; display: block; }
 .art-caption { display: inline-block; font-size: 12px; font-weight: 600; color: #63528f; transform: rotate(-4deg); margin-top: -5px; background: #fff9e9; padding: 5px 14px; border-radius: 9px; }
@@ -145,7 +145,7 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
 }
 @media (max-width: 560px) {
   .container { width: calc(100% - 32px); }.hero { grid-template-columns: 1fr; padding: 25px 22px 18px; gap: 14px; }.hero h1 { font-size: clamp(33px, 8.9vw, 46px); }.hero-description { font-size: 15px; margin-block: 15px 21px; }.hero-footnote { font-size: 11px; margin-top: 16px; }.hero-copy .button { width: 100%; }.welcome-note { font-size: 10px; }
-  .hero-art { width: min(100%, 210px); margin-inline: auto; }.hero-footnote { display: none; }.art-caption { font-size: 10px; margin-top: -9px; }.discovery-section { padding-block: 30px 35px; }.section-heading { gap: 10px; margin-bottom: 23px; }.section-heading h2 { font-size: 28px; }.section-heading p { font-size: 13px; max-width: 270px; }.section-doodle { font-size: 35px; padding: 0; }
+  .hero-art { width: min(100%, 250px); margin-inline: auto; }.hero-footnote { display: flex; align-items: flex-start; }.hero-footnote svg { margin-top: 2px; }.art-caption { font-size: 11px; margin-top: -9px; }.discovery-section { padding-block: 30px 35px; }.section-heading { gap: 10px; margin-bottom: 23px; }.section-heading h2 { font-size: 28px; }.section-heading p { font-size: 13px; max-width: 270px; }.section-doodle { font-size: 35px; padding: 0; }
   .choice-heading { display: block; margin-bottom: 13px; }.choice-heading h3 { font-size: 17px; }.choice-heading > span { display: none; }.age-grid { gap: 7px; }.age-tile { min-height: 85px; padding: 9px 1px; border-radius: 13px; }.age-icon { width: 36px; height: 39px; font-size: 23px; border-radius: 12px 15px 11px 14px; }.age-spark { font-size: 10px; right: -3px; top: -4px; }.age-all .age-icon svg { width: 22px; }.age-tile > span:last-of-type { font-size: 12px; }.selection-check { width: 10px; height: 10px; padding: 2px; top: -4px; right: -4px; }
   .subject-heading { margin-top: 23px; }.subject-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }.subject-tile { border-radius: 15px; padding: 10px 3px 12px; gap: 4px; font-size: 13px; }.subject-icon { width: 74px; height: 64px; }.subject-tile[aria-current="true"] .selection-check { right: 4px; top: 4px; }.discovery-choices { margin-bottom: 30px; }
   .results-title { font-size: 23px; max-width: 235px; }.results-heading { align-items: start; gap: 10px; }.results-heading > span { padding-top: 4px; font-size: 10px; }.sample-notice { font-size: 12px; margin-bottom: 19px; }.lesson-grid { grid-template-columns: 1fr; gap: 23px; }.lesson-art-wrap .learning-art { height: 195px; }.lesson-card-body { padding: 21px; }.lesson-card h3 { font-size: 23px; }.lesson-card-body > p { min-height: 0; font-size: 14px; }.lesson-meta { font-size: 12px; gap: 16px; }
