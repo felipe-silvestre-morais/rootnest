@@ -93,7 +93,7 @@ async function publishPaths(revisions:Map<string,{lessonId:string;revisionId:str
     const found=(await owner.query(`SELECT r.id,r.path_id,r.status,r.visibility FROM learning_path p JOIN path_revision r ON r.path_id=p.id WHERE p.owner_id=$1 AND r.title=$2 ORDER BY r.revision_number DESC LIMIT 1`,[editor,path.title])).rows[0];
     let pathId=found?.path_id as string|undefined,revisionId=found?.id as string|undefined;
     if(!revisionId){
-      const made=await createPath(pool,editor,{title:path.title,description:path.description,subjectId:path.subject,ageMin:path.ages[0],ageMax:path.ages[1],goal:path.goal,prerequisites:path.prerequisites,revisionIds:path.lessons.map(key=>revisions.get(key)!.revisionId)});
+      const made=await createPath(pool,editor,{title:path.title,description:path.description,subjectId:path.subject,ageMin:path.ages[0],ageMax:path.ages[1],goal:path.goal,prerequisites:path.prerequisites,tags:[...new Set(path.lessons.flatMap(key=>lessonTags(lessons.find(item=>item.key===key)!)))].slice(0,6),revisionIds:path.lessons.map(key=>revisions.get(key)!.revisionId)});
       pathId=made.pathId;revisionId=made.revisionId;created++;
     }
     if(!found||found.status==='draft')await decidePath(pool,editor,revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});

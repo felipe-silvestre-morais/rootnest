@@ -2,7 +2,7 @@ import {headers} from 'next/headers';
 import {after} from 'next/server';
 import {notFound,permanentRedirect} from 'next/navigation';
 import {parseLessonSlug} from '@/features/catalogue/filters';
-import {publicPath} from '@/server/paths/service';
+import {publicPath,relatedPaths} from '@/server/paths/service';
 import {communityFor} from '@/server/community/service';
 import {recordFunnel} from '@/server/beta/funnel';
 import {getPool} from '@/server/db/client';
@@ -20,13 +20,13 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
 export default async function PathPage({params}:{params:Promise<{slug:string}>}){
   const {slug}=await params,path=await load(slug);if(!path)notFound();
   if(`/paths/${slug}`!==pathHref(path.title,path.pathId))permanentRedirect(pathHref(path.title,path.pathId));
-  const community=await communityFor(getPool(),null,'path',path.pathId),request=await headers(),origin=siteOrigin();
+  const [community,related]=await Promise.all([communityFor(getPool(),null,'path',path.pathId),relatedPaths(getPool(),path)]),request=await headers(),origin=siteOrigin();
   after(()=>recordFunnel(getPool(),'path_view',request));
   return <>
     <StructuredData data={{'@context':'https://schema.org','@type':'LearningResource',name:path.title,description:path.description||path.goal,url:`${origin}${pathHref(path.title,path.pathId)}`,
-      learningResourceType:'Learning path',inLanguage:'en-GB',isAccessibleForFree:true,typicalAgeRange:`${path.ageMin}-${path.ageMax}`,timeRequired:isoMinutes(path.minutes),teaches:path.goal,
+      keywords:path.tags.join(', '),learningResourceType:'Learning path',inLanguage:'en-GB',isAccessibleForFree:true,typicalAgeRange:`${path.ageMin}-${path.ageMax}`,timeRequired:isoMinutes(path.minutes),teaches:path.goal,
       hasPart:path.items.map(item=>({'@type':'LearningResource',name:item.title,timeRequired:isoMinutes(item.minutes)})),publisher:{'@type':'Organization',name:'Rootnest'},
       ...(community.summary.total&&community.summary.average!=null?{aggregateRating:{'@type':'AggregateRating',ratingValue:community.summary.average,ratingCount:community.summary.total,bestRating:5,worstRating:1}}:{})}}/>
-    <PathDetail path={path} community={community}/>
+    <PathDetail path={path} community={community} related={related} shared/>
   </>;
 }

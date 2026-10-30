@@ -25,7 +25,7 @@ beforeAll(async()=>{
     if(index<2)await withContentActor(pool,admin,client=>approveForTest(client,revisionId));
     lessons.push({lessonId,revisionId});
   }
-  path=await createPath(pool,admin,{title:'A rated path',description:'',subjectId:subject,ageMin:5,ageMax:9,goal:'Notice stars',prerequisites:[],revisionIds:[lessons[0].revisionId]});
+  path=await createPath(pool,admin,{title:'A rated path',description:'',subjectId:subject,ageMin:5,ageMax:9,goal:'Notice stars',tags:['stars'],prerequisites:[],revisionIds:[lessons[0].revisionId]});
   await decidePath(pool,admin,path.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});
 });
 afterAll(async()=>{

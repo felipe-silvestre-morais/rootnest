@@ -3,7 +3,8 @@ import Link from 'next/link';
 import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {BookOpen,Save,Send,Undo2} from 'lucide-react';
-import {lessonMinutes,lessonTypes,normalizeTag,tagLimit,tagPattern,type LessonDocument,type LessonType} from '@/features/authoring/document';
+import {lessonMinutes,lessonTypes,type LessonDocument,type LessonType} from '@/features/authoring/document';
+import {TagField} from '@/components/tag-field';
 import {Button} from '../ui/button';
 import {X} from 'lucide-react';
 import {LessonPreview} from './lesson-preview';
@@ -68,7 +69,7 @@ export function LessonEditor({initial,topics,initialAssets,initialNotice='',mode
       <Field id="lesson-minutes" label="About how long?"><select id="lesson-minutes" value={doc.minutes} onChange={event=>patch('minutes',Number(event.target.value))}>{lessonMinutes.map(value=><option key={value} value={value}>{value} minutes</option>)}</select></Field>
       <Field id="lesson-type" label="Lesson type"><select id="lesson-type" value={doc.activityType} onChange={event=>patch('activityType',event.target.value as LessonType)}>{Object.entries(lessonTypes).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
       <Field id="lesson-objectives" label="Learning goals" wide help="One goal per line, up to eight."><textarea id="lesson-objectives" value={doc.objectives.join('\n')} rows={3} maxLength={4800} onChange={event=>patch('objectives',event.target.value.split('\n'))}/></Field>
-      <TagField tags={doc.tags??[]} onChange={tags=>patch('tags',tags)}/>
+      <TagField id="lesson-tags" tags={doc.tags??[]} onChange={tags=>patch('tags',tags)} help="Press Enter after each tag, such as volcanoes or times tables. At least one is needed to submit."/>
       <Field id="lesson-prerequisites" label="What to know first" wide help="Optional. One prerequisite per line, up to eight."><textarea id="lesson-prerequisites" value={doc.prerequisites.join('\n')} rows={2} maxLength={4800} onChange={event=>patch('prerequisites',event.target.value?event.target.value.split('\n'):[])}/></Field>
     </div></section>
     <PageComposer pages={doc.pages} assets={assets} onChange={pages=>patch('pages',pages)} onAssets={setAssets} onNotice={setNotice} onError={setError} disabled={busy||locked||uploading} legacyCount={initial.legacyPages?.length??0} onWorking={setUploading}/>
@@ -78,12 +79,3 @@ export function LessonEditor({initial,topics,initialAssets,initialNotice='',mode
     </div><LessonPreview document={doc} revisionId={initial.revisionId} dirty={dirty}/></div></div>;
 }
 function Field({id,label,children,wide=false,help}:{id:string;label:string;children:React.ReactNode;wide?:boolean;help?:string}){return <div className={`form-field ${wide?'studio-wide':''}`}><label htmlFor={id}>{label}</label>{children}{help&&<p className="field-help">{help}</p>}</div>;}
-// Comma or Enter adds a tag. Required before submitting; parents search and browse by them.
-function TagField({tags,onChange}:{tags:string[];onChange:(tags:string[])=>void}){
-  const [draft,setDraft]=useState(''),[problem,setProblem]=useState('');
-  function add(){const tag=normalizeTag(draft);setProblem('');if(!tag)return;if(!tagPattern.test(tag))return setProblem('Use 2–40 letters and numbers.');if(tags.includes(tag)){setDraft('');return;}if(tags.length>=tagLimit)return setProblem(`Use up to ${tagLimit} tags.`);onChange([...tags,tag]);setDraft('');}
-  return <div className="form-field studio-wide"><label htmlFor="lesson-tags">Tags</label>
-    {tags.length>0&&<ul className="tag-editor">{tags.map(tag=><li key={tag}>{tag}<button type="button" aria-label={`Remove tag ${tag}`} onClick={()=>onChange(tags.filter(item=>item!==tag))}><X size={13} aria-hidden="true"/></button></li>)}</ul>}
-    <input id="lesson-tags" value={draft} maxLength={40} disabled={tags.length>=tagLimit} onChange={event=>setDraft(event.target.value.replace(/,/g,''))} onBlur={add} onKeyDown={event=>{if(event.key==='Enter'||event.key===','){event.preventDefault();add();}}}/>
-    {problem&&<p className="form-error" role="alert">{problem}</p>}<p className="field-help">{tags.length} of {tagLimit}. Press Enter after each tag, such as volcanoes or times tables. At least one is needed to submit.</p></div>;
-}

@@ -12,7 +12,7 @@ if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathn
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const admin=`plans-admin-${randomUUID()}`,alice=`plans-a-${randomUUID()}`,bob=`plans-b-${randomUUID()}`,moderator=`plans-m-${randomUUID()}`,carol=`plans-c-${randomUUID()}`,subject=`plans-${randomUUID().slice(0,8)}`;
 const users=[admin,alice,bob,moderator,carol],lessonIds:string[]=[],revisions:string[]=[];let topic:string,curated:{pathId:string;revisionId:string},own:{pathId:string;revisionId:string},child:string;
-const doc=(revisionIds:string[],extra={})=>({title:'Our shape walk',description:'',subjectId:subject,ageMin:4,ageMax:8,goal:'',prerequisites:[],revisionIds,...extra});
+const doc=(revisionIds:string[],extra={})=>({title:'Our shape walk',description:'',subjectId:subject,ageMin:4,ageMax:8,goal:'',prerequisites:[],tags:['shapes'],revisionIds,...extra});
 const rows=async(actor:string,sql:string,values:unknown[]=[])=>withContentActor(pool,actor,async client=>(await client.query(sql,values)).rows);
 beforeAll(async()=>{
   for(const id of users)await owner.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$1,$2,true)',[id,`${id}@example.test`]);
@@ -24,7 +24,7 @@ beforeAll(async()=>{
     const client=await owner.connect();try{await client.query('BEGIN');await imagePageForTest(client,revision,admin);await client.query('COMMIT');}finally{client.release();}
     if(index<3)await withContentActor(pool,admin,client=>approveForTest(client,revision));
   }
-  curated=await createPath(pool,admin,{title:'Curated shapes',description:'',subjectId:subject,ageMin:3,ageMax:13,goal:'Spot shapes',prerequisites:[],revisionIds:revisions.slice(0,2)});
+  curated=await createPath(pool,admin,{title:'Curated shapes',description:'',subjectId:subject,ageMin:3,ageMax:13,goal:'Spot shapes',prerequisites:[],tags:['shapes'],revisionIds:revisions.slice(0,2)});
   await decidePath(pool,admin,curated.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});
   // Parents build paths from lessons saved in their library (Spec 16).
   for(const revision of revisions.slice(0,3))await saveResource(pool,alice,'lesson',revision);
@@ -145,6 +145,15 @@ describe('sharing parent paths with the community',()=>{
     shared=await createParentPath(pool,alice,doc([revisions[2]],{title:'Shared shapes'}));
     expect(await rows(bob,"UPDATE path_revision SET status='approved',visibility='public' WHERE id=$1 RETURNING id",[shared.revisionId])).toEqual([]);
     expect(await publicPath(pool,shared.pathId)).toBeNull();
+    // Shared paths skip editorial review, so tags are required and moderated like the other text.
+    const untagged=await createParentPath(pool,alice,doc([revisions[2]],{title:'No tags yet',tags:[]}));
+    await expect(shareParentPath(pool,alice,untagged.pathId,untagged.revisionId)).rejects.toThrow(/at least one tag/);
+    expect((await myPath(pool,alice,untagged.pathId))?.share.problems.join()).toMatch(/at least one tag/);
+    const linked=await createParentPath(pool,alice,doc([revisions[2]],{title:'Sneaky tag',tags:['free stuff'],goal:''}));
+    expect((await myPath(pool,alice,linked.pathId))?.share.problems).toEqual([]);
+    await owner.query('ALTER TABLE path_revision DISABLE TRIGGER USER');try{await owner.query("UPDATE path_revision SET tags='[\"see https://example.test\"]' WHERE id=$1",[linked.revisionId]);}finally{await owner.query('ALTER TABLE path_revision ENABLE TRIGGER USER');}
+    await expect(shareParentPath(pool,alice,linked.pathId,linked.revisionId)).rejects.toMatchObject({status:409});
+    await deleteParentPath(pool,alice,untagged.pathId);await deleteParentPath(pool,alice,linked.pathId);
     await shareParentPath(pool,alice,shared.pathId,shared.revisionId);
     const view=await publicPath(pool,shared.pathId);expect(view?.byParent).toBe(true);expect(view?.items.map(item=>item.revisionId)).toEqual([revisions[2]]);
     expect((await browsePaths(pool,{from:'parents'})).some(path=>path.pathId===shared.pathId)).toBe(true);

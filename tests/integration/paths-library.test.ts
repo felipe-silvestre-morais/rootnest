@@ -3,13 +3,13 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createPool} from '@/server/db/connection';
 import {withContentActor} from '@/server/db/content-context';
 import {imagePageForTest,approveForTest,withdrawForTest} from './editorial-helpers';
-import {createPath,savePath,copyPathRevision,decidePath,getAdminPath,pathsWithLesson,publicPath} from '@/server/paths/service';
+import {createPath,savePath,copyPathRevision,decidePath,getAdminPath,browsePaths,pathsWithLesson,publicPath,relatedPaths} from '@/server/paths/service';
 import {saveResource,removeResource,getLibrary} from '@/server/library/service';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Isolated test database required');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const admin=`paths-admin-${randomUUID()}`,alice=`library-a-${randomUUID()}`,bob=`library-b-${randomUUID()}`,subject=`paths-${randomUUID().slice(0,8)}`;
-const lessonIds:string[]=[],revisions:string[]=[];let topic:string,pathId:string,pathRevision:string;
-const document=()=>({title:'Discover shapes together',description:'A small learning adventure',subjectId:subject,ageMin:3,ageMax:13,goal:'Recognise everyday shapes',prerequisites:['Paper and crayons'],revisionIds:revisions.slice(0,2)});
+const lessonIds:string[]=[],revisions:string[]=[],extraPaths:string[]=[];let topic:string,pathId:string,pathRevision:string;
+const document=()=>({title:'Discover shapes together',description:'A small learning adventure',subjectId:subject,ageMin:3,ageMax:13,goal:'Recognise everyday shapes',prerequisites:['Paper and crayons'],tags:['shapes','Colours'],revisionIds:revisions.slice(0,2)});
 beforeAll(async()=>{
   for(const id of [admin,alice,bob])await owner.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$1,$2,true)',[id,`${id}@example.test`]);
   await owner.query("UPDATE app_profile SET role='admin' WHERE user_id=$1",[admin]);
@@ -25,7 +25,7 @@ afterAll(async()=>{
   for(const table of ['path_revision','lesson_revision'])await owner.query(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
   try{await owner.query("UPDATE path_revision SET approved_at=null,status='draft',visibility='private' WHERE path_id IN (SELECT id FROM learning_path WHERE owner_id=$1)",[admin]);await owner.query("UPDATE lesson_revision SET approved_at=null,status='draft',visibility='private' WHERE lesson_id=ANY($1)",[lessonIds]);}
   finally{for(const table of ['path_revision','lesson_revision'])await owner.query(`ALTER TABLE ${table} ENABLE TRIGGER USER`);}
-  if(pathId)await owner.query('DELETE FROM learning_path WHERE id=$1',[pathId]);
+  if(pathId)await owner.query('DELETE FROM learning_path WHERE id=ANY($1)',[[pathId,...extraPaths]]);
   await owner.query('DELETE FROM lesson WHERE id=ANY($1)',[lessonIds]);
   await owner.query('DELETE FROM auth_user WHERE id=ANY($1)',[[admin,alice,bob]]);if(topic)await owner.query('DELETE FROM topic WHERE id=$1',[topic]);await owner.query('DELETE FROM subject WHERE id=$1',[subject]);await pool.end();await owner.end();
 });
@@ -37,9 +37,21 @@ describe('curated paths and private bookmarks',()=>{
     expect(await publicPath(pool,pathId)).toBeNull();
     expect(await pathsWithLesson(pool,lessonIds[0])).toEqual([]);
 
+    // A tag is needed to publish.
+    const untagged=await createPath(pool,admin,{...document(),tags:[]});extraPaths.push(untagged.pathId);
+    await expect(decidePath(pool,admin,untagged.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}})).rejects.toThrow(/at least one tag/);
     await decidePath(pool,admin,pathRevision,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});
+    // Tags are tidied, filter paths and match the search box.
+    const ids=async(filters:Parameters<typeof browsePaths>[1])=>(await browsePaths(pool,{subject,...filters})).map(item=>item.pathId);
+    expect((await publicPath(pool,pathId))?.tags).toEqual(['shapes','colours']);
+    expect(await ids({tag:'colours'})).toEqual([pathId]);expect(await ids({tag:'no-such-tag'})).toEqual([]);
+    expect(await ids({q:'COLOUR'})).toEqual([pathId]);expect(await ids({q:'adventure'})).toEqual([pathId]);expect(await ids({q:'100%'})).toEqual([]);
+    // Similar paths: shared tags first, and never the path itself.
+    const publish=async(doc:ReturnType<typeof document>)=>{const made=await createPath(pool,admin,doc);extraPaths.push(made.pathId);await decidePath(pool,admin,made.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});return made.pathId;};
+    const sameSubject=await publish({...document(),title:'Same subject only',tags:['other']}),sharedTags=await publish({...document(),title:'Shared tags',tags:['colours','shapes']});
+    expect((await relatedPaths(pool,(await publicPath(pool,pathId))!)).map(item=>item.pathId)).toEqual([sharedTags,sameSubject]);
     expect((await publicPath(pool,pathId))?.items.map(item=>item.revisionId)).toEqual(revisions.slice(0,2));
-    expect((await pathsWithLesson(pool,lessonIds[0])).map(item=>item.pathId)).toEqual([pathId]);expect(await pathsWithLesson(pool,lessonIds[2])).toEqual([]);
+    expect((await pathsWithLesson(pool,lessonIds[0])).map(item=>item.pathId)).toContain(pathId);expect(await pathsWithLesson(pool,lessonIds[2])).toEqual([]);
     await expect(savePath(pool,admin,pathRevision,document(),0)).rejects.toMatchObject({status:409});
     const copied=await copyPathRevision(pool,admin,pathRevision),draft=await getAdminPath(pool,admin,copied.revisionId);
     await savePath(pool,admin,copied.revisionId,{...document(),revisionIds:[revisions[1],revisions[0]]},0);

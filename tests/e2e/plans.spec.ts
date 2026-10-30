@@ -28,7 +28,7 @@ test.beforeAll(async()=>{
   const owner=await ownerPool(),pool=createPool(await env());
   try{
     await owner.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$1,$2,true)',[admin,`${admin}@example.test`]);await owner.query("UPDATE app_profile SET role='admin' WHERE user_id=$1",[admin]);
-    curated=await createPath(pool,admin,{title:pathTitle,description:'Notice nature outside',subjectId:'science',ageMin:4,ageMax:9,goal:'Notice changes in nature',prerequisites:[],revisionIds:fixtures.lessons.slice(0,2).map(lesson=>lesson.revisionId)});
+    curated=await createPath(pool,admin,{tags:['nature'],title:pathTitle,description:'Notice nature outside',subjectId:'science',ageMin:4,ageMax:9,goal:'Notice changes in nature',prerequisites:[],revisionIds:fixtures.lessons.slice(0,2).map(lesson=>lesson.revisionId)});
     await decidePath(pool,admin,curated.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});
   }finally{await owner.end();await pool.end();}
 });
@@ -56,8 +56,9 @@ test('a parent adds a child, adapts and reorders a path, and plans lessons with 
   await page.goto('/my-paths/new');await expect(main.getByRole('radio',{name:/Science/})).toBeChecked();
   await expect(main.getByRole('region',{name:'Your saved Science lessons'})).toContainText(titles[2]);await axe(page);await fits(page);
   await mkdir('artifacts/spec-16',{recursive:true});await page.screenshot({path:`artifacts/spec-16/new-path-${info.project.name}.png`,fullPage:true});
-  await page.goto(pathHref(pathTitle,curated.pathId));await main.getByRole('button',{name:'Adapt this path'}).click();
-  await expect(page).toHaveURL(/\/my-paths\/[0-9a-f-]{36}\?adapted=1/);await expect(page.getByRole('status').filter({hasText:'Your own copy is ready'})).toBeVisible();
+  await page.goto(pathHref(pathTitle,curated.pathId));await expect(main.getByRole('button',{name:'Adapt this path'})).toHaveCount(0);
+  // The button is parked for now; adapting itself still works.
+  const adapted=await(await page.request.post('/api/my-paths',{headers:{origin:'http://127.0.0.1:3000'},data:{fromRevisionId:curated.revisionId}})).json();await page.goto(`/my-paths/${adapted.pathId}?adapted=1`);await expect(page.getByRole('status').filter({hasText:'Your own copy is ready'})).toBeVisible();
   await expect(page.locator('.adapted-note')).toContainText(pathTitle);
   await main.getByRole('button',{name:`Add “${titles[2]}”`}).click();
   await main.getByRole('button',{name:`Move “${titles[2]}” up`}).click();await expect(main.getByText(`Moved “${titles[2]}” to position 2 of 3.`)).toBeAttached();

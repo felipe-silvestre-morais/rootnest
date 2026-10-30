@@ -632,3 +632,29 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
 /* Lesson page: share */
 .share-control { max-width:100%; }.button-share { min-height:46px; font-size:14px; color:var(--ink); background:#ffb27a; box-shadow:0 4px 0 #e0894b; }.button-share:hover { background:#ffa362; }
 @media(max-width:600px){.share-control { width:100%; }.button-share { width:100%; justify-content:center; }}
+
+/* Path page: header */
+.path-detail .lesson-subject { margin-bottom:12px; }.path-detail .path-source-badge { display:flex; width:fit-content; margin:14px 0 0; }.path-detail .path-intro { margin-top:16px; }.path-detail .detail-meta { margin-top:16px; }
+.path-detail .lesson-actions { align-items:stretch; }.path-detail .lesson-actions .save-control,.path-detail .lesson-actions .share-control { display:flex; }.path-detail .lesson-actions .library-save,.path-detail .lesson-actions .plan-add,.path-detail .lesson-actions .button-share { height:46px; min-height:46px; margin-top:0; }
+.builder-tags .form-field { margin:0; }
+/* Path page: a winding road through the lessons. Cards span two grid rows and interlock. */
+.path-trail { --gutter:130px; position:relative; display:grid; grid-template-columns:minmax(0,1fr) var(--gutter) minmax(0,1fr); grid-template-rows:repeat(var(--rows),1fr); margin-top:24px; padding:34px; border-radius:32px; background:radial-gradient(circle at 12% 8%,#fff6d8 0,transparent 26%),radial-gradient(circle at 90% 94%,#ffe9dd 0,transparent 30%),linear-gradient(170deg,#f3efff,#eef6ff 55%,#fdf4ff); overflow:hidden; }
+.path-trail ol { display:contents; list-style:none; }
+.path-trail li { position:relative; z-index:1; grid-row:var(--step) / span 2; align-self:center; padding-block:12px; }.path-trail li.is-left { grid-column:1; }.path-trail li.is-right { grid-column:3; }
+.path-trail .lesson-card { rotate:-.6deg; transition:rotate .2s ease,transform .2s ease,box-shadow .2s ease; }.path-trail li.is-right .lesson-card { rotate:.6deg; }.path-trail .lesson-card:hover,.path-trail .lesson-card:focus-within { rotate:0deg; }
+.trail-road { position:absolute; z-index:0; top:34px; bottom:34px; left:calc(50% - var(--gutter) / 2); width:var(--gutter); height:calc(100% - 68px); overflow:visible; }
+.trail-road path { fill:none; vector-effect:non-scaling-stroke; stroke-linecap:round; stroke-linejoin:round; }.trail-road-base { stroke:#ffd76e; stroke-width:30px; }.trail-road-line { stroke:#fff; stroke-width:4px; stroke-dasharray:3 16; }
+.trail-stone { position:absolute; z-index:3; top:50%; display:grid; place-items:center; width:62px; height:62px; margin-top:-31px; border:4px solid #fff; border-radius:50% 46% 52% 48%; color:var(--ink); font-family:var(--font-display); font-size:25px; font-weight:800; box-shadow:0 5px 0 rgba(43,48,75,.16); }
+.is-left .trail-stone { right:-54px; rotate:-6deg; }.is-right .trail-stone { left:-54px; rotate:6deg; }.tone-0 { background:#ffb27a; }.tone-1 { background:#c9bcff; }.tone-2 { background:#8fe0c0; }.tone-3 { background:#ffe07a; }
+.trail-stop { position:absolute; z-index:2; left:50%; display:grid; place-items:center; width:40px; height:40px; margin:-20px 0 0 -20px; border-radius:50%; background:#fff; color:#f0894d; box-shadow:0 3px 10px rgba(64,87,214,.2); }
+.trail-sign { position:relative; z-index:2; display:inline-flex; align-items:center; gap:8px; align-self:center; width:fit-content; padding:10px 18px; border-radius:16px 16px 16px 4px; background:#fff; color:var(--ink); font-family:var(--font-display); font-size:20px; font-weight:800; box-shadow:0 5px 0 rgba(64,87,214,.18); rotate:-3deg; }.trail-sign svg { color:#f0894d; }
+.trail-start { grid-column:3; grid-row:1; justify-self:start; margin-left:8px; }
+.trail-finish { grid-row:var(--rows); background:#ffe07a; rotate:3deg; }.trail-finish.is-right { grid-column:3; justify-self:start; margin-left:8px; }.trail-finish.is-left { grid-column:1; justify-self:end; margin-right:8px; }.trail-finish svg { color:var(--ink); }
+@media (prefers-reduced-motion: no-preference) { .trail-stop { animation:trail-bob 3.2s ease-in-out infinite; }.trail-stop:nth-of-type(even) { animation-delay:-1.4s; }.path-trail li:hover .trail-stone { scale:1.12; }.trail-stone { transition:scale .2s ease; }@keyframes trail-bob { 50% { translate:0 -7px; } } }
+@media (max-width:860px) {
+  .path-trail { display:block; padding:22px 16px 22px 14px; }.trail-road,.trail-stop { display:none; }
+  .path-trail::before { content:""; position:absolute; top:40px; bottom:40px; left:37px; width:14px; border-radius:99px; background:#ffd76e; }
+  .path-trail li { padding:12px 0 12px 56px; }.path-trail .lesson-card,.path-trail li.is-right .lesson-card { rotate:0deg; }
+  .is-left .trail-stone,.is-right .trail-stone { left:0; right:auto; top:34px; margin-top:0; width:50px; height:50px; font-size:21px; }
+  .trail-sign { display:flex; position:relative; margin:0 0 4px; font-size:18px; }.trail-finish.is-left,.trail-finish.is-right { margin:4px 0 0; }
+}

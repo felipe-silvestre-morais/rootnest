@@ -21,7 +21,7 @@ export function SubjectChip({ name, icon }: { name: string; icon?: string | null
   return <span className="subject-chip"><span className="subject-chip-art" aria-hidden="true"><SubjectArt subject={artFor(name, icon)} /></span>{name}</span>;
 }
 // preview=false renders the subject illustration instead of the watermarked page (design reference).
-export function LessonCard({ lesson, preview = true }: { lesson: CardLesson; preview?: boolean }) {
+export function LessonCard({ lesson, preview = true, href }: { lesson: CardLesson; preview?: boolean; href?: string }) {
   const favourite = isFavourite(lesson.ratingAverage, lesson.ratings);
   return <article className={`lesson-card ${lesson.contributed ? "is-community" : "is-rootnest"}${favourite ? " is-favourite" : ""}`}>
     <div className="lesson-art-wrap lesson-thumb"><span className="age-badge">Ages {lesson.ageMin}–{lesson.ageMax}</span>
@@ -29,7 +29,7 @@ export function LessonCard({ lesson, preview = true }: { lesson: CardLesson; pre
       {preview ? <img src={`/api/lessons/${lesson.revisionId}/preview?page=1`} alt="" loading="lazy" decoding="async" width={794} height={1123} /> : <SubjectArt subject={artFor(lesson.subject, lesson.subjectIcon)} />}
     </div>
     <div className="lesson-card-body">{!lesson.contributed && <RootnestSeal />}<div className="card-label-row"><SubjectChip name={lesson.subject} icon={lesson.subjectIcon}/><RatingBadge average={lesson.ratingAverage??null} total={lesson.ratings??0}/></div>
-      <h3><Link href={lessonPath(lesson.title, lesson.lessonId)}>{lesson.title}<ArrowUpRight size={20} aria-hidden="true" /></Link></h3>
+      <h3><Link href={href ?? lessonPath(lesson.title, lesson.lessonId)}>{lesson.title}<ArrowUpRight size={20} aria-hidden="true" /></Link></h3>
       <p>{lesson.description}</p>
       <div className="lesson-meta"><span><Clock3 size={15} aria-hidden="true" />{lesson.minutes} min</span><span><Files size={15} aria-hidden="true" />{lesson.pages} {lesson.pages === 1 ? "page" : "pages"}</span><span><Shapes size={15} aria-hidden="true" />{lessonTypes[lesson.activityType as LessonType] ?? lesson.activityType}</span></div>
     </div>

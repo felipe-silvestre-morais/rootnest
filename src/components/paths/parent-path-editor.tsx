@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {useRouter} from 'next/navigation';
+import {TagField} from '../tag-field';
 import {ArrowDown,ArrowUp,BookmarkPlus,Check,GripVertical,History,Plus,Route,Share2,Trash2,Users,X} from 'lucide-react';
 import {validatePath,type PathDocument} from '@/features/paths/document';
 import type {LessonOption,ParentPath,ParentStep} from '@/server/paths/parent';
@@ -19,7 +20,7 @@ const ages=Array.from({length:11},(_,i)=>i+3);
 export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPath|null;options:Options;actorId:string;notice?:string}){
   const router=useRouter(),savedSubjects=new Set(options.lessons.map(lesson=>lesson.subjectId));
   const firstSubject=options.subjects.find(subject=>savedSubjects.has(subject.id))?.id??options.subjects[0]?.id??'';
-  const initial=path?.document??{title:'',description:'',subjectId:firstSubject,ageMin:3,ageMax:13,goal:'',prerequisites:[],revisionIds:[]};
+  const initial=path?.document??{title:'',description:'',subjectId:firstSubject,ageMin:3,ageMax:13,goal:'',prerequisites:[],tags:[],revisionIds:[]};
   const [doc,setDoc]=useState<PathDocument>(initial),[saved,setSaved]=useState(JSON.stringify(initial)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(notices[notice]??''),[announce,setAnnounce]=useState(''),[query,setQuery]=useState(''),[fitOnly,setFitOnly]=useState(false),[dragging,setDragging]=useState<number|null>(null);
   const dirty=JSON.stringify(doc)!==saved,storageKey=`rootnest:my-path:${actorId}:${path?.pathId??'new'}`;
   const recovered=useSyncExternalStore(subscribe,()=>{try{return sessionStorage.getItem(storageKey);}catch{return null;}},()=>null);
@@ -99,6 +100,8 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
           </div>
         </div>
       </section>
+
+      <section className="builder-card builder-tags"><TagField id="my-path-tags" tags={doc.tags??[]} onChange={tags=>patch('tags',tags)} help="Press Enter after each tag, such as space or bedtime. At least one is needed to share this path."/></section>
 
       <details className="builder-card builder-notes" open={!!(doc.description||doc.goal||doc.prerequisites.length)}><summary><span className="builder-step" aria-hidden="true">3</span>Add notes for whoever follows it <span className="optional">(optional)</span></summary>
         <div className="form-field"><label htmlFor="my-path-description">A short summary</label><textarea id="my-path-description" rows={2} maxLength={1200} value={doc.description} onChange={e=>patch('description',e.target.value)}/></div>

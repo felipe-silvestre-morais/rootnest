@@ -22,7 +22,7 @@ beforeAll(async()=>{
   await owner.query("UPDATE app_profile SET role='admin' WHERE user_id=$1",[admin]);await owner.query("UPDATE app_profile SET role='moderator' WHERE user_id=$1",[moderator]);
   await owner.query('INSERT INTO subject(id,name) VALUES($1,$1)',[subject]);topic=(await owner.query("INSERT INTO topic(subject_id,slug,title) VALUES($1,'shapes','Shapes') RETURNING id",[subject])).rows[0].id;
   for(let index=0;index<4;index++){const lesson=(await owner.query('INSERT INTO lesson(owner_id,primary_topic_id) VALUES($1,$2) RETURNING id',[admin,topic])).rows[0].id;lessonIds.push(lesson);revisions.push(await revision(lesson,1,`Progress shapes ${index}`));}
-  path=await createPath(pool,admin,{title:'Progress path',description:'',subjectId:subject,ageMin:3,ageMax:13,goal:'Spot shapes',prerequisites:[],revisionIds:[revisions[0],revisions[1]]});
+  path=await createPath(pool,admin,{title:'Progress path',description:'',subjectId:subject,ageMin:3,ageMax:13,goal:'Spot shapes',prerequisites:[],tags:['shapes'],revisionIds:[revisions[0],revisions[1]]});
   await decidePath(pool,admin,path.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});
   mia=(await createChild(pool,alice,{nickname:'Mia',age:6})).id;leo=(await createChild(pool,alice,{nickname:'Leo',age:9})).id;
   await addToPlan(pool,alice,{childId:mia,kind:'lesson',revisionId:revisions[2]});await addToPlan(pool,alice,{childId:mia,kind:'path',revisionId:path.revisionId});
@@ -84,7 +84,7 @@ describe('content updates (Spec 19)',()=>{
     const newer1=await revision(lessonIds[1],2,'Progress shapes 1, improved');
     await updateAssignment(pool,alice,before.assignments[1].id,newer1);
     const copy=await copyPathRevision(pool,admin,path.revisionId);
-    await savePath(pool,admin,copy.revisionId,{title:'Progress path, revised',description:'',subjectId:subject,ageMin:3,ageMax:13,goal:'Spot shapes',prerequisites:[],revisionIds:[revisions[1],revisions[3]]},0);
+    await savePath(pool,admin,copy.revisionId,{title:'Progress path, revised',description:'',subjectId:subject,ageMin:3,ageMax:13,goal:'Spot shapes',prerequisites:[],tags:['shapes'],revisionIds:[revisions[1],revisions[3]]},0);
     await decidePath(pool,admin,copy.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});
     const entry=(await plan()).entries[1];expect(entry.update?.revisionId).toBe(copy.revisionId);
     const changes=await pathChanges(pool,alice,entry.id,copy.revisionId);

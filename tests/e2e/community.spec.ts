@@ -47,7 +47,7 @@ test('a parent rates, comments and reports; a moderator decides the report and s
 
   await section.getByText(/Report a problem with this lesson/).click();
   await section.getByLabel('A printing or download problem').check();
-  await section.getByLabel(/What did you notice/).fill('The square printed off-centre.');
+  await section.getByLabel(/What did you notice/).fill(`The square printed off-centre on ${test.info().project.name}.`);
   await section.getByRole('button',{name:'Send report'}).click();
   await expect(section.getByText('Thank you. A Rootnest moderator will look at this soon.')).toBeVisible();
   await axe(page);await fits(page);
@@ -58,7 +58,7 @@ test('a parent rates, comments and reports; a moderator decides the report and s
 
   const email=emails.at(-1)!,pool=await ownerPool();await pool.query("UPDATE app_profile SET role='moderator' WHERE user_id=(SELECT id FROM auth_user WHERE email=$1)",[email]);await pool.end();
   await page.goto('/admin/moderation');
-  const report=page.locator('.moderation-item').filter({hasText:'The square printed off-centre.'});
+  const report=page.locator('.moderation-item').filter({hasText:`The square printed off-centre on ${test.info().project.name}.`});
   await expect(report).toContainText('A printing or download problem');
   const held=page.locator('.moderation-item').filter({hasText:'Lovely. More ideas at www.example.com'});
   await held.getByRole('button',{name:'Publish comment'}).click();await expect(held.getByRole('status')).toHaveText('Comment published.');

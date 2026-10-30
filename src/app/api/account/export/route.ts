@@ -11,7 +11,7 @@ export async function GET(request:Request) {
         coalesce((SELECT jsonb_agg(jsonb_build_object('pageNumber',p.page_number,'assetId',p.asset_id,'description',p.alt_text,'pageType',p.page_type,'orientation',p.orientation,'content',p.content) ORDER BY p.page_number) FROM lesson_page p WHERE p.revision_id=r.id),'[]') AS pages,
         (SELECT a.pages FROM legacy_page_archive a WHERE a.revision_id=r.id) AS earlier_page_content
         FROM lesson l LEFT JOIN lesson_revision r ON r.lesson_id=l.id WHERE l.owner_id=$1`,[parent.id])).rows;
-      const paths=(await client.query(`SELECT p.id,p.kind,p.subject_id,p.created_at,p.adapted_from_path_id,p.adapted_from_revision_id,p.adapted_from_title,r.sealed_at,r.id AS revision_id,r.revision_number,r.title,r.description,r.age_min,r.age_max,r.goal,r.prerequisites,r.status,r.visibility,r.created_at AS revision_created_at,r.approved_at,
+      const paths=(await client.query(`SELECT p.id,p.kind,p.subject_id,p.created_at,p.adapted_from_path_id,p.adapted_from_revision_id,p.adapted_from_title,r.sealed_at,r.id AS revision_id,r.revision_number,r.title,r.description,r.age_min,r.age_max,r.goal,r.prerequisites,r.tags,r.status,r.visibility,r.created_at AS revision_created_at,r.approved_at,
         coalesce((SELECT jsonb_agg(jsonb_build_object('lessonId',i.lesson_id,'lessonRevisionId',i.lesson_revision_id,'position',i.position) ORDER BY i.position) FROM path_item i WHERE i.path_revision_id=r.id),'[]') AS items
         FROM learning_path p LEFT JOIN path_revision r ON r.path_id=p.id WHERE p.owner_id=$1`,[parent.id])).rows;
       const media=(await client.query('SELECT id,role,state,filename,mime_type,byte_size,width,height,sha256,origin,rights,licence,created_at FROM media_asset WHERE owner_id=$1',[parent.id])).rows;

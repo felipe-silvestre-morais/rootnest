@@ -44,7 +44,7 @@ async function checkLessons(client:PoolClient,actor:string,pathId:string|null,do
   return allowed;
 }
 async function writeRevision(client:PoolClient,pathId:string,number:number,doc:PathDocument,lessons:Map<string,string>){
-  const revision=(await client.query('INSERT INTO path_revision(path_id,revision_number,title,description,age_min,age_max,goal,prerequisites) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[pathId,number,doc.title,doc.description,doc.ageMin,doc.ageMax,doc.goal,JSON.stringify(doc.prerequisites)])).rows[0].id as string;
+  const revision=(await client.query('INSERT INTO path_revision(path_id,revision_number,title,description,age_min,age_max,goal,prerequisites,tags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',[pathId,number,doc.title,doc.description,doc.ageMin,doc.ageMax,doc.goal,JSON.stringify(doc.prerequisites),JSON.stringify(doc.tags??[])])).rows[0].id as string;
   for(const [index,id] of doc.revisionIds.entries())await client.query('INSERT INTO path_item(path_revision_id,lesson_id,lesson_revision_id,position) VALUES($1,$2,$3,$4)',[revision,lessons.get(id),id,index+1]);
   await client.query('UPDATE path_revision SET sealed_at=now() WHERE id=$1',[revision]);
   return revision;
@@ -54,14 +54,17 @@ async function reserve(client:PoolClient,actor:string){
   if((await client.query("SELECT count(*)::int AS n FROM learning_path WHERE owner_id=$1 AND kind='parent' AND removed_at IS NULL",[actor])).rows[0].n>=parentPathLimit)throw new ContentError(`You can keep up to ${parentPathLimit} paths. Delete one you no longer use first.`,409);
 }
 const parse=(input:unknown)=>validatePath(input,false,false);
+const noTags='Add at least one tag so parents can find this path.';
 const shareMessages:Record<string,string>={'rootnest:share-blocked':'A Rootnest moderator stopped sharing this path, so it cannot be shared again.','rootnest:share-text':'Remove links, contact details or unkind words from the name and notes before sharing.','rootnest:share-lessons':'Every lesson must still be published in Explore before you can share this path.'};
 async function shareProblems(client:PoolClient,revisionId:string,items:ParentStep[]){
   const problems=items.filter(step=>step.state!=='available').map(step=>`“${step.title}” isn’t in Explore right now (it may still be waiting for review). Replace or remove it to share.`);
+  if(!(await client.query('SELECT jsonb_array_length(tags) AS n FROM path_revision WHERE id=$1',[revisionId])).rows[0].n)problems.push(noTags);
   if((await client.query('SELECT path_text_flagged($1) AS flagged',[revisionId])).rows[0].flagged)problems.push('The name or notes include a link, contact details or unkind words. Remove them to share.');
   return problems;
 }
 async function decide(client:PoolClient,action:string){await client.query("SELECT set_config('rootnest.path_decision',$1,true)",[JSON.stringify({action})]);}
 async function publish(client:PoolClient,revisionId:string){
+  if(!(await client.query('SELECT jsonb_array_length(tags) AS n FROM path_revision WHERE id=$1',[revisionId])).rows[0].n)throw new ContentError(noTags,409);
   await decide(client,'share');
   try{await client.query('SAVEPOINT share');await client.query("UPDATE path_revision SET status='approved',visibility='public' WHERE id=$1",[revisionId]);await client.query('RELEASE SAVEPOINT share');}
   catch(error){await client.query('ROLLBACK TO SAVEPOINT share');const message=typeof error==='object'&&error&&'message' in error?String(error.message):'';const known=Object.keys(shareMessages).find(key=>message.includes(key));if(known)throw new ContentError(shareMessages[known],409);throw error;}
@@ -85,7 +88,7 @@ export async function myPath(pool:Pool,actor:string,pathId:string):Promise<Paren
   return {pathId,revisionId:latest.id,revisionNumber:latest.revision_number,title:latest.title,subject:path.subject,ageMin:latest.age_min,ageMax:latest.age_max,lessons:items.length,minutes:items.reduce((sum,step)=>sum+step.minutes,0),updatedAt:new Date(latest.created_at).toISOString(),
     adaptedFrom:path.adapted_from_title||null,adaptedFromParent:path.adapted_from_parent,adaptedFromHref:source?{title:source.title,pathId:path.adapted_from_path_id}:null,steps:items,shared:!!shared,
     share:{shared:!!shared,sharedRevisionId:shared?.id??null,sharedVersion:shared?.revision_number??null,blocked:path.share_blocked_at?(path.share_blocked_reason||'A moderator stopped sharing this path.'):null,problems:await shareProblems(client,latest.id,items)},
-    document:{title:latest.title,description:latest.description,subjectId:path.subject_id,ageMin:latest.age_min,ageMax:latest.age_max,goal:latest.goal,prerequisites:latest.prerequisites,revisionIds:items.map(step=>step.revisionId)},
+    document:{title:latest.title,description:latest.description,subjectId:path.subject_id,ageMin:latest.age_min,ageMax:latest.age_max,goal:latest.goal,prerequisites:latest.prerequisites,tags:latest.tags,revisionIds:items.map(step=>step.revisionId)},
     history:history.map(row=>({revisionId:row.id,revisionNumber:row.revision_number,createdAt:new Date(row.created_at).toISOString(),lessons:row.lessons,shared:row.shared}))};
 });}
 export async function createParentPath(pool:Pool,actor:string,input:unknown){const doc=parse(input);return withContentActor(pool,actor,async client=>{
@@ -100,7 +103,7 @@ export async function adaptPath(pool:Pool,actor:string,sourceRevisionId:string){
   if(!source||!items.length)throw new ContentError('This learning path is not available to adapt.',404);
   await reserve(client,actor);
   const pathId=(await client.query("INSERT INTO learning_path(owner_id,subject_id,kind,adapted_from_path_id,adapted_from_revision_id,adapted_from_title,adapted_from_parent) VALUES($1,$2,'parent',$3,$4,$5,$6) RETURNING id",[actor,source.subject_id,source.path_id,source.id,source.title,source.kind==='parent'])).rows[0].id as string;
-  const doc:PathDocument={title:source.title,description:source.description,subjectId:source.subject_id,ageMin:source.age_min,ageMax:source.age_max,goal:source.goal,prerequisites:source.prerequisites,revisionIds:items.map(item=>item.lesson_revision_id)};
+  const doc:PathDocument={title:source.title,description:source.description,subjectId:source.subject_id,ageMin:source.age_min,ageMax:source.age_max,goal:source.goal,prerequisites:source.prerequisites,tags:source.tags,revisionIds:items.map(item=>item.lesson_revision_id)};
   return {pathId,revisionId:await writeRevision(client,pathId,1,doc,new Map(items.map(item=>[item.lesson_revision_id,item.lesson_id])))};
 });}
 // While a path is shared, a new version is shared too when it can be; otherwise the
@@ -124,7 +127,7 @@ export async function restoreParentRevision(pool:Pool,actor:string,pathId:string
   const old=(await client.query('SELECT * FROM path_revision WHERE id=$1 AND path_id=$2',[revisionId,pathId])).rows[0];if(!old)throw new ContentError('That version could not be found.',404);
   const all=await steps(client,old.id),usable=all.filter(step=>step.state!=='unavailable');
   if(!usable.length)throw new ContentError('None of the lessons in that version are available any more.',409);
-  const doc:PathDocument={title:old.title,description:old.description,subjectId:path.subject_id,ageMin:old.age_min,ageMax:old.age_max,goal:old.goal,prerequisites:old.prerequisites,revisionIds:usable.map(step=>step.revisionId)};
+  const doc:PathDocument={title:old.title,description:old.description,subjectId:path.subject_id,ageMin:old.age_min,ageMax:old.age_max,goal:old.goal,prerequisites:old.prerequisites,tags:old.tags,revisionIds:usable.map(step=>step.revisionId)};
   const next=await writeRevision(client,pathId,latest.revision_number+1,doc,new Map(usable.map(step=>[step.revisionId,step.lessonId])));
   return {pathId,revisionId:next,leftOut:all.length-usable.length,sharing:await keepShared(client,pathId,next)};
 });}

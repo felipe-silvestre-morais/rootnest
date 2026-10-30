@@ -28,7 +28,7 @@ A parent-led learning web app for children aged **3–13**. Parents find short, 
 - Open a lesson to read the teaching guidance and answers, zoom into its pages, and print or download watermarked A4 PDFs and page images.
 - Share a lesson's link, see the paths that include it, and discover related lessons chosen by shared tags, topic, subject and age.
 - Save lessons and paths to a private library, keeping the exact version saved.
-- Build, adapt and share learning paths from saved or own lessons.
+- Build and share learning paths from saved or own lessons, and find paths by search, tag, age, subject or maker.
 - Add child profiles, plan lessons, track progress, continue where they stopped, and review content updates.
 - Contribute lessons for editorial review, with an optional public creator name.
 - Rate, review and report lessons and paths, and suggest new subjects.
