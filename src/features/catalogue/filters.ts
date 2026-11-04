@@ -8,8 +8,9 @@ export type Difficulty=keyof typeof difficulties;
 // Who made it: Rootnest's editors, or a parent from the community.
 export type MadeBy='rootnest'|'parents';
 export const madeBy=(value:unknown):MadeBy|null=>value==='rootnest'||value==='parents'?value:null;
-export type CatalogueFilters={age:number|null;subject:string|null;topic:string|null;time:TimeBand|null;type:LessonType|null;difficulty:Difficulty|null;from:MadeBy|null;tag:string|null;q:string;page:number};
-export const noFilters:CatalogueFilters={age:null,subject:null,topic:null,time:null,type:null,difficulty:null,from:null,tag:null,q:'',page:1};
+export type ExploreView='lessons'|'paths';
+export type CatalogueFilters={age:number|null;subject:string|null;topic:string|null;time:TimeBand|null;type:LessonType|null;difficulty:Difficulty|null;from:MadeBy|null;tag:string|null;q:string;page:number;view:ExploreView};
+export const noFilters:CatalogueFilters={age:null,subject:null,topic:null,time:null,type:null,difficulty:null,from:null,tag:null,q:'',page:1,view:'lessons'};
 export const PAGE_SIZE=24;
 
 const slugPattern=/^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -23,7 +24,7 @@ export function parseCatalogueFilters(params:Record<string,string|string[]|undef
   return {
     age:(ages as readonly number[]).includes(age)?age:null,subject:subjectValue,topic:subjectValue&&slugPattern.test(topic)?topic:null,
     time:time in timeBands?time as TimeBand:null,type:type in lessonTypes?type as LessonType:null,difficulty:difficulty in difficulties?difficulty as Difficulty:null,from:madeBy(first(params.from)),tag:tagPattern.test(normalizeTag(first(params.tag)))?normalizeTag(first(params.tag)):null,
-    q,page:Number.isInteger(page)&&page>=1&&page<=20?page:1
+    q,page:Number.isInteger(page)&&page>=1&&page<=20?page:1,view:first(params.view)==='paths'?'paths':'lessons'
   };
 }
 export const hasFilters=(f:CatalogueFilters)=>!!(f.age||f.subject||f.time||f.type||f.difficulty||f.from||f.tag||f.q);
@@ -32,6 +33,7 @@ export function catalogueHref(filters:CatalogueFilters,changes:Partial<Catalogue
   const next={...filters,page:1,...changes};
   if('subject' in changes&&changes.subject!==filters.subject&&!('topic' in changes)) next.topic=null;
   const params=new URLSearchParams();
+  if(next.view==='paths') params.set('view','paths');
   if(next.q) params.set('q',next.q);
   if(next.age) params.set('age',String(next.age));
   if(next.subject) params.set('subject',next.subject);

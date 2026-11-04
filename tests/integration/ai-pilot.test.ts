@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createPool} from '@/server/db/connection';
 import {createObjectStore} from '@/server/media/store';
-import {cleanupMedia} from '@/server/media/service';
+import {cleanupMedia,ingestImage} from '@/server/media/service';
+import sharp from 'sharp';
 import {withContentActor} from '@/server/db/content-context';
 import {getLesson} from '@/server/authoring/service';
 import {readAiConfig} from '@/config/ai';
@@ -40,17 +41,17 @@ afterAll(async()=>{
 });
 
 describe('admin AI pilot pipeline',()=>{
-  it('plans, generates, reviews with one regeneration and saves a private AI draft with a full trace',async()=>{
+  it('draws, reviews with one regeneration, writes the details from the pages and saves a private AI draft with a full trace',async()=>{
     const {id}=await request('fake:revise',2);
     expect(await runQueuedRequests(ctx(),1)).toBe(1);
     const {request:done,attempts}=await trace(id);
     expect(done.status).toBe('ready_for_review');expect(done.outcome).toMatch(/2 regenerated after review/);
     const stages=attempts.map(a=>`${a.stage}${a.page_number??''}.${a.iteration}`);
-    expect(stages).toEqual(['input_moderation.1','plan.1','plan_moderation.1','page_image1.1','image_moderation1.1','image_review1.1','page_image1.2','image_moderation1.2','image_review1.2','page_image2.1','image_moderation2.1','image_review2.1','page_image2.2','image_moderation2.2','image_review2.2']);
+    expect(stages).toEqual(['input_moderation.1','page_image1.1','image_moderation1.1','image_review1.1','page_image1.2','image_moderation1.2','image_review1.2','page_image2.1','image_moderation2.1','image_review2.1','page_image2.2','image_moderation2.2','image_review2.2','lesson_details.1','details_moderation.1']);
     expect(attempts.every(a=>a.status==='succeeded'&&a.prompt_version&&a.provider_request_id&&a.latency_ms!==null)).toBe(true);
-    const plan=attempts.find(a=>a.stage==='plan')!,image=attempts.find(a=>a.stage==='page_image')!,review=attempts.find(a=>a.stage==='image_review')!;
-    expect(plan.system_prompt).toContain(SAFETY_PROMPT);expect(image.user_prompt).toContain(SAFETY_PROMPT);expect(review.system_prompt).toContain(SAFETY_PROMPT);
-    expect(plan.response.lesson.title).toBeTruthy();expect(image.asset_id).toBeTruthy();expect(review.response.verdict).toBe('revise');
+    const written=attempts.find(a=>a.stage==='lesson_details')!,image=attempts.find(a=>a.stage==='page_image')!,review=attempts.find(a=>a.stage==='image_review')!;
+    expect(written.system_prompt).toContain(SAFETY_PROMPT);expect(written.user_prompt).toContain('Look carefully at every page');expect(written.parameters.imageAssetIds).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));expect(image.user_prompt).toContain(SAFETY_PROMPT);expect(review.system_prompt).toContain(SAFETY_PROMPT);
+    expect(written.response.title).toBeTruthy();expect(image.user_prompt).toContain('Recognise circles and squares');expect(image.asset_id).toBeTruthy();expect(review.response.verdict).toBe('revise');
     expect(attempts.find(a=>a.stage==='page_image'&&a.iteration===2)!.user_prompt).toContain('Spell the heading exactly');
     expect(image.cost).toBeGreaterThan(0);expect(image.image_output_tokens).toBe(1600);expect(image.cost_basis).toBe('reported');
     expect(done.cost).toBeCloseTo(attempts.reduce((sum,a)=>sum+(a.cost??0),0),5);
@@ -58,19 +59,28 @@ describe('admin AI pilot pipeline',()=>{
     expect(lesson.origin).toBe('ai');expect(lesson.aiRequestId).toBe(id);expect(lesson.status).toBe('draft');
     expect(lesson.document.pages.map(page=>page.assetId)).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));
     expect(lesson.document.answers.length).toBeGreaterThan(0);expect(lesson.document.parentGuidance).toBeTruthy();
+    expect(lesson.document.pages[0].alt).toMatch(/^Page 1 has a large heading/);expect(lesson.document.tags).toContain('shapes');expect(done.checkpoint.details.notes).toEqual([]);
     await evaluateGenerationRequest(pool,admin,id,{rating:4,usable:true,notes:'Good start'});
     const overview=await pilotOverview(pool,admin,config);
     expect(overview.stats.evaluated).toBeGreaterThan(0);expect(overview.monthSpend).toBeGreaterThan(0);
   });
+  it('merges the saved lesson details template into each new request',async()=>{
+    const {setPromptTemplate}=await import('@/server/ai/service');
+    await expect(setPromptTemplate(pool,admin,'Describe {grade}','details')).rejects.toMatchObject({status:400});
+    await setPromptTemplate(pool,admin,'Describe the {pageCount} pages about {topic} for {ageMin}–{ageMax}.','details');
+    try{const {id}=await request('',2);expect((await trace(id)).request.input.detailsBrief).toBe('Describe the 2 pages about Shapes for 6–9.');
+      await processRequest(ctx(),id,admin);expect((await trace(id)).attempts.find(a=>a.stage==='lesson_details')!.user_prompt).toMatch(/^Describe the 2 pages about Shapes for 6–9\./);}
+    finally{await setPromptTemplate(pool,admin,null,'details');}
+  });
   it('blocks unsafe input before any paid generation',async()=>{
     const {id}=await request('fake:unsafe');await processRequest(ctx(),id,admin);
     const {request:done,attempts}=await trace(id);
-    expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/violence/);
+    expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/sexual/);
     expect(attempts.map(a=>a.stage)).toEqual(['input_moderation']);
   });
   it('blocks refusals and safety rejections from the reviewer',async()=>{
     const refused=await request('fake:refuse');await processRequest(ctx(),refused.id,admin);
-    expect((await trace(refused.id)).request.status).toBe('blocked');
+    expect((await trace(refused.id)).request.status).toBe('blocked');expect((await trace(refused.id)).request.outcome).toMatch(/declined/);
     const rejected=await request('fake:reject');await processRequest(ctx(),rejected.id,admin);
     const {request:done}=await trace(rejected.id);
     expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/safety/);expect(done.revision_id).toBeNull();
@@ -92,7 +102,7 @@ describe('admin AI pilot pipeline',()=>{
     await processRequest(ctx({},flaky),id,admin);
     const {request:done,attempts}=await trace(id);
     expect(done.status).toBe('ready_for_review');
-    expect(attempts.filter(a=>a.stage==='plan')).toHaveLength(1);
+    expect(attempts.filter(a=>a.stage==='lesson_details')).toHaveLength(1);
     const images=attempts.filter(a=>a.stage==='page_image');
     expect(images.map(a=>[a.try_number,a.status])).toEqual([[1,'failed'],[1,'failed'],[2,'succeeded']]);
     expect(images[1].error).toBe('Rate limited.');
@@ -107,7 +117,7 @@ describe('admin AI pilot pipeline',()=>{
   it('honours the pause switch and the global off switch',async()=>{
     await setPilotPaused(pool,admin,true);
     await expect(request()).rejects.toMatchObject({status:409});
-    const {id}=(await owner.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version) SELECT owner_id,input,provider,prompt_version FROM generation_request WHERE owner_id=$1 LIMIT 1 RETURNING id",[admin])).rows[0];
+    const {id}=(await owner.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version) SELECT owner_id,input,provider,prompt_version FROM generation_request WHERE owner_id=$1 AND input->>'notes'='' LIMIT 1 RETURNING id",[admin])).rows[0];
     expect(await runQueuedRequests(ctx(),1)).toBe(0);
     await setPilotPaused(pool,admin,false);
     expect(await runQueuedRequests(ctx({enabled:false}),1)).toBe(0);
@@ -124,5 +134,34 @@ describe('admin AI pilot pipeline',()=>{
     const requests=await exportPilotCsv(pool,admin,'requests'),attempts=await exportPilotCsv(pool,admin,'attempts');
     expect(requests.split('\r\n')[0]).toContain('total_cost_usd');expect(requests).toContain(`"'=HYPERLINK(""x"")"`);
     expect(attempts.split('\r\n')[0]).toContain('user_prompt');expect(attempts).toContain('image_review');
+  });
+});
+
+describe('lesson from uploaded pages',()=>{
+  const page=async(by=admin)=>(await ingestImage(pool,store,by,await sharp({create:{width:620,height:877,channels:3,background:'#fff8e6'}}).png().toBuffer(),{contentType:'image/png',name:'page.png',origin:'human',rights:'Created for this test',licence:'Original work'})).id;
+  it('reads the pages, files the lesson and saves a private AI draft with those pages',async()=>{
+    const pages=[await page(),await page()];
+    const {id}=await createGenerationRequest(pool,admin,config,{kind:'upload',assetIds:pages,goal:''});
+    expect(await runQueuedRequests(ctx(),1)).toBe(1);
+    const {request:done,attempts}=await trace(id);
+    expect(done.kind).toBe('upload');expect(done.status).toBe('ready_for_review');expect(done.outcome).toMatch(/2 uploaded pages/);
+    expect(attempts.map(a=>`${a.stage}${a.page_number??''}`)).toEqual(['image_moderation1','image_moderation2','lesson_details','details_moderation']);
+    const written=attempts.find(a=>a.stage==='lesson_details')!;
+    expect(written.system_prompt).toContain(SAFETY_PROMPT);expect(written.parameters.imageAssetIds).toEqual(pages);
+    const lesson=await getLesson(pool,admin,done.revision_id);
+    expect(lesson.origin).toBe('ai');expect(lesson.aiRequestId).toBe(id);expect(lesson.status).toBe('draft');
+    expect(lesson.document.pages.map(item=>item.assetId)).toEqual(pages);expect(lesson.document.pages.every(item=>item.alt)).toBe(true);
+    expect(lesson.document.topicId).toBe(done.input.topicId);expect(done.topic).toBeTruthy();
+    expect(lesson.document).toMatchObject({ageMin:6,ageMax:9,difficulty:'introductory'});expect(lesson.document.answers.length).toBeGreaterThan(0);
+  });
+  it('refuses pages that are not the admin\'s, and parents',async()=>{
+    await expect(createGenerationRequest(pool,admin,config,{kind:'upload',assetIds:[randomUUID()],goal:''})).rejects.toMatchObject({status:400});
+    await expect(createGenerationRequest(pool,parent,config,{kind:'upload',assetIds:[await page(parent)],goal:''})).rejects.toMatchObject({status:403});
+  });
+  it('stops on unsafe notes before reading the pages',async()=>{
+    const {id}=await createGenerationRequest(pool,admin,config,{kind:'upload',assetIds:[await page()],goal:'fake:unsafe'});
+    expect(await runQueuedRequests(ctx(),1)).toBe(1);
+    const {request:done,attempts}=await trace(id);
+    expect(done.status).toBe('blocked');expect(attempts.map(a=>a.stage)).toEqual(['input_moderation']);
   });
 });

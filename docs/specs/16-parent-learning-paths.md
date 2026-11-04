@@ -2,6 +2,10 @@
 
 Any signed-in parent can make learning paths from lessons in their library, or adapt a published path. Paths live under **My paths** in My Library and are private until the parent chooses **Share with the community**.
 
+*Revised 4 November 2026 at the owner's request (migration 0047):* administrators see and edit every parent path, private ones included. The path workshop lists them (filter "Made by: A parent", cards marked "By a parent" with the parent's account name). An admin's save changes the path in place, as the parent's own saves do: the parent's My paths and any plans follow, and the change is logged under "Changes since publishing". A shared path must still qualify to save. Admins can stop sharing a path but cannot share one; that stays the parent's choice. Moderators keep the rule below: they see a parent path only once it is shared. The privacy page and the parent screens now say "only you and Rootnest admins".
+
+*Revised 4 November 2026 (migration 0045):* a parent's path has one version. **Save changes** edits it in place, and plans holding it follow. "Use this version again" is gone. A shared path stays shared when saved, so the save is refused unless every lesson is in Explore, the name and notes pass the text check and it has a tag; stop sharing first to save anything else.
+
 *Revised 29 October 2026 at the owner's request:* paths are built from saved lessons; the subject filters the lessons on offer; the builder was redesigned; and parents can share paths without editorial approval.
 
 ## Building a path
@@ -32,7 +36,7 @@ A path is a sequence of lessons that each passed editorial review, so sharing ne
 Otherwise the builder lists what to fix.
 
 - **How a shared path appears:** in **Learning paths** for everyone, with a "Made by" filter (Everyone, From Rootnest, Shared by parents) and the label "Shared by a Rootnest parent". The parent's name is never shown.
-- **What other families can do:** save it, rate it, add it to a child's plan, adapt it and report it.
+- **What other families can do:** save it, rate it, add it to My Plan, adapt it and report it.
 - **Saving while shared:** each new version is shared automatically when it passes the checks. If it doesn't, families keep seeing the last shared version and the builder says why.
 - **Stop sharing:** new families can no longer find the path. Families who saved or planned it keep that version.
 - **Deleting a path that was ever shared:** it stops being shared and leaves My paths, but the shared versions stay for families using them. A path that was never shared is deleted completely. A path that is still in one of the parent's own child plans can't be deleted until it is removed from the plan.

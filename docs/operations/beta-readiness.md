@@ -22,17 +22,17 @@ What the seed creates (development databases only, through the real editorial an
 | Feedback | About 170 ratings with some comments, one comment held for a link, two open reports (a printing problem and a comment) |
 | Images | One generic, wordless A4 placeholder page (`rootnest-placeholder-page.png`) shared by every lesson page. Page descriptions say it is a placeholder. |
 
-Answers that refer to page details (for example a grid square or a decoded word) describe the intended artwork, not the placeholder. When real artwork is ready, create a new revision of each lesson in Lesson Studio, replace the page and approve it again; ratings stay with the lesson.
+Answers that refer to page details (for example a grid square or a decoded word) describe the intended artwork, not the placeholder. When real artwork is ready, open each lesson in Lesson Studio as an admin, replace the page and choose **Save changes**; families see it straight away and ratings stay with the lesson.
 
 `npm run db:seed:catalogue -- --reset` removes the seeded lessons, paths, accounts, their ratings and reports, and anyone's saves of them. `-- --no-render` skips warming page-1 previews.
 
 ## Try My paths and My Plan (Specs 16–17)
 
-Sign in as any parent and save a few lessons from Explore first: paths are built from your library. Then open a learning path and choose **Adapt this path**, or go to **My Library → My paths → Make a new path**. Choose **Share with the community** on a saved path and find it under **Learning paths → Shared by parents**. A moderator can stop sharing from a report in **Moderation** (tick “Also stop sharing this path”). Then open **My Plan**, add a child (the first time, confirm what is kept), and use **Add to my child's plan** on lesson and path pages. `npm run db:seed:catalogue -- --reset` also removes plan entries and parent paths that use seeded lessons. In production, set `CHILD_PROFILES_ENABLED=true` only once the privacy notice covers child profiles; `npm run beta:check` reports the setting.
+Sign in as any parent and save a few lessons from Explore first: paths are built from your library. Then open a learning path and choose **Adapt this path**, or go to **My Library → My paths → Make a new path**. Choose **Share with the community** on a saved path and find it under **Learning paths → Shared by parents**. A moderator can stop sharing from a report in **Moderation** (tick “Also stop sharing this path”). Then open **My Plan**, add a child (the first time, confirm what is kept), and use **Add to my child's plan** on lesson and path pages. `npm run db:seed:catalogue -- --reset` also removes plan entries and parent paths that use seeded lessons.
 
 ## Try progress and updates (Specs 18–19)
 
-With a child and a plan, use **Mark done**, **Undo** and **Do it again** on the plan, then open the home page (`/`) to see **Continue learning**. To see an update offer, create a new revision of a planned lesson in Lesson Studio as an admin, approve and publish it, then reload the plan: **Update available → See what changes → Use the new version**.
+With lessons in My Plan, use **Mark done**, **Undo** and **Do it again** on the plan, then open the home page (`/`) to see **Continue learning**. To see a lesson change, edit a planned lesson in Lesson Studio as an admin and save it, then reload the plan: the new title shows straight away and its completion stays.
 
 ## Try parent lessons (Spec 20)
 
@@ -100,6 +100,5 @@ Success before opening the beta wider: at least 80% find a suitable lesson in un
 - [ ] real artwork has replaced the placeholder for every lesson shown
 - [ ] privacy notice completed (operator, purposes, legal bases, providers, retention, rights)
 - [ ] moderators named, with a target of answering reports within two working days
-- [ ] privacy notice covers child profiles, then `CHILD_PROFILES_ENABLED=true`
 - [ ] contribution terms (rights pass to Rootnest) reviewed by a lawyer
 - [ ] `AUTH_PUBLIC_REGISTRATION=true` and `SEARCH_INDEXING=true` when the beta opens

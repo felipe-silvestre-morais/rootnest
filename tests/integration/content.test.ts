@@ -52,14 +52,15 @@ describe("real PostgreSQL ownership and revision rules", () => {
     const state=(await runtime.query("SELECT current_user AS role,current_setting('rootnest.user_id',true) AS actor")).rows[0];
     expect(state.role).toBe("rootnest_test_runtime");expect(state.actor || "").toBe("");
   });
-  it("prevents reviewers from pinning another parent's private lesson in their path",async()=>{
+  // Admins may use any lesson (migration 0047); publishing the path still needs every lesson published.
+  it("lets an admin put another parent's private lesson in a draft path",async()=>{
     await expect(transaction(async client=>{
       const {lesson,revision}=await draft(client,alice);
       const path=(await client.query("INSERT INTO learning_path(owner_id,subject_id) VALUES($1,'test-maths') RETURNING id",[admin])).rows[0].id;
       const pathRevision=(await client.query("INSERT INTO path_revision(path_id,revision_number,title,age_min,age_max) VALUES($1,1,'Review path',3,13) RETURNING id",[path])).rows[0].id;
       await asActor(client,admin);
-      await client.query("INSERT INTO path_item(path_revision_id,lesson_id,lesson_revision_id,position) VALUES($1,$2,$3,1)",[pathRevision,lesson,revision]);
-    })).rejects.toMatchObject({code:"42501"});
+      expect((await client.query("INSERT INTO path_item(path_revision_id,lesson_id,lesson_revision_id,position) VALUES($1,$2,$3,1)",[pathRevision,lesson,revision])).rowCount).toBe(1);
+    })).resolves.toBeUndefined();
   });
   it("rejects page documents without a structured blocks array",async()=>{
     await expect(transaction(async client=>{const {revision}=await draft(client);await client.query("INSERT INTO lesson_page(revision_id,page_number,content) VALUES($1,1,$2)",[revision,{}]);})).rejects.toMatchObject({code:"23514"});

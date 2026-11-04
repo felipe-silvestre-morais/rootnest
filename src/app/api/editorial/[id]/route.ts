@@ -5,6 +5,7 @@ import {renderLesson} from '@/server/render/service';
 import {renderLimitKey} from '@/server/render/http';
 import {checkApproval,decide,reinstate,returnToDraft,setPublished,submitForReview,withdraw} from '@/server/editorial/service';
 import {ContentError} from '@/features/authoring/document';
+import {publishWaitingPaths} from '@/server/paths/service';
 import {after} from 'next/server';
 // One endpoint per revision for every workflow step; the service and database enforce who may do what.
 export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){try{
@@ -24,6 +25,8 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     case 'reinstate':await reinstate(pool,actor.id,id,body.reason);break;
     default:throw new ContentError('Choose a review action.');
   }
+  // A learning path waiting on its lessons publishes once the last one is approved. Its failure never undoes the lesson decision.
+  if(body.action==='approve'||body.action==='publish')try{await publishWaitingPaths(pool,actor.id);}catch{/* Shown on the path when it tries again. */}
   // Warm page previews after publishing so the first catalogue visitors don't wait for rendering.
   if((body.action==='approve'&&body.publish===true)||body.action==='publish') after(async()=>{
     for(const kind of ['preview-1','preview-2'] as const){try{await renderLesson(pool,getObjectStore(),actor.id,id,kind,`actor:${actor.id}`);}catch{/* Page 2 may not exist; renders retry on request. */}}

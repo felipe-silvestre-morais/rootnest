@@ -1,5 +1,9 @@
 # Spec 20: Community submission, moderation and sharing
 
+> Update, 4 November 2026 at the owner's request (migration 0047): administrators see and edit every parent lesson, unsubmitted drafts included, with their images. Lesson Studio lists them all (filter "Made by: A parent"). As for Rootnest's own lessons, a lesson waiting in review is edited after it goes back to draft. Moderators still see a parent's lesson only once it is submitted. The privacy page, contribution terms and parent screens now say a draft is private to the parent and Rootnest admins.
+
+> Update, 4 November 2026: a lesson now has one version, and admins edit approved lessons in place. Rework happens through **Duplicate as a new lesson**, not a new revision. See the note at the top of Spec 19.
+
 Parents can make their own lessons, submit them for editorial review and, once a Rootnest editor approves them, see them published in Explore with optional credit. Parent learning paths are already shared without approval (Spec 16). This spec adds parent lessons, rights terms, creator names and pages, and clear review status.
 
 ## Owner decisions (29 October 2026)

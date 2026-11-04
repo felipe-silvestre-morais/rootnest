@@ -29,14 +29,14 @@ A parent-led learning web app for children aged **3–13**. Parents find short, 
 - Share a lesson's link, see the paths that include it, and discover related lessons chosen by shared tags, topic, subject and age.
 - Save lessons and paths to a private library, keeping the exact version saved.
 - Build and share learning paths from saved or own lessons, and find paths by search, tag, age, subject or maker.
-- Add child profiles, plan lessons, track progress, continue where they stopped, and review content updates.
+- Put lessons and paths on a private calendar, track progress, continue where they stopped, and review content updates.
 - Contribute lessons for editorial review, with an optional public creator name.
 - Rate, review and report lessons and paths, and suggest new subjects.
 
 **For administrators and editors**
 
 - An admin control centre, including a Lesson Studio for two-sided A4 image lessons.
-- Editorial review with versioned revisions, plus curated path publishing.
+- Editorial review, with one version per lesson that admins can edit in place, plus curated path publishing.
 - Subject management with an illustration library, and a queue for parents' suggestions.
 - Moderation, beta funnel and catalogue coverage tools.
 - An optional admin-only AI pilot with budget limits.
@@ -83,7 +83,7 @@ The next migration number is the highest in `migrations/` plus one. This project
 | `SMTP_*` | Account email delivery |
 | `S3_*` | Private object storage |
 | `AUTH_PUBLIC_REGISTRATION` | Keeps public sign-up closed in deployed environments until enabled |
-| `SEARCH_INDEXING`, `CHILD_PROFILES_ENABLED` | Production switches for search indexing and child profiles |
+| `SEARCH_INDEXING` | Production switch for search indexing |
 | `AI_PILOT_ENABLED`, `AI_PROVIDER`, `OPENAI_API_KEY` | Optional admin AI pilot |
 
 ## Start locally
@@ -158,15 +158,15 @@ Signed-in parents rate lessons and paths from 1 to 5 stars with an optional comm
 
 ## Learning paths and My Library
 
-Browse [Learning paths](http://127.0.0.1:3000/paths) from Explore. Admins assemble ordered paths at [Path workshop](http://127.0.0.1:3000/admin/paths); reviewers verify the goal, ages and sequence before publication. Paths pin exact approved lesson versions. Sign in to save lessons or paths, then find them in [My Library](http://127.0.0.1:3000/library). Retired saved versions remain accessible; withdrawn content is blocked. Newer-version saves are explicit and do not create child plans or completion records. See [path and library operations](docs/operations/paths-and-library.md).
+Browse [Learning paths](http://127.0.0.1:3000/paths) from Explore. Admins assemble ordered paths at [Path workshop](http://127.0.0.1:3000/admin/paths), which finds any path by search, state, subject, age, length and what it still needs, shown as cards. Each path has one version: an admin edits a published path in place and can add new lessons to it, and families see the change at once. **Duplicate as a new path** makes a separate draft. Sign in to save lessons or paths, then find them in [My Library](http://127.0.0.1:3000/library). Retired saved content remains accessible; withdrawn content is blocked. See [path and library operations](docs/operations/paths-and-library.md).
 
 ## My paths and My Plan
 
-Any signed-in parent can make a learning path at [My paths](http://127.0.0.1:3000/my-paths) from lessons saved in their library, filtered by the subject they choose, or open a published path and choose **Adapt this path** for an attributed copy. Reorder lessons with the arrows, a step-number menu or drag-and-drop. Every save is a new sealed version, and **Use this version again** brings an earlier one back. **Share with the community** publishes a path straight away, without editorial approval, when every lesson is published and its text passes comment screening; it then appears in Learning paths as “Shared by a Rootnest parent”. Moderators can stop sharing from a report. [My Plan](http://127.0.0.1:3000/plan) holds optional child profiles (nickname, learning age 3–13 and a card colour, nothing more) and one active plan per child. **Add to my child's plan** on lesson and path pages adds the exact version; removing offers Undo. Only the parent account can see children, plans and its own paths; moderators cannot. In production, child profiles stay off until `CHILD_PROFILES_ENABLED=true`. See [Spec 16](docs/specs/16-parent-learning-paths.md) and [Spec 17](docs/specs/17-child-profiles-and-planning.md).
+Any signed-in parent can make a learning path at [My paths](http://127.0.0.1:3000/my-paths) from lessons saved in their library, filtered by the subject they choose, or open a published path and choose **Adapt this path** for an attributed copy. Reorder lessons with the arrows, a step-number menu or drag-and-drop. Saving changes the path in place; a shared path must still qualify for sharing to save. **Share with the community** publishes a path straight away, without editorial approval, when every lesson is published and its text passes comment screening; it then appears in Learning paths as “Shared by a Rootnest parent”. Moderators can stop sharing from a report. [My Plan](http://127.0.0.1:3000/plan) holds optional child profiles (nickname, learning age 3–13 and a card colour, nothing more) and one active plan per child. **Add to my child's plan** on lesson and path pages adds the exact version; removing offers Undo. Only the parent account can see children and plans. Its own paths and lessons are also visible to Rootnest administrators, who can edit them (moderators cannot see private ones). See [Spec 16](docs/specs/16-parent-learning-paths.md) and [Spec 17](docs/specs/17-child-profiles-and-planning.md).
 
 ## Progress, Continue learning and updates
 
-Adding a lesson or path to a plan creates that child's ordered assignments. On the plan, **Mark done** records a completion (with Undo), and **Do it again** reopens a lesson without losing its history. Progress belongs to each assignment, so it never carries over to another child or plan. Signed-in parents with children land on **Continue learning** at `/`, which shows each child's next lesson. When a newer version of a planned lesson or path is published, the plan shows **Update available**; **See what changes** lists exactly what would change before the parent chooses **Use the new version**. Progress is kept, and finished lessons a path drops stay in the history. See [Spec 18](docs/specs/18-progress-and-continue-learning.md) and [Spec 19](docs/specs/19-content-updates-and-plan-maintenance.md).
+[My Plan](http://127.0.0.1:3000/plan) is one calendar per account. Drag saved or self-made lessons onto a day, or use **Pick a day** with a date and clock time; a learning path fills the weekdays you choose. **Mark done** records a completion (with Undo), and **Do it again** reopens a lesson without losing its history. A change to a lesson or path shows straight away: new path lessons wait for a day, and done or scheduled lessons stay.
 
 ## Parent lessons and creator names
 
@@ -198,7 +198,7 @@ npm run test:e2e
 
 The browser suite starts the production build on port 3000 when no existing server is running; close an existing dev server to ensure tests use production. Checks cover discovery/navigation, accessibility and the complete signup/verification/sign-in/profile/export/reset/deletion journey through real local email. Integration tests exercise PostgreSQL RLS, frozen revisions, account erasure, reset expiry/replay, session revocation, SMTP-failure privacy and concurrent rate limits. Automated accessibility checks are not a full accessibility audit.
 
-Studio tests additionally exercise actual private S3 upload/read/deletion, two-page editing, image references, stale-save conflicts, revision copies and admin-only access. Run `npm run storage:cleanup` to reclaim abandoned uploads and process durable physical-deletion jobs; schedule it hourly in deployment. Image uploads accept PNG/JPEG/WebP only and are decoded, metadata-stripped and normalised. All objects remain private; application URLs recheck permissions on every delivery.
+Studio tests additionally exercise actual private S3 upload/read/deletion, two-page editing, image references, stale-save conflicts, lesson duplication, admin in-place edits and admin-only access. Run `npm run storage:cleanup` to reclaim abandoned uploads and process durable physical-deletion jobs; schedule it hourly in deployment. Image uploads accept PNG/JPEG/WebP only and are decoded, metadata-stripped and normalised. All objects remain private; application URLs recheck permissions on every delivery.
 
 `GET /api/health` reports only `{ "status": "ok" }` and is a liveness check, not database readiness. `npm run db:check` performs a real operator-side query with sanitized error output. Development and staging databases are separate from production; never use production credentials for CI.
 
@@ -232,7 +232,7 @@ The GitHub Actions workflow runs the unit tests on pull requests and pushes to `
 - [Spec 14 — ratings, reviews and reports](docs/specs/14-ratings-reviews-reports.md)
 - [Spec 15 — curated beta readiness](docs/specs/15-curated-beta-readiness.md)
 - [Spec 16 — parent learning paths](docs/specs/16-parent-learning-paths.md)
-- [Spec 17 — child profiles and planning](docs/specs/17-child-profiles-and-planning.md)
+- [Spec 17 — My Plan calendar](docs/specs/17-child-profiles-and-planning.md)
 - [Spec 18 — progress and Continue learning](docs/specs/18-progress-and-continue-learning.md)
 - [Spec 19 — content updates and plan maintenance](docs/specs/19-content-updates-and-plan-maintenance.md)
 - [Spec 20 — community contributions](docs/specs/20-community-contributions.md)

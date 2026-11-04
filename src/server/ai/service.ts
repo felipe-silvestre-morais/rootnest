@@ -1,44 +1,86 @@
 import type {Pool} from 'pg';
 import type {AiConfig} from '@/config/ai';
 import {ContentError} from '@/features/authoring/document';
-import {validateGenerationInput} from '@/features/ai/input';
+import {activityStyles,lessonCountText,defaultDetailsTemplate,defaultPageTwoTemplate,defaultPathTemplate,defaultPromptTemplate,defaultUploadTemplate,fillPrompt,noDetails,pageTwoText,validateDetailsTemplate,validatePageTwoTemplate,validateGenerationInput,validatePathGenerationInput,validatePathTemplate,validatePromptTemplate,validateUploadGenerationInput} from '@/features/ai/input';
 import {withContentActor} from '../db/content-context';
 import {assertAdmin} from '../authoring/service';
 import {consumeLimit} from '../auth/rate-limit';
+import {ensureTopic} from '../subjects/service';
 import {PROMPT_VERSION} from './prompts';
 
+// Both kinds share the queue, budget and trace. A path request plans lessons; a lesson request may fill one planned lesson.
 export async function createGenerationRequest(pool:Pool,actor:string,config:AiConfig,body:unknown){
-  const input=validateGenerationInput(body);
+  if(!!body&&typeof body==='object'&&(body as {kind?:unknown}).kind==='upload') return createUploadRequest(pool,actor,config,body);
+  const path=!!body&&typeof body==='object'&&(body as {kind?:unknown}).kind==='path';
+  const {subjectId,newTopic,...input}=path?validatePathGenerationInput(body):validateGenerationInput(body);
+  if(config.problem) throw new ContentError(config.problem,503);
+  if(!config.enabled) throw new ContentError('The AI pilot is switched off. Set AI_PILOT_ENABLED=true to use it.',503);
+  return withContentActor(pool,actor,async client=>{
+    await assertAdmin(client);
+    if((await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused) throw new ContentError(`The AI pilot is paused. Resume it before creating a ${path?'learning path':'lesson'}.`,409);
+    if(!newTopic&&!(await client.query('SELECT FROM topic WHERE id=$1',[input.topicId])).rowCount) throw new ContentError('Choose a subject and topic.');
+    const planned='plannedLessonId' in input?input.plannedLessonId:undefined;
+    if(planned&&!(await client.query('SELECT FROM path_planned_lesson WHERE id=$1',[planned])).rowCount) throw new ContentError('This planned lesson could not be found. It may have been added to the path already.',404);
+    const limit=await consumeLimit(pool,`ai-request:${actor}`,30,3600);
+    if(!limit.allowed) throw new ContentError('Too many AI requests were made. Please try again later.',429);
+    if(newTopic) input.topicId=await ensureTopic(client,subjectId!,newTopic);
+    const topic=(await client.query('SELECT t.title,s.name AS subject FROM topic t JOIN subject s ON s.id=t.subject_id WHERE t.id=$1',[input.topicId])).rows[0];
+    const control=(await client.query('SELECT prompt_template,details_template,path_template,page_two_template FROM ai_pilot_control')).rows[0];
+    if(input.kind==='path'){
+      input.brief=fillPrompt(control?.path_template??defaultPathTemplate,{subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),lessonCount:lessonCountText(input.lessonCount),prompt:input.goal||noDetails});
+      return (await client.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind) VALUES($1,$2,$3,$4,'path') RETURNING id",[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
+    }
+    delete input.plannedLessonId;
+    const values={subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),difficulty:input.difficulty??'',lessonType:activityStyles[input.activityStyle],paperSize:input.paperSize??'A4',orientation:input.orientation??'portrait',prompt:input.goal||noDetails};
+    input.brief=fillPrompt(control?.prompt_template??defaultPromptTemplate,values);
+    input.detailsBrief=fillPrompt(control?.details_template??defaultDetailsTemplate,{...values,pageCount:String(input.pageCount??1)});
+    if(input.pageTwo) input.pageTwoBrief=fillPrompt(control?.page_two_template??defaultPageTwoTemplate,{...values,activity:pageTwoText(input.pageTwo)});
+    const created=(await client.query('INSERT INTO generation_request(owner_id,input,provider,prompt_version) VALUES($1,$2,$3,$4) RETURNING id',[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
+    if(planned) await client.query('UPDATE path_planned_lesson SET request_id=$2 WHERE id=$1',[planned,created.id]);
+    return created;
+  });
+}
+
+// An upload request reads finished pages the admin uploaded; the AI writes every lesson field and picks the subject and topic.
+async function createUploadRequest(pool:Pool,actor:string,config:AiConfig,body:unknown){
+  const input=validateUploadGenerationInput(body);
   if(config.problem) throw new ContentError(config.problem,503);
   if(!config.enabled) throw new ContentError('The AI pilot is switched off. Set AI_PILOT_ENABLED=true to use it.',503);
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
     if((await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused) throw new ContentError('The AI pilot is paused. Resume it before creating a lesson.',409);
-    if(!(await client.query('SELECT FROM topic WHERE id=$1',[input.topicId])).rowCount) throw new ContentError('Choose a subject and topic.');
+    const found=(await client.query("SELECT count(*)::int AS n FROM media_asset WHERE id=ANY($1::uuid[]) AND owner_id=$2 AND state='ready'",[input.assetIds,actor])).rows[0].n;
+    if(found!==input.assetIds.length) throw new ContentError('Upload the lesson pages again. One of them could not be found.');
     const limit=await consumeLimit(pool,`ai-request:${actor}`,30,3600);
-    if(!limit.allowed) throw new ContentError('Too many AI lessons were requested. Please try again later.',429);
-    return (await client.query('INSERT INTO generation_request(owner_id,input,provider,prompt_version) VALUES($1,$2,$3,$4) RETURNING id',[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
+    if(!limit.allowed) throw new ContentError('Too many AI requests were made. Please try again later.',429);
+    input.brief=fillPrompt(defaultUploadTemplate,{pageCount:String(input.assetIds.length),prompt:input.goal||noDetails});
+    return (await client.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind) VALUES($1,$2,$3,$4,'upload') RETURNING id",[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
   });
 }
+
+export async function pilotSettings(pool:Pool,actor:string){return withContentActor(pool,actor,async client=>{await assertAdmin(client);const row=(await client.query('SELECT paused,prompt_template,path_template FROM ai_pilot_control')).rows[0];return {paused:!!row?.paused,promptTemplate:(row?.prompt_template??defaultPromptTemplate) as string,pathTemplate:(row?.path_template??defaultPathTemplate) as string};});}
+// A null value returns to the built-in template. 'image' draws the pages; 'details' writes the lesson details from them; 'path' plans a learning path.
+const templateColumns={image:['prompt_template',validatePromptTemplate],details:['details_template',validateDetailsTemplate],path:['path_template',validatePathTemplate],pageTwo:['page_two_template',validatePageTwoTemplate]} as const;
+export async function setPromptTemplate(pool:Pool,actor:string,value:unknown,kind:keyof typeof templateColumns='image'){const [column,validate]=templateColumns[kind],template=value===null?null:validate(value);return withContentActor(pool,actor,async client=>{await assertAdmin(client);await client.query(`UPDATE ai_pilot_control SET ${column}=$1,updated_by=$2,updated_at=now()`,[template,actor]);});}
 
 export async function pilotOverview(pool:Pool,actor:string,config:AiConfig){
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
-    const control=(await client.query('SELECT paused,updated_at FROM ai_pilot_control')).rows[0];
+    const control=(await client.query('SELECT paused,prompt_template,details_template,path_template,page_two_template,updated_at FROM ai_pilot_control')).rows[0];
     const spend=(await client.query(`SELECT coalesce(sum(coalesce(cost_usd,estimated_usd)),0)::float AS month FROM generation_attempt WHERE provider=$1 AND created_at>=date_trunc('month',now())`,[config.provider])).rows[0];
     const stats=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE status='ready_for_review')::int AS ready,count(*) FILTER (WHERE status='blocked')::int AS blocked,
       count(*) FILTER (WHERE status IN ('failed','budget_stopped'))::int AS failed,
-      avg(total_cost_usd) FILTER (WHERE status='ready_for_review')::float AS avg_cost,
-      avg(extract(epoch FROM completed_at-started_at)) FILTER (WHERE status='ready_for_review')::float AS avg_seconds,
+      avg(total_cost_usd) FILTER (WHERE status='ready_for_review' AND kind='lesson')::float AS avg_cost,
+      avg(extract(epoch FROM completed_at-started_at)) FILTER (WHERE status='ready_for_review' AND kind='lesson')::float AS avg_seconds,
       avg(evaluation_rating)::float AS avg_rating,count(*) FILTER (WHERE evaluation_usable)::int AS usable,count(evaluation_rating)::int AS evaluated
       FROM generation_request WHERE provider=$1`,[config.provider])).rows[0];
     // First-pass review rate: reviews at iteration 1 that passed.
     const reviews=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE response->>'verdict'='pass')::int AS passed FROM generation_attempt
       WHERE provider=$1 AND stage='image_review' AND iteration=1 AND status='succeeded'`,[config.provider])).rows[0];
-    const requests=(await client.query(`SELECT g.id,g.status,g.input,g.total_cost_usd::float AS cost,g.created_at,g.completed_at,g.revision_id,g.outcome,g.evaluation_rating,
-      (SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id) AS title,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic
+    const requests=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.total_cost_usd::float AS cost,g.created_at,g.completed_at,g.revision_id,g.path_revision_id,g.outcome,g.evaluation_rating,
+      coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id)) AS title,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic
       FROM generation_request g ORDER BY g.created_at DESC LIMIT 50`)).rows;
-    return {paused:!!control?.paused,monthSpend:Number(spend.month),stats,reviews,requests};
+    return {paused:!!control?.paused,promptTemplate:(control?.prompt_template??defaultPromptTemplate) as string,detailsTemplate:(control?.details_template??defaultDetailsTemplate) as string,pathTemplate:(control?.path_template??defaultPathTemplate) as string,pageTwoTemplate:(control?.page_two_template??defaultPageTwoTemplate) as string,monthSpend:Number(spend.month),stats,reviews,requests};
   });
 }
 
@@ -93,12 +135,12 @@ export async function exportPilotCsv(pool:Pool,actor:string,kind:'requests'|'att
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
     if(kind==='requests'){
-      const columns=['id','status','provider','prompt_version','subject','topic','age_min','age_max','page_count','activity_style','goal','notes','total_cost_usd','duration_seconds','attempt_count','page_regenerations','first_pass_reviews','revision_id','outcome','evaluation_rating','evaluation_usable','evaluation_notes','created_at','completed_at'];
-      const rows=(await client.query(`SELECT g.id,g.status,g.provider,g.prompt_version,s.name AS subject,t.title AS topic,g.input->>'ageMin' AS age_min,g.input->>'ageMax' AS age_max,g.input->>'pageCount' AS page_count,
+      const columns=['id','kind','status','provider','prompt_version','subject','topic','age_min','age_max','page_count','lesson_count','activity_style','goal','notes','total_cost_usd','duration_seconds','attempt_count','page_regenerations','first_pass_reviews','revision_id','path_revision_id','outcome','evaluation_rating','evaluation_usable','evaluation_notes','created_at','completed_at'];
+      const rows=(await client.query(`SELECT g.id,g.kind,g.status,g.provider,g.prompt_version,s.name AS subject,t.title AS topic,g.input->>'ageMin' AS age_min,g.input->>'ageMax' AS age_max,g.input->>'pageCount' AS page_count,g.input->>'lessonCount' AS lesson_count,
         g.input->>'activityStyle' AS activity_style,g.input->>'goal' AS goal,g.input->>'notes' AS notes,g.total_cost_usd,extract(epoch FROM g.completed_at-g.started_at) AS duration_seconds,
         (SELECT count(*) FROM generation_attempt a WHERE a.request_id=g.id) AS attempt_count,(SELECT count(*) FROM generation_attempt a WHERE a.request_id=g.id AND a.stage='page_image' AND a.iteration>1 AND a.status='succeeded') AS page_regenerations,
         (SELECT count(*) FROM generation_attempt a WHERE a.request_id=g.id AND a.stage='image_review' AND a.iteration=1 AND a.response->>'verdict'='pass') AS first_pass_reviews,
-        g.revision_id,g.outcome,g.evaluation_rating,g.evaluation_usable,g.evaluation_notes,g.created_at,g.completed_at
+        g.revision_id,g.path_revision_id,g.outcome,g.evaluation_rating,g.evaluation_usable,g.evaluation_notes,g.created_at,g.completed_at
         FROM generation_request g LEFT JOIN topic t ON t.id=(g.input->>'topicId')::uuid LEFT JOIN subject s ON s.id=t.subject_id ORDER BY g.created_at`)).rows;
       return csv(rows,columns);
     }

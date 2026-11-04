@@ -9,7 +9,7 @@ import {submitForReview} from '../editorial/service';
 export const contributionTerms='rootnest-contribution-2026-10';
 export type ContributionStatus='draft'|'waiting'|'changes'|'rejected'|'approved'|'published'|'retired'|'withdrawn';
 export type Contribution={lessonId:string;revisionId:string;revisionNumber:number;title:string;status:ContributionStatus;reason:string;published:boolean;publicRevisionId:string|null;updatedAt:string};
-export const contributionLabels:Record<ContributionStatus,string>={draft:'Draft · only you can see it',waiting:'Waiting for review',changes:'Changes requested',rejected:'Not accepted',approved:'Approved · not yet in Explore',published:'Published in Explore',retired:'Retired from Explore',withdrawn:'Withdrawn'};
+export const contributionLabels:Record<ContributionStatus,string>={draft:'Draft · private to you and Rootnest admins',waiting:'Waiting for review',changes:'Changes requested',rejected:'Not accepted',approved:'Approved · not yet in Explore',published:'Published in Explore',retired:'Retired from Explore',withdrawn:'Withdrawn'};
 
 function statusOf(row:{status:string;visibility:string;decision:string|null}):ContributionStatus{
   if(row.status==='pending')return 'waiting';
@@ -45,5 +45,5 @@ export async function hasAgreement(pool:Pool,actor:string,revisionId:string){ret
 export async function deleteContribution(pool:Pool,actor:string,revisionId:string){return withContentActor(pool,actor,async client=>{
   const row=(await client.query('SELECT l.id FROM lesson l JOIN lesson_revision r ON r.lesson_id=l.id WHERE r.id=$1 AND l.owner_id=$2 AND l.contributed FOR UPDATE OF l',[revisionId,actor])).rows[0];const lessonId=row?.id as string;if(!row)throw new ContentError('This lesson could not be found.',404);
   if((await client.query('SELECT 1 FROM lesson_revision WHERE lesson_id=$1 AND approved_at IS NOT NULL LIMIT 1',[lessonId])).rowCount)throw new ContentError('Rootnest has published this lesson, so it stays available. Report a problem if something needs to change.',409);
-  await client.query('DELETE FROM lesson WHERE id=$1',[lessonId]);return {deleted:true};
+  await client.query('DELETE FROM curriculum_entry WHERE lesson_id=$1',[lessonId]);await client.query('DELETE FROM lesson WHERE id=$1',[lessonId]);return {deleted:true};
 });}

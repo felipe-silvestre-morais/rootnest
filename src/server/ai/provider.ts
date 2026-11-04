@@ -5,7 +5,7 @@ export type Trace={requestId:string|null;usage:Usage;usageReported:boolean;laten
 export type ModerationResult=Trace&{flagged:boolean;categories:string[]};
 export type StructuredResult<T>=Trace&{output:T|null;refusal:string|null};
 export type ImageResult=Trace&{bytes:Buffer;contentType:string};
-export type StructuredCall={model:string;system:string;user:string;schemaName:string;schema:object;image?:Buffer;maxOutputTokens:number;reasoningEffort:string};
+export type StructuredCall={model:string;system:string;user:string;schemaName:string;schema:object;images?:Buffer[];maxOutputTokens:number;reasoningEffort:string};
 export type ImageCall={model:string;prompt:string;size:'1024x1536'|'1536x1024';quality:ImageQuality};
 
 // Every provider is interchangeable behind this boundary; the pipeline records what it reports.

@@ -32,7 +32,7 @@ test('cards show the subject with its picture; a parent suggests a subject and a
   await mkdir('artifacts/subjects',{recursive:true});await page.goto('/explore');await expect(main.locator('.lesson-card').first()).toBeVisible();await main.locator('.lesson-card').first().scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/subjects/cards-${info.project.name}.png`});
 
   const email=await signUp(page,request);
-  await page.goto('/explore');await main.getByRole('link',{name:'Suggest a new subject'}).click();await expect(page).toHaveURL(/\/suggest-subject/);
+  await page.goto('/explore');await main.locator('summary',{hasText:'All subjects'}).click();await main.getByRole('link',{name:'Suggest a new subject'}).click();await expect(page).toHaveURL(/\/suggest-subject/);
   await main.getByLabel('Subject').fill(name);await main.getByLabel(/What would you love to see/).fill('Stars, planets and the Moon for ages 8 to 11.');
   await main.getByRole('button',{name:'Suggest this subject'}).click();await expect(main.getByRole('status')).toHaveText(`Thank you! We will look at “${name}”.`);
   await expect(main.locator('.library-item').filter({hasText:name})).toContainText('Waiting for a decision');await axe(page);await fits(page);
@@ -57,19 +57,25 @@ test('lessons and paths share the same age, subject and made-by choices, with st
   const main=page.locator('#main-content');await page.emulateMedia({reducedMotion:'reduce'});
   for(const url of ['/explore','/paths']){
     await page.goto(url);
-    await expect(main.getByRole('navigation',{name:"Choose your child's age"})).toBeVisible();await expect(main.getByRole('navigation',{name:'Choose a subject'})).toBeVisible();
-    const madeBy=main.getByRole('navigation',{name:'Made by'});await expect(madeBy.locator('.made-by-icon')).toHaveCount(3);
+    const menu=(label:string)=>main.locator('summary',{hasText:label}).click();
+    await menu('All ages');await expect(main.getByRole('navigation',{name:"Choose your child's age"})).toBeVisible();await menu('All subjects');await expect(main.getByRole('navigation',{name:'Choose a subject'})).toBeVisible();
+    await menu('Anyone');const madeBy=main.getByRole('navigation',{name:'Made by'});await expect(madeBy.locator('.made-by-icon')).toHaveCount(3);
     await madeBy.getByRole('link',{name:/Rootnest/}).click();await expect(page).toHaveURL(/from=rootnest/);
-    await expect(madeBy.getByRole('link',{name:/Rootnest/})).toHaveAttribute('aria-current','true');
-    await main.getByRole('navigation',{name:"Choose your child's age"}).getByRole('link',{name:'Age 6'}).click();await expect(page).toHaveURL(/age=6/);await expect(page).toHaveURL(/from=rootnest/);
+    await expect(main.getByRole('link',{name:'Remove By Rootnest'})).toBeVisible();
+    await menu('All ages');await main.getByRole('navigation',{name:"Choose your child's age"}).getByRole('link',{name:'Age 6'}).click();await expect(page).toHaveURL(/age=6/);await expect(page).toHaveURL(/from=rootnest/);
+    await expect(main.locator('summary',{hasText:'6 years'})).toBeVisible();await expect(main.getByRole('link',{name:'Remove Age 6'})).toBeVisible();
     await expect(main.locator('.card-ribbon.is-community')).toHaveCount(0);
   }
-  // Rootnest work is labelled on every card, and subjects scroll sideways with arrows when they overflow.
+  // Rootnest work is labelled on every card.
   await page.goto('/explore');await expect(main.locator('.lesson-card.is-rootnest').first().locator('.card-ribbon.is-rootnest')).toHaveText('Made by Rootnest');
-  await page.setViewportSize({width:390,height:800});const track=main.getByRole('navigation',{name:'Choose a subject'}),next=main.getByRole('button',{name:'More subjects'});
-  await expect(next).toBeVisible();await expect(main.getByRole('button',{name:'Previous subjects'})).toBeHidden();await next.click();
-  await expect.poll(()=>track.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);await expect(main.getByRole('button',{name:'Previous subjects'})).toBeVisible();
-  await page.setViewportSize({width:1280,height:720});
+  // The first lessons are in view without scrolling, and the bar stays while scrolling.
+  await page.setViewportSize({width:1280,height:720});await page.goto('/explore');expect(await main.locator('.lesson-card').first().evaluate(card=>card.getBoundingClientRect().top)).toBeLessThan(640);
+  await page.mouse.wheel(0,900);await expect.poll(()=>main.locator('.filter-bar').evaluate(bar=>bar.getBoundingClientRect().top)).toBeLessThan(20);
+  // One set of filters above the tabs: choices carry across, and the old address still works.
+  await page.goto('/explore?age=6&from=rootnest');const tabs=main.getByRole('navigation',{name:'Lessons or learning paths'});await expect(tabs.locator('[aria-current=page]')).toContainText('Lessons');
+  expect(await page.evaluate(()=>!!(document.querySelector('.filter-bar')!.compareDocumentPosition(document.querySelector('.resource-switch')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await tabs.getByRole('link',{name:/Learning paths/}).click();await expect(page).toHaveURL(/view=paths&age=6&from=rootnest/);await expect(tabs.locator('[aria-current=page]')).toContainText('Learning paths');await expect(main.getByRole('link',{name:'Remove By Rootnest'})).toBeVisible();await expect(main.locator('.path-card').first()).toBeVisible();await expect(main.locator('.lesson-card')).toHaveCount(0);
+  await page.goto('/paths?from=rootnest');await expect(page).toHaveURL(/explore\?view=paths&from=rootnest/);
   await page.goto('/paths');const stack=main.locator('.path-stack-pages.has-3').first();await expect(stack.locator('.path-stack-page')).toHaveCount(3);
   await mkdir('artifacts/explore',{recursive:true});await stack.scrollIntoViewIfNeeded();await expect.poll(()=>stack.locator('img').evaluateAll(images=>images.every(image=>(image as HTMLImageElement).naturalWidth>0))).toBe(true);await page.screenshot({path:`artifacts/explore/paths-${info.project.name}.png`});
 });

@@ -3,7 +3,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import sharp from 'sharp';
 import {createPool} from '@/server/db/connection';
 import {emptyLesson} from '@/features/authoring/document';
-import {createLesson,getLesson,saveLesson,copyRevision} from '@/server/authoring/service';
+import {createLesson,getLesson,saveLesson,duplicateLesson} from '@/server/authoring/service';
 import {ingestImage,getAuthorisedAsset,deleteAsset,cleanupMedia} from '@/server/media/service';
 import {createObjectStore} from '@/server/media/store';
 import {withContentActor} from '@/server/db/content-context';
@@ -72,14 +72,22 @@ describe('real storage and transactional authoring',()=>{
     await expect(saveLesson(pool,admin,revisionId,{...next,pages:[{assetId:randomUUID(),alt:'Missing page image'}]},1)).rejects.toBeDefined();
     expect((await getLesson(pool,admin,revisionId)).editVersion).toBe(1);
   });
-  it('keeps approved originals frozen, copies exact images, and revokes public derivatives on withdrawal',async()=>{
+  it('lets an admin change an approved lesson in place, logs it, duplicates exact images, and revokes public derivatives on withdrawal',async()=>{
     await withContentActor(pool,admin,client=>approveForTest(client,revisionId));
     expect((await getAuthorisedAsset(pool,null,assetId,'preview')).key).toBeTruthy();
     await expect(getAuthorisedAsset(pool,null,assetId,'original')).rejects.toMatchObject({status:404});
-    const approved=await getLesson(pool,admin,revisionId);
-    await expect(saveLesson(pool,admin,revisionId,approved.document,1)).rejects.toMatchObject({status:409});
-    const copy=await copyRevision(pool,admin,revisionId);const draft=await getLesson(pool,admin,copy.revisionId);
-    expect(draft.revisionNumber).toBe(2);expect(draft.document.pages).toEqual(approved.document.pages);expect(draft.status).toBe('draft');
+    const approved=await getLesson(pool,admin,revisionId);expect(approved).toMatchObject({live:true,changes:[]});
+    // A live lesson stays complete.
+    await expect(saveLesson(pool,admin,revisionId,{...approved.document,objectives:[]},approved.editVersion)).rejects.toMatchObject({message:'A published lesson needs at least one learning goal.'});
+    await saveLesson(pool,admin,revisionId,{...approved.document,title:'Discovering circles together'},approved.editVersion);
+    const live=await getLesson(pool,admin,revisionId);
+    expect(live).toMatchObject({status:'approved',editVersion:approved.editVersion+1,document:{title:'Discovering circles together'},changes:[{fields:['title'],by_me:true}]});
+    await expect(saveLesson(pool,admin,revisionId,approved.document,approved.editVersion)).rejects.toMatchObject({status:409});
+    // Without the live-edit marker the database still refuses, and a lesson never gets a second version.
+    await expect(withContentActor(pool,admin,client=>client.query("UPDATE lesson_revision SET title='Changed directly' WHERE id=$1",[revisionId]))).rejects.toMatchObject({code:'23514'});
+    await expect(owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max) VALUES($1,1,'Second version',3,5)",[lessonId])).rejects.toMatchObject({code:'23505'});
+    const copy=await duplicateLesson(pool,admin,revisionId);const draft=await getLesson(pool,admin,copy.revisionId);
+    expect(copy.lessonId).not.toBe(lessonId);expect(draft.document.pages).toEqual(live.document.pages);expect(draft).toMatchObject({status:'draft',live:false,document:{title:'Discovering circles together'}});
     await withContentActor(pool,admin,client=>withdrawForTest(client,revisionId));
     await expect(getAuthorisedAsset(pool,null,assetId,'preview')).rejects.toMatchObject({status:404});
   });
@@ -103,7 +111,7 @@ describe('real storage and transactional authoring',()=>{
     const oldContent={blocks:[{type:'explanation',text:'Preserve this earlier lesson text'},{type:'illustration',assetId:earlierAsset.id,alt:'Earlier picture'}]};
     await owner.query('INSERT INTO lesson_page(revision_id,page_number,content) VALUES($1,1,$2)',[revision,oldContent]);
     const before=await getLesson(pool,admin,revision);expect(before.legacyPages).toHaveLength(1);expect(before.document.pages[0].assetId).toBe('');
-    const copied=await copyRevision(pool,admin,revision);expect((await getLesson(pool,admin,copied.revisionId)).legacyPages).toHaveLength(1);
+    const copied=await duplicateLesson(pool,admin,revision);expect((await getLesson(pool,admin,copied.revisionId)).legacyPages).toHaveLength(1);
     await saveLesson(pool,admin,revision,{...before.document,pages:[{assetId,alt:'Complete replacement worksheet'}]},0);
     const after=await getLesson(pool,admin,revision);expect(after.legacyPages).toHaveLength(0);expect(after.document.pages).toEqual([{assetId,alt:'Complete replacement worksheet'}]);
     expect((await owner.query('SELECT pages FROM legacy_page_archive WHERE revision_id=$1',[revision])).rows[0].pages[0].content).toEqual(oldContent);

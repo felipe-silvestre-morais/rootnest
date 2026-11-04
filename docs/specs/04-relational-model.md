@@ -1,5 +1,7 @@
 # Spec 04 — Relational model, revisions and access boundaries
 
+> Update, 4 November 2026: a lesson now has one version, and admins edit approved lessons in place. Rework happens through **Duplicate as a new lesson**, not a new revision. See the note at the top of Spec 19.
+
 Owner authorised implementation on 28 October 2026. PostgreSQL is fixed; hosting remains deferred and Supabase is excluded.
 
 ## Scope

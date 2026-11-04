@@ -1,20 +1,27 @@
 import sharp from 'sharp';
 import type {Pool,PoolClient} from 'pg';
 import type {AiConfig} from '@/config/ai';
-import type {GenerationInput} from '@/features/ai/input';
+import type {GenerationInput,PathGenerationInput,UploadGenerationInput} from '@/features/ai/input';
+import {requestBlocked} from '@/features/ai/sanitize';
 import {withContentActor} from '../db/content-context';
 import {createLesson} from '../authoring/service';
+import {createPlannedPath} from '../paths/service';
+import {ensureTopic} from '../subjects/service';
 import {ingestImage,getAuthorisedAsset} from '../media/service';
 import type {ObjectStore} from '../media/store';
 import {costUsd,estimateImage,estimateText,assumedImageUsage,round,type Usage} from './pricing';
 import {ProviderError,type AiProvider,type Trace} from './provider';
-import {PLANNER_SYSTEM,PLAN_SCHEMA,PROMPT_VERSION,REVIEWER_SYSTEM,REVIEW_SCHEMA,imagePrompt,plannerUser,reviewerUser,type PlanOutput,type Review} from './prompts';
-import {normalisePlan,planText,PlanError,type Plan} from './plan';
+import {DETAILS_SCHEMA,DETAILS_SYSTEM,PATH_SCHEMA,PATH_SYSTEM,PROMPT_VERSION,REVIEWER_SYSTEM,REVIEW_SCHEMA,UPLOAD_SCHEMA,UPLOAD_SYSTEM,detailsUser,imagePrompt,pagesFor,pathUser,reviewerUser,uploadUser,type DetailsOutput,type PathOutput,type Review,type UploadOutput} from './prompts';
+import {detailsText,normaliseDetails,normaliseUpload,DetailsError,type Details,type UploadSubject} from './details';
+import {normaliseOutline,outlineText,OutlineError,type Outline} from './outline';
 
 export type PipelineContext={pool:Pool;store:ObjectStore;provider:AiProvider;config:AiConfig};
 export type PageState={iteration:number;assetId:string|null;feedback:string;reviews:Review[];status:'pending'|'passed'|'issues'};
-export type Checkpoint={inputChecked?:boolean;plan?:Plan;pages?:PageState[];revisionId?:string};
-type Stage='input_moderation'|'plan'|'plan_moderation'|'page_image'|'image_moderation'|'image_review';
+// plan is kept only on requests made before the pages were drawn first.
+export type LegacyPlan={lesson:Details['lesson'];pages:{alt:string}[];factChecks:Details['factChecks']};
+// A path request keeps its outline and the draft path it made instead of pages and details.
+export type Checkpoint={inputChecked?:boolean;pagesChecked?:boolean;plan?:LegacyPlan;pages?:PageState[];details?:Details;revisionId?:string;outline?:Outline;pathRevisionId?:string};
+type Stage='input_moderation'|'page_image'|'image_moderation'|'image_review'|'lesson_details'|'details_moderation'|'path_outline'|'outline_moderation';
 type CallMeta={stage:Stage;page?:number;iteration?:number;model:string;system?:string;user:string;parameters:object;estimate:number;fallback?:Usage};
 
 // Ends a request with a recorded status; anything else becomes a generic failure.
@@ -29,7 +36,7 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
   if(!request) return;
   // A call left unsettled by a stopped worker may have been billed: keep its estimate for reconciliation.
   await as(client=>client.query("UPDATE generation_attempt SET status='uncertain',cost_usd=estimated_usd,cost_basis='estimated',error='The worker stopped before this call settled. Reconcile with the provider dashboard.',settled_at=now() WHERE request_id=$1 AND status='started'",[id]));
-  const input=request.input as GenerationInput,checkpoint=request.checkpoint as Checkpoint;
+  const input=request.input as GenerationInput|PathGenerationInput|UploadGenerationInput,checkpoint=request.checkpoint as Checkpoint;
   const save=()=>as(client=>client.query('UPDATE generation_request SET checkpoint=$2,locked_until=now()+interval \'15 minutes\' WHERE id=$1',[id,JSON.stringify(checkpoint)]));
   const price=(model:string)=>ctx.config.prices[model];
 
@@ -72,37 +79,84 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
   const moderate=async(stage:Stage,content:{text?:string;image?:Buffer},meta:{page?:number;iteration?:number}={})=>{
     const {result}=await call({stage,...meta,model:ctx.config.models.moderation,user:content.text??`[page image ${meta.page}]`,parameters:{kind:content.image?'image':'text'},estimate:0},
       ()=>ctx.provider.moderate(ctx.config.models.moderation,content),r=>({flagged:r.flagged,categories:r.categories}));
-    if(result.flagged) throw new Stop('blocked',`Moderation flagged the ${stage==='input_moderation'?'request':stage==='plan_moderation'?'lesson plan':`page ${meta.page} image`}: ${result.categories.join(', ')||'unsafe content'}.`);
+    // The creator's words get context; everything generated from them is held to the strict check.
+    if(result.flagged&&(stage!=='input_moderation'||requestBlocked(result.categories))) throw new Stop('blocked',`Moderation flagged the ${stage==='input_moderation'?'request':stage==='details_moderation'?'lesson details':stage==='outline_moderation'?'learning path plan':`page ${meta.page} image`}: ${result.categories.join(', ')||'unsafe content'}.`);
   };
+
+  const topicOf=async(topicId:string)=>{const topic=(await as(client=>client.query('SELECT t.title,t.subject_id,s.name AS subject FROM topic t JOIN subject s ON s.id=t.subject_id WHERE t.id=$1',[topicId]))).rows[0];if(!topic) throw new Stop('failed','The chosen topic no longer exists.');return topic as {title:string;subject_id:string;subject:string};};
+  // A learning path: one call plans the lessons, then a private draft path holds them as planned lessons.
+  async function planPath(input:PathGenerationInput){
+    if(!checkpoint.outline){
+      const topic=await topicOf(input.topicId),user=pathUser(input,topic),model=ctx.config.models.text,maxOutputTokens=12000;
+      const {result}=await call({stage:'path_outline',model,system:PATH_SYSTEM,user,parameters:{schema:'path_outline',maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),PATH_SYSTEM+user,maxOutputTokens)},
+        ()=>ctx.provider.structured<PathOutput>({model,system:PATH_SYSTEM,user,schemaName:'path_outline',schema:PATH_SCHEMA,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+      if(result.refusal) throw new Stop('blocked',`The model declined to plan this path: ${result.refusal}`);
+      if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged this path unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
+      let outline:Outline;
+      try{outline=normaliseOutline(result.output,input);}catch(error){throw new Stop('failed',error instanceof OutlineError?error.message:'The learning path plan could not be read.');}
+      await moderate('outline_moderation',{text:outlineText(outline)});
+      checkpoint.outline=outline;await save();
+    }
+    const outline=checkpoint.outline!;
+    if(!checkpoint.pathRevisionId){
+      const topic=await topicOf(input.topicId);
+      checkpoint.pathRevisionId=(await createPlannedPath(pool,owner,{subjectId:topic.subject_id,topicId:input.topicId,ageMin:input.ageMin,ageMax:input.ageMax},outline)).revisionId;await save();
+    }
+    const n=outline.lessons.length,outcome=`Path draft ready with ${n} planned lesson${n>1?'s':''}${outline.notes.length?`; ${outline.notes.length} detail${outline.notes.length>1?'s':''} outside the length guide`:''}. Generate each lesson from the path.`;
+    await as(client=>client.query("UPDATE generation_request SET status='ready_for_review',path_revision_id=$2,outcome=$3,completed_at=now(),locked_until=null WHERE id=$1",[id,checkpoint.pathRevisionId,outcome]));
+  }
+
+  // A lesson from uploaded pages: check each page, write every detail from them (filing it too), then a private draft.
+  async function fromPages(input:UploadGenerationInput){
+    const imageOf=async(assetId:string)=>{const stored=await getAuthorisedAsset(pool,owner,assetId,'original');return sharp(await ctx.store.get(stored.key)).png().toBuffer();};
+    if(!checkpoint.pagesChecked){
+      for(const [index,assetId] of input.assetIds.entries()) await moderate('image_moderation',{image:await imageOf(assetId)},{page:index+1});
+      checkpoint.pagesChecked=true;await save();
+    }
+    if(!checkpoint.details){
+      const rows=(await as(client=>client.query(`SELECT s.id,s.name,coalesce(jsonb_agg(jsonb_build_object('id',t.id,'title',t.title) ORDER BY t.title) FILTER (WHERE t.id IS NOT NULL),'[]') AS topics FROM subject s LEFT JOIN topic t ON t.subject_id=s.id GROUP BY s.id,s.name ORDER BY s.name`))).rows as UploadSubject[];
+      const images=await Promise.all(input.assetIds.map(imageOf)),user=uploadUser(input,rows.map(row=>({id:row.id,name:row.name,topics:row.topics.map(topic=>topic.title)}))),model=ctx.config.models.text,maxOutputTokens=8000;
+      const {result}=await call({stage:'lesson_details',model,system:UPLOAD_SYSTEM,user,parameters:{schema:'lesson_upload',maxOutputTokens,imageAssetIds:input.assetIds,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),UPLOAD_SYSTEM+user,maxOutputTokens,1800*input.assetIds.length)},
+        ()=>ctx.provider.structured<UploadOutput>({model,system:UPLOAD_SYSTEM,user,schemaName:'lesson_upload',schema:UPLOAD_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+      if(result.refusal) throw new Stop('blocked',`The model declined to describe these pages: ${result.refusal}`);
+      if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged the pages unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
+      let filed:ReturnType<typeof normaliseUpload>;
+      try{filed=normaliseUpload(result.output,input,rows);}catch(error){throw new Stop('failed',error instanceof DetailsError?error.message:'The lesson details could not be read.');}
+      await moderate('details_moderation',{text:[filed.newTopic??'',detailsText(filed.details)].join('\n')});
+      const details=filed.details;
+      if(filed.newTopic) details.lesson.topicId=await as(client=>ensureTopic(client,filed.subjectId,filed.newTopic!));
+      checkpoint.details=details;
+      // The request now shows the subject, topic and ages the model chose, like the other kinds.
+      await as(client=>client.query('UPDATE generation_request SET input=input||$2::jsonb WHERE id=$1',[id,JSON.stringify({topicId:details.lesson.topicId,ageMin:details.lesson.ageMin,ageMax:details.lesson.ageMax})]));
+      await save();
+    }
+    const details=checkpoint.details!;
+    if(!checkpoint.revisionId){
+      checkpoint.revisionId=(await createLesson(pool,owner,{...details.lesson,pages:input.assetIds.map((assetId,index)=>({assetId,alt:details.alts[index]}))},'ai')).revisionId;await save();
+    }
+    const n=input.assetIds.length,outcome=`Draft ready from ${n} uploaded page${n>1?'s':''}${details.notes.length?`; ${details.notes.length} detail${details.notes.length>1?'s':''} outside the length guide`:''}. Check the subject, topic, ages and text, then submit it for review.`;
+    await as(client=>client.query("UPDATE generation_request SET status='ready_for_review',revision_id=$2,outcome=$3,completed_at=now(),locked_until=null WHERE id=$1",[id,checkpoint.revisionId,outcome]));
+  }
 
   try{
     // 1. Input check.
     if(!checkpoint.inputChecked){
-      await moderate('input_moderation',{text:[input.goal,input.notes].filter(Boolean).join('\n')});
+      // Uploaded pages may come with no notes; then there are no words of the creator's to check.
+      if(input.kind==='upload'){if(input.goal) await moderate('input_moderation',{text:input.goal});}
+      else await moderate('input_moderation',{text:[input.goal,input.notes,...(input.kind==='path'?[]:[input.pageOne,input.pageTwo?.idea])].filter(Boolean).join('\n')||input.brief||''});
       checkpoint.inputChecked=true;await save();
     }
-    // 2. Enriched lesson plan: metadata, answers and a full prompt per page.
-    if(!checkpoint.plan){
-      const topic=(await as(client=>client.query('SELECT t.title,s.name AS subject FROM topic t JOIN subject s ON s.id=t.subject_id WHERE t.id=$1',[input.topicId]))).rows[0];
-      if(!topic) throw new Stop('failed','The chosen topic no longer exists.');
-      const user=plannerUser(input,topic),model=ctx.config.models.text,maxOutputTokens=8000;
-      const {result}=await call({stage:'plan',model,system:PLANNER_SYSTEM,user,parameters:{schema:'lesson_plan',maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),PLANNER_SYSTEM+user,maxOutputTokens)},
-        ()=>ctx.provider.structured<PlanOutput>({model,system:PLANNER_SYSTEM,user,schemaName:'lesson_plan',schema:PLAN_SCHEMA,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
-      if(result.refusal) throw new Stop('blocked',`The model declined to plan this lesson: ${result.refusal}`);
-      if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged the request unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
-      let plan:Plan;
-      try{plan=normalisePlan(result.output,input);}catch(error){throw new Stop('failed',error instanceof PlanError?error.message:'The lesson plan could not be read.');}
-      await moderate('plan_moderation',{text:planText(plan)});
-      checkpoint.plan=plan;checkpoint.pages=plan.pages.map(()=>({iteration:1,assetId:null,feedback:'',reviews:[],status:'pending'}));await save();
-    }
-    const plan=checkpoint.plan,pages=checkpoint.pages!;
-    // 3–4. Each page: generate, moderate, store, then an independent review with bounded regeneration.
+    if(input.kind==='path'){await planPath(input);return;}
+    if(input.kind==='upload'){await fromPages(input);return;}
+    // 2–3. Each page, drawn from the creator's request: generate, moderate, store, then an independent review with bounded regeneration.
+    const pages=checkpoint.pages??=Array.from({length:pagesFor(input)},()=>({iteration:1,assetId:null,feedback:'',reviews:[],status:'pending' as const}));
+    const imageOf=async(state:PageState)=>{const stored=await getAuthorisedAsset(pool,owner,state.assetId!,'original');return sharp(await ctx.store.get(stored.key)).png().toBuffer();};
     for(const [index,state] of pages.entries()){
-      const page=plan.pages[index],number=index+1;
+      const number=index+1,orientation=input.orientation??'portrait';
       while(state.status==='pending'){
         if(!state.assetId){
-          const prompt=imagePrompt(page,plan.lesson,number,pages.length,state.feedback),model=ctx.config.models.image,quality=ctx.config.imageQuality;
-          const size=page.orientation==='landscape'?'1536x1024' as const:'1024x1536' as const;
+          const prompt=imagePrompt(input,number,state.feedback),model=ctx.config.models.image,quality=ctx.config.imageQuality;
+          const size=orientation==='landscape'?'1536x1024' as const:'1024x1536' as const;
           const {result,attemptId}=await call({stage:'page_image',page:number,iteration:state.iteration,model,user:prompt,parameters:{size,quality,outputFormat:'png'},estimate:estimateImage(price(model),prompt,quality),fallback:assumedImageUsage(prompt,quality)},
             ()=>ctx.provider.image({model,prompt,size,quality}),r=>({bytes:r.bytes.length,contentType:r.contentType}));
           await moderate('image_moderation',{image:result.bytes},{page:number,iteration:state.iteration});
@@ -110,11 +164,10 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
           await as(client=>client.query('UPDATE generation_attempt SET asset_id=$2 WHERE id=$1',[attemptId,asset.id]));
           state.assetId=asset.id;await save();
         }
-        const stored=await getAuthorisedAsset(pool,owner,state.assetId,'original');
-        const image=await sharp(await ctx.store.get(stored.key)).png().toBuffer();
-        const user=reviewerUser(page,{...plan.lesson,title:plan.lesson.title},number,state.iteration),model=ctx.config.models.review,maxOutputTokens=3000;
+        const image=await imageOf(state);
+        const user=reviewerUser(input,number,state.iteration),model=ctx.config.models.review,maxOutputTokens=3000;
         const {result}=await call({stage:'image_review',page:number,iteration:state.iteration,model,system:REVIEWER_SYSTEM,user,parameters:{schema:'page_review',maxOutputTokens,imageAssetId:state.assetId,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),REVIEWER_SYSTEM+user,maxOutputTokens,1800)},
-          ()=>ctx.provider.structured<Review>({model,system:REVIEWER_SYSTEM,user,schemaName:'page_review',schema:REVIEW_SCHEMA,image,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+          ()=>ctx.provider.structured<Review>({model,system:REVIEWER_SYSTEM,user,schemaName:'page_review',schema:REVIEW_SCHEMA,images:[image],maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
         const review:Review=result.output??{verdict:'revise',scores:{textFidelity:0,accuracy:0,safety:0,ageFit:0,printability:0},issues:[{category:'other',severity:'major',description:`The reviewer declined: ${result.refusal}`}],revisionInstructions:'',summary:'Review unavailable.'};
         state.reviews.push(review);
         if(review.verdict==='reject'&&review.issues.some(issue=>issue.category==='safety')) {await save();throw new Stop('blocked',`The reviewer rejected page ${number} for safety: ${review.summary}`);}
@@ -126,13 +179,27 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
         await save();
       }
     }
+    // 4. Lesson details, written from the finished pages, then moderated.
+    if(!checkpoint.details){
+      const topic=await topicOf(input.topicId);
+      const images=await Promise.all(pages.map(imageOf)),user=detailsUser(input,topic),model=ctx.config.models.text,maxOutputTokens=8000;
+      const {result}=await call({stage:'lesson_details',model,system:DETAILS_SYSTEM,user,parameters:{schema:'lesson_details',maxOutputTokens,imageAssetIds:pages.map(state=>state.assetId),reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),DETAILS_SYSTEM+user,maxOutputTokens,1800*pages.length)},
+        ()=>ctx.provider.structured<DetailsOutput>({model,system:DETAILS_SYSTEM,user,schemaName:'lesson_details',schema:DETAILS_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+      if(result.refusal) throw new Stop('blocked',`The model declined to describe this lesson: ${result.refusal}`);
+      if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged the pages unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
+      let details:Details;
+      try{details=normaliseDetails(result.output,input);}catch(error){throw new Stop('failed',error instanceof DetailsError?error.message:'The lesson details could not be read.');}
+      await moderate('details_moderation',{text:detailsText(details)});
+      checkpoint.details=details;await save();
+    }
+    const details=checkpoint.details!;
     // 5. Private AI draft for editorial review.
     if(!checkpoint.revisionId){
-      const draft=await createLesson(pool,owner,{...plan.lesson,pages:pages.map((state,index)=>({assetId:state.assetId,alt:plan.pages[index].alt}))},'ai');
+      const draft=await createLesson(pool,owner,{...details.lesson,pages:pages.map((state,index)=>({assetId:state.assetId,alt:details.alts[index]}))},'ai');
       checkpoint.revisionId=draft.revisionId;await save();
     }
     const flagged=pages.map((state,index)=>state.status==='issues'?index+1:0).filter(Boolean),regenerated=pages.filter(state=>state.iteration>1).length;
-    const outcome=`Draft ready. ${pages.length} page${pages.length>1?'s':''}${regenerated?`, ${regenerated} regenerated after review`:''}${flagged.length?`; reviewer issues remain on page ${flagged.join(' and ')}`:'; reviewer passed every page'}. Editorial review required.`;
+    const outcome=`Draft ready. ${pages.length} page${pages.length>1?'s':''}${regenerated?`, ${regenerated} regenerated after review`:''}${flagged.length?`; reviewer issues remain on page ${flagged.join(' and ')}`:'; reviewer passed every page'}${details.notes.length?`; ${details.notes.length} detail${details.notes.length>1?'s':''} outside the length guide`:''}. Editorial review required.`;
     await as(client=>client.query("UPDATE generation_request SET status='ready_for_review',revision_id=$2,outcome=$3,completed_at=now(),locked_until=null WHERE id=$1",[id,checkpoint.revisionId,outcome]));
   }catch(error){
     const stop=error instanceof Stop?error:new Stop('failed','The pilot hit an unexpected error. The trace shows the last completed stage.');

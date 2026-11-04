@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {Check,EyeOff,Globe,RotateCcw,ShieldAlert,Trash2,Undo2,X} from 'lucide-react';
 import {aiChecklistItem,checklistItems,withdrawalCategories} from '@/features/editorial/checklist';
 import {Button} from '../ui/button';
+import {confirmAction} from '@/components/ui/confirm';
 
 type Source={id:string;title:string;url:string;note:string};
 type Revision={id:string;status:string;visibility:string;edit_version:number;origin:string;is_author:boolean};
@@ -37,14 +38,14 @@ export function DecisionPanel({revision,sources,canReview,isAdmin}:{revision:Rev
       <div className="review-actions">
         <Button type="button" disabled={busy} onClick={()=>run(()=>send(url,'POST',{action:'approve',checklist:{...checked,noSourcesNeeded:noSources},publish,reason,editVersion:revision.edit_version}),publish?'Approved and published.':'Approved. Not yet published.')}><Check size={17} aria-hidden="true"/>Approve</Button>
         <Button type="button" variant="secondary" disabled={busy} onClick={()=>run(()=>send(url,'POST',{action:'changes',reason,editVersion:revision.edit_version}),'Changes requested. The lesson is back with its author.')}><RotateCcw size={16} aria-hidden="true"/>Request changes</Button>
-        <button type="button" className="text-link danger-link" disabled={busy} onClick={()=>{if(window.confirm('Reject this revision? It cannot be resubmitted; the author can start a new revision.'))run(()=>send(url,'POST',{action:'reject',reason,editVersion:revision.edit_version}),'Rejected.');}}><X size={15} aria-hidden="true"/>Reject</button>
+        <button type="button" className="text-link danger-link" disabled={busy} onClick={async()=>{if(await confirmAction({title:'Reject this lesson?',message:'It cannot be sent for review again. The author can duplicate it as a new lesson.',confirmLabel:'Reject lesson',danger:true}))run(()=>send(url,'POST',{action:'reject',reason,editVersion:revision.edit_version}),'Rejected.');}}><X size={15} aria-hidden="true"/>Reject</button>
       </div>
-      {revision.is_author&&<p className="field-help">You wrote this revision. Approving it is recorded as a self-review.</p>}
+      {revision.is_author&&<p className="field-help">You wrote this lesson. Approving it is recorded as a self-review.</p>}
     </form>}
     {revision.status==='draft'&&<><h2 id="decision-title">Not submitted yet</h2><p className="studio-help">The author submits this draft from Lesson Studio. Sources added now stay with it.</p><Messages error={error} done={done}/></>}
-    {revision.status==='rejected'&&<><h2 id="decision-title">Rejected</h2><p className="studio-help">This revision stays as history. Create a new revision in Lesson Studio to rework it.</p><Messages error={error} done={done}/></>}
+    {revision.status==='rejected'&&<><h2 id="decision-title">Rejected</h2><p className="studio-help">This lesson stays as history. Duplicate it as a new lesson in the Lesson Studio to rework it.</p><Messages error={error} done={done}/></>}
     {revision.status==='approved'&&canReview&&<><h2 id="decision-title">{revision.visibility==='public'?'Published':'Approved, not published'}</h2>
-      <p className="studio-help">{revision.visibility==='public'?'Anyone can preview and download this revision.':'Only reviewers can see it until it is published.'}</p>
+      <p className="studio-help">{revision.visibility==='public'?'Anyone can preview and download this lesson.':'Only reviewers can see it until it is published.'}</p>
       {revision.visibility==='public'&&<div className="form-field"><label htmlFor="unpublish-reason">Reason to unpublish</label><input id="unpublish-reason" value={reason} maxLength={2000} onChange={event=>setReason(event.target.value)}/></div>}
       <Messages error={error} done={done}/>
       <div className="review-actions">{revision.visibility==='public'
@@ -54,15 +55,15 @@ export function DecisionPanel({revision,sources,canReview,isAdmin}:{revision:Rev
         <p className="studio-help">Withdrawal stops all public previews and downloads, including in existing plans. Files already downloaded cannot be recalled.</p>
         <div className="form-field"><label htmlFor="withdraw-category">Why</label><select id="withdraw-category" value={category} onChange={event=>setCategory(event.target.value)}><option value="">Choose a reason</option>{Object.entries(withdrawalCategories).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
         <div className="form-field"><label htmlFor="withdraw-reason">What is wrong</label><textarea id="withdraw-reason" rows={2} maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)}/></div>
-        <Button type="button" variant="secondary" disabled={busy} onClick={()=>{if(window.confirm('Withdraw this lesson now?'))run(()=>send(url,'POST',{action:'withdraw',category,reason}),'Withdrawn.');}}>Withdraw lesson</Button></details></>}
-    {revision.status==='withdrawn'&&<><h2 id="decision-title">Withdrawn</h2><p className="studio-help">Nothing from this revision is served publicly.</p><Messages error={error} done={done}/>
+        <Button type="button" variant="secondary" disabled={busy} onClick={async()=>{if(await confirmAction({title:'Withdraw this lesson now?',message:'Families can no longer open it, including anyone who saved it.',confirmLabel:'Withdraw lesson',danger:true}))run(()=>send(url,'POST',{action:'withdraw',category,reason}),'Withdrawn.');}}>Withdraw lesson</Button></details></>}
+    {revision.status==='withdrawn'&&<><h2 id="decision-title">Withdrawn</h2><p className="studio-help">Nothing from this lesson is served publicly.</p><Messages error={error} done={done}/>
       {isAdmin&&<><div className="form-field"><label htmlFor="reinstate-reason">Reason to reinstate</label><textarea id="reinstate-reason" rows={2} maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)}/></div><Button type="button" variant="secondary" disabled={busy} onClick={()=>run(()=>send(url,'POST',{action:'reinstate',reason}),'Reinstated as approved.')}>Reinstate</Button></>}</>}
   </section>;
 }
 
 function SourceEditor({revisionId,sources}:{revisionId:string;sources:Source[]}){
   const {busy,error,done,run}=useAction(),[form,setForm]=useState({title:'',url:'',note:''});
-  return <div className="source-editor"><h2>Sources</h2><p className="studio-help">Where the facts were checked. Sources freeze with the decision and carry into new revisions.</p>
+  return <div className="source-editor"><h2>Sources</h2><p className="studio-help">Where the facts were checked. Sources freeze with the decision and carry into duplicates.</p>
     {sources.length===0?<p className="field-help">No sources recorded yet.</p>:<ul className="source-list">{sources.map(source=><li key={source.id}><div><strong>{source.title}</strong>{source.url&&<a className="text-link" href={source.url} target="_blank" rel="noreferrer noopener">{source.url}</a>}{source.note&&<p>{source.note}</p>}</div><button type="button" className="icon-button" disabled={busy} onClick={()=>run(()=>send(`/api/editorial/${revisionId}/sources?source=${source.id}`,'DELETE'),'Source removed.')} aria-label={`Remove source ${source.title}`}><Trash2 size={16} aria-hidden="true"/></button></li>)}</ul>}
     <form className="source-form" onSubmit={event=>{event.preventDefault();run(async()=>{await send(`/api/editorial/${revisionId}/sources`,'POST',form);setForm({title:'',url:'',note:''});},'Source added.');}}><fieldset disabled={busy}><legend className="sr-only">Add a source</legend>
       <div className="form-field"><label htmlFor="source-title">Source</label><input id="source-title" value={form.title} maxLength={200} required onChange={event=>setForm({...form,title:event.target.value})} placeholder="For example, a national curriculum page or atlas"/></div>

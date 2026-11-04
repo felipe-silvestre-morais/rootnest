@@ -5,15 +5,17 @@ import {listAssets} from '@/server/media/service';
 import {getPool} from '@/server/db/client';
 import {LessonEditor} from '@/components/studio/lesson-editor';
 import {ContentError} from '@/features/authoring/document';
+import {readVoiceConfig} from '@/config/voice';
 export const metadata={title:'Edit a lesson'};
 export const dynamic='force-dynamic';
-export default async function EditLessonPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{saved?:string}>}){
+export default async function EditLessonPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{saved?:string;duplicated?:string}>}){
   const actor=await requireAdmin();
   const id=(await params).id;
   let data;
   try {validId(id);data=await Promise.all([getLesson(getPool(),actor.id,id),listTopics(getPool(),actor.id),listAssets(getPool(),actor.id)]);}
   catch(error){if(error instanceof ContentError&&error.status===404)notFound();throw error;}
   const [snapshot,topics,assets]=data;
-  const notice=(await searchParams).saved==='1'&&snapshot.status==='draft'?'Draft saved. Your lesson is private.':'';
-  return <LessonEditor key={id} initial={snapshot} topics={topics} initialAssets={assets} initialNotice={notice}/>;
+  const query=await searchParams,notice=query.duplicated==='1'&&snapshot.status==='draft'?'This is a new draft copy. The original lesson is unchanged.':query.saved==='1'&&snapshot.status==='draft'?'Draft saved. Your lesson is private.':'';
+  const config=readVoiceConfig(),voice={problem:config.problem,usdPer1kChars:config.usdPer1kChars,fake:config.provider==='fake'};
+  return <LessonEditor key={id} initial={snapshot} topics={topics} initialAssets={assets} initialNotice={notice} voice={voice}/>;
 }

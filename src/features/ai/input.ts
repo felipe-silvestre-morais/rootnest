@@ -1,6 +1,8 @@
-import {ContentError,uuidPattern} from '@/features/authoring/document';
+import {ContentError,uuidPattern,type LessonDocument} from '@/features/authoring/document';
+import {refusedTopic,sanitizePrompt} from './sanitize';
 
 export const activityStyles={
+  'explain':'Explain',
   'explain-practise':'Explain, then practise',
   'hands-on':'Hands-on play and talk',
   'puzzle':'Puzzle or challenge',
@@ -8,7 +10,149 @@ export const activityStyles={
   'quiz':'Quick quiz'
 } as const;
 export type ActivityStyle=keyof typeof activityStyles;
-export type GenerationInput={topicId:string;ageMin:number;ageMax:number;pageCount:1|2;goal:string;activityStyle:ActivityStyle;notes:string};
+// Page 2 of a two-page lesson is one activity. The path planner prefers hands-on, then a quiz, then whichever fits best.
+export const pageTwoActivities={'hands-on':'Hands-on','quiz':'Quiz','draw':'Draw','talk':'Talk','match':'Match','sort':'Sort','spot':'Spot and find','sequence':'Sequence','fill-in':'Fill in','colour':'Colour','count':'Count','hunt':'Hunt','make':'Make','act-out':'Act out','measure':'Measure'} as const;
+export type PageTwoActivity=keyof typeof pageTwoActivities;
+export type PageTwo={activity:PageTwoActivity;idea:string};
+export const pageTwoText=(page:PageTwo)=>`${pageTwoActivities[page.activity]}: ${page.idea||'choose the activity that best practises page 1'}`;
+// goal holds the creator's prompt. Without a pageCount the lesson has one page; older requests have no difficulty.
+// pageOne says what page 1 covers; a two-page lesson has pageTwo, drawn from pageTwoBrief (the page 2 template).
+// detailsBrief is the lesson-details template merged at request time, like brief.
+export type GenerationInput={kind?:'lesson';topicId:string;ageMin:number;ageMax:number;pageCount?:1|2;goal:string;activityStyle:ActivityStyle;notes:string;difficulty?:Difficulty;brief?:string;detailsBrief?:string;pageTwoBrief?:string;pageOne?:string;pageTwo?:PageTwo;paperSize?:PaperSize;orientation?:Orientation};
+// A learning path request: one call plans lessonCount lessons, or as many as the topic needs when it is left out.
+// brief is the path template merged at request time.
+export type PathGenerationInput={kind:'path';topicId:string;ageMin:number;ageMax:number;lessonCount?:number;goal:string;notes:'';brief?:string};
+// A lesson from page images the admin uploads: the AI chooses the subject, topic, ages, difficulty and type, and
+// writes every other field. The pipeline adds the chosen topicId and ages once the details are written.
+export type UploadGenerationInput={kind:'upload';assetIds:string[];goal:string;notes:'';brief?:string;topicId?:string;ageMin?:number;ageMax?:number};
+export const lessonCounts=[1,10] as const;
+export const lessonCountText=(count?:number)=>count?String(count):`you choose, from ${lessonCounts[0]} to ${lessonCounts[1]}, as many as the topic needs`;
+export const paperSizes=['A4','A3','A2','A1'] as const;export const orientations=['portrait','landscape'] as const;
+type PaperSize=typeof paperSizes[number];type Orientation=typeof orientations[number];
+type Difficulty=LessonDocument['difficulty'];
+
+// The prompt template wraps the creator's prompt with their choices. brief keeps the merged text on each request.
+export const promptFields={subject:'Subject',topic:'Topic',ageMin:'Youngest age',ageMax:'Oldest age',difficulty:'Difficulty',lessonType:'Lesson type',paperSize:'Paper size',orientation:'Orientation',prompt:"The creator's prompt"} as const;
+export type PromptValues=Record<keyof typeof promptFields,string>;
+// The lesson-details template also knows how many pages were drawn.
+export const detailsFields={...promptFields,pageCount:'Number of pages'} as const;
+export type DetailsValues=Record<keyof typeof detailsFields,string>;
+// The page 2 template also knows the activity.
+export const pageTwoFields={...promptFields,activity:'Page 2 activity'} as const;
+export type PageTwoValues=Record<keyof typeof pageTwoFields,string>;
+// The learning path template has no lesson-level choices, only how many lessons to plan.
+export const pathFields={subject:'Subject',topic:'Topic',ageMin:'Youngest age',ageMax:'Oldest age',lessonCount:'Number of lessons',prompt:"The creator's prompt"} as const;
+export type PathValues=Record<keyof typeof pathFields,string>;
+// Stands in for {prompt} when the creator adds no details.
+export const noDetails='No extra details.';
+export const defaultPromptTemplate=`Create a beautiful, highly detailed educational lesson infographic about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation. The lesson type must be {lessonType} and the difficulty {difficulty}
+
+Use a premium children's picture-book illustration style: vibrant colours, cute cartoon characters, bold clean outlines, soft pastel backgrounds, playful rounded typography, and charming, detailed illustrations.
+
+Organise the poster into 5–7 colourful, rounded sections with engaging headings, simple explanations, labelled diagrams, visual examples, and interesting facts.
+
+Teach the most important concepts in a logical progression, from basic definitions to practical examples. Keep the content educationally rich, accurate, age-appropriate, and easy to understand.
+
+Make illustrations the dominant feature while maintaining substantial educational content. Fill the entire page with a polished, balanced layout, minimal empty space, and clear, correctly spelled text.
+
+The result should resemble a professionally illustrated children's encyclopedia page, not a plain worksheet.
+
+More details:
+{prompt}`;
+export const defaultPageTwoTemplate=`Create page 2 of a {lessonType} lesson about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation, at the {difficulty} level.
+
+This page is one activity that helps the child practise and remember what page 1 taught. Activity: {activity}.
+
+Use the same premium children's picture-book illustration style, colours and characters as page 1. Give the activity a short, friendly heading and a few clear numbered steps or prompts that a parent can read aloud. Keep words few and large, and leave big, clear spaces to draw, write, tick, circle or build.
+
+Every question or task must be answerable from page 1. Do not repeat page 1's teaching sections.
+
+More details:
+{prompt}`;
+export const uploadFields={pageCount:'Number of pages',prompt:"The creator's notes"} as const;
+export type UploadValues=Record<keyof typeof uploadFields,string>;
+// Shorter than the generated-lesson details: a parent reads these beside pages that already say a lot.
+export const uploadLengthGuide={title:{words:[4,12]},summary:{words:[30,60]},objectives:{items:[3,6],words:[8,20]},prerequisites:{items:[1,3],words:[6,18]},tags:{items:[4,8],words:[1,3]},pages:{words:[10,30]},parentGuidance:{words:[60,120]},answers:{items:[5,10],words:[8,30]},narration:{words:[300,450]}} as const;
+export const defaultUploadTemplate=`Attached are the {pageCount} finished, printable page image(s) of a Rootnest lesson that an editor uploaded. Write every detail Rootnest needs to publish it. The editor's notes: {prompt}
+
+Look carefully at every page and describe only what is on them. Never invent activities, facts or answers that are not there.
+
+Choose from the lists you are given:
+- Subject and topic: the subject id that fits best, and the title of an existing topic in that subject. Only if none fits, give a short new topic title (2–4 words).
+- Ages: the youngest and oldest age (3–13) the pages suit. Use any age printed on the pages as a guide.
+- Difficulty: introductory, developing or challenging. Use any level printed on the pages as a guide.
+- Lesson type: the one that best matches what the child does on the pages.
+
+Write in warm, plain English for a busy parent. Keep everything short.
+- Title: 4–12 words, clear and inviting.
+- Summary: 2–3 sentences, 30–60 words.
+- Learning goals: 3–6, 8–20 words each, each starting with a verb a parent can check.
+- What to know first: 1–3 short points.
+- Tags: 4–8 lowercase search words, 1–3 words each.
+- Page descriptions: one simple sentence for each page, 10–30 words, saying what the page covers.
+- Parent guidance: 60–120 words in 3–4 short paragraphs: how long it takes, what you need, safety if there is any, and one tip.
+- Answers and discussion notes: 5–10 questions a parent can ask to check what the child learned, each followed by its short answer, such as "What is lava? Magma that has come out of the volcano."
+- Minutes: a realistic time for a parent and child together.
+- Facts to check: every factual claim printed on the pages, with how sure you are that it is correct.`;
+// How long each lesson detail should be. The model is asked for these; Rootnest counts afterwards.
+export const lengthGuide={title:{words:[6,14]},summary:{words:[40,80]},objectives:{items:[3,5],words:[12,25]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[4,8],words:[1,3]},pages:{words:[40,90]},parentGuidance:{words:[150,250]},answers:{items:[3,10],words:[20,50]},narration:{words:[300,450]}} as const;
+export const defaultDetailsTemplate=`You are writing the lesson details for a finished Rootnest lesson. Attached are the {pageCount} printable page image(s) of a {lessonType} lesson about {topic} ({subject}) for children aged {ageMin} to {ageMax}, at the {difficulty} level. The creator asked for: {prompt}
+
+Look carefully at every page. Describe only what is actually on the pages. Never invent activities, facts or answers that are not there.
+
+Write for a busy parent who will teach this lesson at home. Use warm, plain English with no jargon. Give enough detail to guide the parent, but no filler.
+
+- Title: 6–14 words. Clear and inviting, and it names what the child will learn.
+- Summary: 2–4 sentences, 40–80 words. What the lesson covers, what the child does, and why it matters.
+- Learning goals: 3–5 goals, 12–25 words each. Each starts with a verb a parent can check, such as "Name…", "Count…" or "Explain…".
+- What to know first: 1–4 points, 10–25 words each. Skills or ideas the child should already have.
+- Tags: 4–8 short lowercase search words, 1–3 words each.
+- Page descriptions: for each page, 2–4 sentences, 40–90 words. Say what is on the page, from top to bottom, for someone who cannot see it.
+- Parent guidance: 150–250 words, 6–10 sentences. Cover how to prepare, which safe household materials are needed, how to introduce the topic, how to talk through each part, how to help if the child gets stuck, and one simple way to extend the lesson.
+- Answers and discussion notes: one for each question, exercise or activity on the pages, in order, 20–50 words each. Give the correct answer and a short explanation a parent can share. For pages that only explain, write discussion questions with what a good answer sounds like.
+- Minutes: a realistic estimate of the time a parent and child need together, including setup and talk.
+- Facts to check: every factual claim printed on the pages, each with how sure you are that it is correct.`;
+export const pathLengthGuide={title:{words:[4,10]},summary:{words:[40,80]},goal:{words:[15,30]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[3,6],words:[1,3]},lessonTitle:{words:[4,10]},lessonDescription:{words:[30,60]},pageOne:{items:[3,7],words:[3,20]},pageTwoIdea:{words:[8,40]}} as const;
+export const defaultPathTemplate=`Plan a learning path about {topic} ({subject}) for children aged {ageMin} to {ageMax}, learning at home with a parent. Number of lessons: {lessonCount}.
+
+Each lesson will become one or two illustrated printable pages that a parent and child use together in about 15–30 minutes. Order the lessons so each one builds on the last: start with the simplest idea and finish with the most challenging. Cover the most important ideas of the topic, with no two lessons teaching the same thing. Every lesson must suit the youngest age in the range.
+
+Write in warm, plain English with no jargon.
+
+- Path title: 4–10 words. Clear and inviting, and it names what the child will learn.
+- Path summary: 2–4 sentences, 40–80 words. What the path covers and what the child can do by the end.
+- Learning goal: one sentence, 15–30 words, starting with a verb a parent can check, such as "Name…", "Count…" or "Explain…".
+- Before you begin: 1–4 points, 10–25 words each. Skills the child should already have, or simple safe things the parent should gather before the first lesson.
+- Tags: 3–6 short lowercase search words, 1–3 words each.
+- For each lesson:
+  - Title: 4–10 words. It names the one idea the lesson teaches.
+  - Description: 2–3 sentences, 30–60 words. What the child learns, what the pages could show, and what the child does with the parent. The lesson is created from this description, so be specific.
+  - Lesson type: mostly Explain or Explain and practise, with Hands-on, Puzzle or Colour, draw and talk now and then. With two or more lessons, the last one is a Quick quiz: a short recap of the path, then questions that check what the child learned.
+  - Difficulty: rising gently from the first lesson to the last.
+  - Pages: 1 or 2. Page 1 covers: 3–7 short points, 3–20 words each, naming the ideas page 1 teaches and what shows each one. Add page 2 when an activity helps the child practise page 1: prefer hands-on (building or making something with safe things from home), then a quiz, then whichever activity fits best. Describe it in one or two sentences, 8–40 words.
+
+More details:
+{prompt}`;
+// One pass, so braces inside the creator's own words are left alone.
+export function fillPrompt(template:string,values:PromptValues|DetailsValues|PathValues|PageTwoValues|UploadValues){return template.replace(/\{(\w+)\}/g,(match,key:string)=>key in values?values[key as keyof typeof values]:match);}
+function knownFields(template:string,fields:object){const unknown=[...template.matchAll(/\{(\w+)\}/g)].map(match=>match[1]).find(key=>!(key in fields));if(unknown) throw new ContentError(`The prompt template has an unknown field: {${unknown}}.`);return template;}
+export function validatePromptTemplate(value:unknown){
+  const template=knownFields(field(value,4000,'Prompt template',8),promptFields);
+  if(!template.includes('{prompt}')) throw new ContentError("Keep {prompt} in the template so the creator's words are included.");
+  return template;
+}
+export function validatePageTwoTemplate(value:unknown){
+  const template=knownFields(field(value,4000,'Page 2 template',8),pageTwoFields);
+  if(!template.includes('{activity}')||!template.includes('{prompt}')) throw new ContentError('Keep {activity} and {prompt} in the template so the activity and the creator\'s words are included.');
+  return template;
+}
+export function validateUploadTemplate(value:unknown){return knownFields(field(value,4000,'Lesson from pages template',8),uploadFields);}
+export function validateDetailsTemplate(value:unknown){return knownFields(field(value,4000,'Lesson details template',8),detailsFields);}
+export function validatePathTemplate(value:unknown){
+  const template=knownFields(field(value,4000,'Learning path template',8),pathFields);
+  if(!template.includes('{prompt}')) throw new ContentError("Keep {prompt} in the template so the creator's words are included.");
+  return template;
+}
 
 // Free text must not carry personal data: the pilot never sends child identity to a provider.
 const personal:[RegExp,string][]=[
@@ -22,17 +166,62 @@ function field(value:unknown,max:number,label:string,min=0){
   if(typeof value!=='string'||value.trim().length<min||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new ContentError(`${label}: use ${min?`${min}–`:'up to '}${max} characters.`);
   return value.trim();
 }
-export function validateGenerationInput(input:unknown):GenerationInput{
+export function validateGenerationInput(input:unknown):GenerationInput&{subjectId?:string;newTopic?:string;plannedLessonId?:string}{
   if(!input||typeof input!=='object'||Array.isArray(input)) throw new ContentError('Check the lesson request and try again.');
   const v=input as Record<string,unknown>;
-  if(Object.keys(v).some(key=>!['topicId','ageMin','ageMax','pageCount','goal','activityStyle','notes'].includes(key))) throw new ContentError('Check the lesson request and try again.');
-  if(typeof v.topicId!=='string'||!uuidPattern.test(v.topicId)) throw new ContentError('Choose a subject and topic.');
+  if(Object.keys(v).some(key=>!['topicId','subjectId','newTopic','ageMin','ageMax','pageCount','goal','activityStyle','notes','difficulty','paperSize','orientation','plannedLessonId','pageOne','pageTwo'].includes(key))) throw new ContentError('Check the lesson request and try again.');
+  const newTopic=field(v.newTopic??'',80,'Topic');
+  if(newTopic?typeof v.subjectId!=='string'||!/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.subjectId):typeof v.topicId!=='string'||!uuidPattern.test(v.topicId)) throw new ContentError('Choose a subject and topic.');
+  const {ageMin,ageMax}=ages(v);
+  if(v.plannedLessonId!==undefined&&(typeof v.plannedLessonId!=='string'||!uuidPattern.test(v.plannedLessonId))) throw new ContentError('This planned lesson could not be found.');
+  if(v.pageCount!==undefined&&v.pageCount!==1&&v.pageCount!==2) throw new ContentError('Choose one or two pages.');
+  if(v.difficulty!==undefined&&!['introductory','developing','challenging'].includes(String(v.difficulty))) throw new ContentError('Choose a difficulty.');
+  if(v.paperSize!==undefined&&!paperSizes.includes(v.paperSize as PaperSize)) throw new ContentError('Choose a paper size.');
+  if(v.orientation!==undefined&&!orientations.includes(v.orientation as Orientation)) throw new ContentError('Choose an orientation.');
+  if(typeof v.activityStyle!=='string'||!(v.activityStyle in activityStyles)) throw new ContentError('Choose a lesson type.');
+  const goal=field(sanitizePrompt(String(v.goal??'')),2000,'More details'),notes=sanitizePrompt(field(v.notes??'',600,'Notes')),pageOne=field(sanitizePrompt(String(v.pageOne??'')),1200,'Page 1 covers');
+  // A two-page lesson needs an activity for page 2; one that only explains has no exercises, so it keeps one page.
+  let pageTwo:PageTwo|undefined;
+  if(v.pageCount===2){const p=(v.pageTwo??{activity:'hands-on',idea:''}) as Record<string,unknown>;
+    if(!p||typeof p!=='object'||Object.keys(p).some(key=>!['activity','idea'].includes(key))||!(String(p.activity) in pageTwoActivities)) throw new ContentError('Choose a page 2 activity.');
+    pageTwo={activity:p.activity as PageTwoActivity,idea:field(sanitizePrompt(String(p.idea??'')),600,'Page 2 activity idea')};
+    if(v.activityStyle==='explain') throw new ContentError('A lesson that only explains has one page. Choose another lesson type for two pages.');}
+  else if(v.pageTwo!==undefined) throw new ContentError('Only a two-page lesson has a page 2 activity.');
+  checkWords(`${newTopic}\n${goal}\n${notes}\n${pageOne}\n${pageTwo?.idea??''}`,'lesson');
+  return {...(v.plannedLessonId?{plannedLessonId:v.plannedLessonId as string}:{}),topicId:newTopic?'':String(v.topicId),...(newTopic?{subjectId:String(v.subjectId),newTopic}:{}),ageMin,ageMax,...(v.pageCount?{pageCount:v.pageCount as 1|2}:{}),goal,activityStyle:v.activityStyle as ActivityStyle,notes,...(v.difficulty?{difficulty:v.difficulty as Difficulty}:{}),...(v.paperSize?{paperSize:v.paperSize as PaperSize}:{}),...(v.orientation?{orientation:v.orientation as Orientation}:{}),...(pageOne?{pageOne}:{}),...(pageTwo?{pageTwo}:{})};
+}
+function ages(v:Record<string,unknown>){
   const ageMin=Number(v.ageMin),ageMax=Number(v.ageMax);
   if(!Number.isInteger(ageMin)||!Number.isInteger(ageMax)||ageMin<3||ageMax>13||ageMin>ageMax) throw new ContentError('Choose an age range between 3 and 13, youngest first.');
-  if(v.pageCount!==1&&v.pageCount!==2) throw new ContentError('Choose one or two pages.');
-  if(typeof v.activityStyle!=='string'||!(v.activityStyle in activityStyles)) throw new ContentError('Choose an activity style.');
-  const goal=field(v.goal,300,'What the child should learn',8),notes=field(v.notes??'',600,'Notes');
-  const found=personalDataIn(`${goal}\n${notes}`);
+  return {ageMin,ageMax};
+}
+function checkWords(text:string,what:string){
+  const refused=refusedTopic(text);
+  if(refused) throw new ContentError(`This can't be used for a children's ${what} because it asks for ${refused}. Please describe it another way.`);
+  const found=personalDataIn(text);
   if(found.length) throw new ContentError(`Remove ${found.join(' and ')} from the request. Never include a child's personal details.`);
-  return {topicId:v.topicId,ageMin,ageMax,pageCount:v.pageCount,goal,activityStyle:v.activityStyle as ActivityStyle,notes};
+}
+function topicChoice(v:Record<string,unknown>){
+  const newTopic=field(v.newTopic??'',80,'Topic');
+  if(newTopic?typeof v.subjectId!=='string'||!/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.subjectId):typeof v.topicId!=='string'||!uuidPattern.test(v.topicId)) throw new ContentError('Choose a subject and topic.');
+  return newTopic;
+}
+export function validatePathGenerationInput(input:unknown):PathGenerationInput&{subjectId?:string;newTopic?:string}{
+  if(!input||typeof input!=='object'||Array.isArray(input)) throw new ContentError('Check the path request and try again.');
+  const v=input as Record<string,unknown>;
+  if(v.kind!=='path'||Object.keys(v).some(key=>!['kind','topicId','subjectId','newTopic','ageMin','ageMax','lessonCount','goal'].includes(key))) throw new ContentError('Check the path request and try again.');
+  const newTopic=topicChoice(v),{ageMin,ageMax}=ages(v),lessonCount=v.lessonCount===undefined?undefined:Number(v.lessonCount);
+  if(lessonCount!==undefined&&(!Number.isInteger(lessonCount)||lessonCount<lessonCounts[0]||lessonCount>lessonCounts[1])) throw new ContentError(`Choose ${lessonCounts[0]}–${lessonCounts[1]} lessons.`);
+  const goal=field(sanitizePrompt(String(v.goal??'')),2000,'More details');
+  checkWords(`${newTopic}\n${goal}`,'learning path');
+  return {kind:'path',topicId:newTopic?'':String(v.topicId),...(newTopic?{subjectId:String(v.subjectId),newTopic}:{}),ageMin,ageMax,...(lessonCount?{lessonCount}:{}),goal,notes:''};
+}
+export function validateUploadGenerationInput(input:unknown):UploadGenerationInput{
+  if(!input||typeof input!=='object'||Array.isArray(input)) throw new ContentError('Check the lesson pages and try again.');
+  const v=input as Record<string,unknown>;
+  if(v.kind!=='upload'||Object.keys(v).some(key=>!['kind','assetIds','goal'].includes(key))) throw new ContentError('Check the lesson pages and try again.');
+  if(!Array.isArray(v.assetIds)||v.assetIds.length<1||v.assetIds.length>2||v.assetIds.some(id=>typeof id!=='string'||!uuidPattern.test(id))||new Set(v.assetIds).size!==v.assetIds.length) throw new ContentError('Upload one or two different page images.');
+  const goal=field(sanitizePrompt(String(v.goal??'')),1200,'Notes for the AI');
+  checkWords(goal,'lesson');
+  return {kind:'upload',assetIds:v.assetIds as string[],goal,notes:''};
 }

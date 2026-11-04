@@ -43,14 +43,14 @@ test('an editor submits a lesson, a reviewer requests changes, approves with che
   await page.getByLabel('Email address',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/account/);
   await page.goto('/admin/review');await expect(page).toHaveURL(/account/);
   operator(email,'admin');
-  await page.goto('/admin/lessons/new');
+  await page.goto('/admin/lessons/new?manual=1');
   await page.getByLabel('Lesson title',{exact:true}).fill(title);
+  await page.getByLabel('Topic',{exact:true}).click();await page.locator('.topic-picker li').first().click();await page.getByLabel('Summary',{exact:true}).fill('Find circles at home.');
   await page.getByLabel('Learning goals',{exact:true}).fill('Find circles in everyday objects');
   await page.getByLabel('Parent guidance',{exact:true}).fill('Walk around the kitchen and point at round things together.');
   await page.getByLabel('Tags',{exact:true}).fill('circles');await page.getByLabel('Tags',{exact:true}).press('Enter');
   const artwork=await sharp({create:{width:1240,height:1754,channels:3,background:'#fff8e6'}}).composite([{input:await sharp({create:{width:600,height:600,channels:3,background:'#2b304b'}}).png().toBuffer(),gravity:'centre'}]).png().toBuffer();
-  await page.getByLabel('Page 1 source and rights',{exact:true}).fill('Original worksheet created for testing');
-  await page.getByLabel('Page 1 licence',{exact:true}).fill('Original work');
+  await page.getByRole('region',{name:'Page 1',exact:true}).getByRole('radio',{name:/I made it myself/}).check();
   await page.getByLabel('Page 1 file',{exact:true}).setInputFiles({name:'circles.png',mimeType:'image/png',buffer:artwork});
   await page.getByRole('button',{name:'Upload page 1',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Page 1 uploaded'})).toBeVisible();
   await page.getByLabel('Page 1 description',{exact:true}).fill('A worksheet with a large circle to trace');
@@ -107,6 +107,7 @@ test('an editor submits a lesson, a reviewer requests changes, approves with che
   await page.getByLabel('Why').selectOption('factual');
   await page.getByLabel('What is wrong').fill('The circle count on page 1 is wrong.');
   await page.getByRole('button',{name:'Withdraw lesson'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Withdraw lesson'}).click();
   await expect(page.getByRole('heading',{name:'Withdrawn',level:2})).toBeVisible();
   expect((await request.get(`/api/lessons/${id}/download?format=pdf`)).status()).toBe(404);
   await expect(history).toContainText('Factual error');

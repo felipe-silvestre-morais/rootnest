@@ -11,7 +11,7 @@ test("visitors understand Rootnest and can start exploring", async ({ page }) =>
   await expect(content.getByText(/No. Each lesson includes guidance/)).toBeVisible();
   await page.getByRole("link", { name: "Find your first lesson", exact: true }).click();
   await expect(page).toHaveURL(/\/explore$/);
-  await expect(page.getByRole("heading", { name: "Find their next “aha!”" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lessons you can lead, moments they’ll remember." })).toBeVisible();
 });
 
 test("welcome page fits a phone and its navigation works", async ({ page }) => {

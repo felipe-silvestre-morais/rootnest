@@ -2,9 +2,15 @@ import {describe,expect,it} from 'vitest';
 import {catalogueHref,lessonPath,noFilters,parseCatalogueFilters,parseLessonSlug,slugify} from '@/features/catalogue/filters';
 
 describe('catalogue filters',()=>{
+  it('keeps the learning paths view across choices',()=>{
+    const paths=parseCatalogueFilters({view:'paths',age:'6'});
+    expect(paths.view).toBe('paths');expect(parseCatalogueFilters({view:'other'}).view).toBe('lessons');
+    expect(catalogueHref(paths,{subject:'maths'})).toBe('/explore?view=paths&age=6&subject=maths#lessons');
+    expect(catalogueHref(paths,{view:'lessons'},'')).toBe('/explore?age=6');
+  });
   it('reads every choice and ignores unknown or malformed values',()=>{
     expect(parseCatalogueFilters({age:'7',subject:'Maths',topic:'shapes',time:'short',type:'puzzle',difficulty:'developing',q:'  circles\u0000 and  squares ',page:'2'}))
-      .toEqual({age:7,subject:'maths',topic:'shapes',time:'short',type:'puzzle',difficulty:'developing',from:null,tag:null,q:'circles and squares',page:2});
+      .toEqual({age:7,subject:'maths',topic:'shapes',time:'short',type:'puzzle',difficulty:'developing',from:null,tag:null,q:'circles and squares',page:2,view:'lessons'});
     expect(parseCatalogueFilters({age:'2',subject:'<script>',topic:'x',time:'forever',type:'video',difficulty:'hard',page:'99'})).toEqual(noFilters);
     expect(parseCatalogueFilters({age:['13','3']}).age).toBe(13);
     expect(parseCatalogueFilters({topic:'shapes'}).topic).toBeNull();

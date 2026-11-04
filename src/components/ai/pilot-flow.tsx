@@ -1,0 +1,62 @@
+import {ChevronRight,FileText,Gauge,Image as ImageIcon,ListOrdered,PauseCircle,RotateCcw,Route,ScrollText,ShieldCheck,UserRound} from 'lucide-react';
+import type {AiConfig} from '@/config/ai';
+import {money} from './status';
+
+type Step={title:string;who:string;text:string;stop?:string};
+type Phase={title:string;icon:typeof FileText;steps:Step[];loop?:string};
+function Phases({phases}:{phases:Phase[]}){
+  let number=0;
+  return <ol className={`ai-flow-phases${phases.length===3?' is-three':''}`}>{phases.map(({title,icon:Icon,steps,loop},index)=><li key={title} className="ai-flow-phase">
+      <h3><span className="ai-flow-phase-icon" aria-hidden="true"><Icon size={18}/></span>{title}</h3>
+      <ol className="ai-flow-steps">{steps.map(step=>{number++;return <li key={step.title} value={number}><span className="ai-flow-number" aria-hidden="true">{number}</span><div><strong>{step.title}</strong><span className="ai-flow-who">{step.who}</span><p>{step.text}</p>{step.stop&&<p className="ai-flow-stop"><ShieldCheck size={14} aria-hidden="true"/>{step.stop}</p>}</div></li>;})}</ol>
+      {loop&&<p className="ai-flow-loop"><RotateCcw size={15} aria-hidden="true"/>{loop}</p>}
+      {index<phases.length-1&&<span className="ai-flow-arrow" aria-hidden="true"><ChevronRight size={20}/></span>}</li>)}</ol>;
+}
+// How a lesson moves through the pilot, for admins seeing it for the first time. Mirrors src/server/ai/pipeline.ts.
+export function PilotFlow({config}:{config:AiConfig}){
+  const m=config.models;
+  const phases:Phase[]=[
+    {title:'The request',icon:UserRound,steps:[
+      {title:'The creator fills in the form',who:'Admin',text:'Subject, topic, ages, difficulty, lesson type, paper size, orientation and their own words. These are merged into both prompt templates below.'},
+      {title:'Request safety check',who:m.moderation,text:'Checks the creator’s words before anything is drawn.',stop:'Flagged words stop the request as Blocked.'}]},
+    {title:'Each page, one or two',icon:ImageIcon,loop:`Needs changes: the page is drawn again with the reviewer’s fixes, up to ${config.maxRegenerations} ${config.maxRegenerations===1?'time':'times'}.`,steps:[
+      {title:'Draw the page',who:`${m.image}, ${config.imageQuality} quality`,text:'The page image prompt plus Rootnest’s safety rules, and what page 1 covers. Page 2 of a two-page lesson uses the page 2 activity prompt instead. Each page, text and pictures, is one image.'},
+      {title:'Image safety check',who:m.moderation,text:'Checks the finished picture.',stop:'A flagged image stops the request as Blocked.'},
+      {title:'Review the page',who:m.review,text:'A second model looks at the page: spelling, facts, counts, age fit, safety and printing. It passes the page, asks for changes, or rejects it.',stop:'Rejected for safety stops the request as Blocked.'}]},
+    {title:'Lesson details',icon:ScrollText,steps:[
+      {title:'Write the details',who:m.text,text:'Reads every final page with the lesson details prompt and returns the title, summary, learning goals, what to know first, tags, page descriptions, parent guidance, answers, time and facts to check. Rootnest counts the words and notes any field outside its range.'},
+      {title:'Details safety check',who:m.moderation,text:'Checks everything a parent or child will read.',stop:'Flagged text stops the request as Blocked.'}]},
+    {title:'A person decides',icon:FileText,steps:[
+      {title:'Private draft',who:'Lesson Studio',text:'The draft opens for the creator, marked as AI-generated and not reviewed. It is never published on its own: an editor must review it first.'}]}
+  ];
+  return <section className="studio-section ai-flow" aria-labelledby="ai-flow-title"><h2 id="ai-flow-title">How an AI lesson is made</h2>
+    <p className="studio-help">Every lesson follows these steps in order. Each step is saved as it finishes, so you can follow it on the request’s page.</p>
+    <Phases phases={phases}/>
+    <ul className="ai-flow-always" aria-label="On every call">
+      <li><Gauge size={17} aria-hidden="true"/><span><strong>Budget first.</strong> Before each paid call the cost is reserved. The request stops if it would pass {money(config.requestMaxUsd)} or this month’s {money(config.monthlyBudgetUsd)}.</span></li>
+      <li><PauseCircle size={17} aria-hidden="true"/><span><strong>Pause any time.</strong> Pausing stops every request before its next call.</span></li>
+      <li><ScrollText size={17} aria-hidden="true"/><span><strong>Everything is traced.</strong> Each prompt, answer, cost and time is kept on the request’s page and in the CSV.</span></li>
+      <li><RotateCcw size={17} aria-hidden="true"/><span><strong>Resume without paying twice.</strong> A failed or paused request continues from the last finished step.</span></li>
+    </ul>
+  </section>;
+}
+
+// A learning path is planned in one call; its lessons then go through the lesson flow one at a time.
+export function PathFlow({config}:{config:AiConfig}){
+  const m=config.models;
+  const phases:Phase[]=[
+    {title:'The request',icon:UserRound,steps:[
+      {title:'The creator fills in the form',who:'Admin',text:'Subject, topic, ages, number of lessons and their own words, merged into the learning path prompt below.'},
+      {title:'Request safety check',who:m.moderation,text:'Checks the creator’s words before anything is planned.',stop:'Flagged words stop the request as Blocked.'}]},
+    {title:'The plan',icon:ListOrdered,steps:[
+      {title:'Plan the lessons',who:m.text,text:'Returns the path’s title, summary, learning goal, before you begin and tags, and each lesson’s title, description, type, pages, what page 1 covers and any page 2 activity, in teaching order. Rootnest counts the words and notes any field outside its range.'},
+      {title:'Plan safety check',who:m.moderation,text:'Checks everything a parent will read.',stop:'Flagged text stops the request as Blocked.'}]},
+    {title:'A person decides',icon:Route,steps:[
+      {title:'Private draft path',who:'Path workshop',text:'The path opens with its lessons planned but not made. Edit, reorder, remove or add planned lessons.'},
+      {title:'Generate each lesson',who:'The lesson flow above',text:'Generate lesson, on the path page, makes each lesson from its planned details. Each draft is reviewed and published as usual; the lessons join the path when the path is published.'}]}
+  ];
+  return <section className="studio-section ai-flow" aria-labelledby="ai-path-flow-title"><h2 id="ai-path-flow-title">How an AI learning path is made</h2>
+    <p className="studio-help">A path is planned in one call. Its lessons are made later, one at a time, so you choose what to spend on each.</p>
+    <Phases phases={phases}/>
+  </section>;
+}

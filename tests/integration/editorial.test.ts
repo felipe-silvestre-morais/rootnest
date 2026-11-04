@@ -6,9 +6,10 @@ import {createObjectStore} from '@/server/media/store';
 import {cleanupMedia,ingestImage} from '@/server/media/service';
 import {withContentActor} from '@/server/db/content-context';
 import {emptyLesson} from '@/features/authoring/document';
-import {createLesson,getLesson,saveLesson,copyRevision} from '@/server/authoring/service';
+import {createLesson,getLesson,saveLesson,duplicateLesson} from '@/server/authoring/service';
 import {renderLesson} from '@/server/render/service';
 import {addSource,checkApproval,decide,getReview,reinstate,returnToDraft,reviewQueue,setPublished,submitForReview,withdraw} from '@/server/editorial/service';
+import {reviewQuery} from '@/features/editorial/review-query';
 import {fullChecklist} from './editorial-helpers';
 
 // Rate-limit keys are unique per run so repeated local runs never share a budget.
@@ -23,7 +24,7 @@ const lessons:string[]=[];
 const checklist={...fullChecklist,noSourcesNeeded:false};
 
 async function lesson(guidance='Use round plates and talk about shapes.',origin:'platform'|'ai'='platform'){
-  const doc=emptyLesson(topicId);doc.title='Round things';doc.objectives=['Find circles'];doc.tags=['circles'];doc.parentGuidance=guidance;doc.answers=['Plates are circles'];doc.pages=[{assetId,alt:'A circle hunt worksheet'}];
+  const doc=emptyLesson(topicId);doc.title='Round things';doc.description=guidance?'Find round things at home.':'';doc.objectives=['Find circles'];doc.tags=['circles'];doc.parentGuidance=guidance;doc.answers=['Plates are circles'];doc.pages=[{assetId,alt:'A circle hunt worksheet'}];
   const created=await createLesson(pool,admin,doc,origin);lessons.push(created.lessonId);return created.revisionId;
 }
 const version=async(id:string)=>(await getLesson(pool,admin,id)).editVersion;
@@ -51,7 +52,7 @@ afterAll(async()=>{
 describe('editorial review and publication',()=>{
   it('submits only complete saved drafts and locks them while pending',async()=>{
     const incomplete=await lesson('');
-    await expect(submitForReview(pool,admin,incomplete,await version(incomplete))).rejects.toThrow(/parent guidance/);
+    await expect(submitForReview(pool,admin,incomplete,await version(incomplete))).rejects.toThrow(/a summary/);
     const id=await lesson();
     await expect(submitForReview(pool,admin,id,99)).rejects.toMatchObject({status:409});
     const tagged=await getLesson(pool,admin,id);await saveLesson(pool,admin,id,{...tagged.document,tags:[]},tagged.editVersion);
@@ -64,12 +65,12 @@ describe('editorial review and publication',()=>{
     await expect(submitForReview(pool,parent,id,snapshot.editVersion)).rejects.toBeDefined();
     await returnToDraft(pool,admin,id);
     expect((await history(id)).map(e=>e.action)).toEqual(['returned','submitted']);
-    expect((await reviewQueue(pool,moderator)).pending.some(l=>l.id===id)).toBe(false);
+    expect((await reviewQueue(pool,moderator,reviewQuery({sort:'newest'}))).list!.items.some(l=>l.id===id)).toBe(false);
   });
   it('requests changes with a reason the author sees, then approves with checklist, sources and a render',async()=>{
     const id=await lesson();
     await submitForReview(pool,admin,id,await version(id));
-    expect((await reviewQueue(pool,moderator)).pending.map(l=>l.id)).toContain(id);
+    expect((await reviewQueue(pool,moderator,reviewQuery({sort:'newest'}))).list!.items.map(l=>l.id)).toContain(id);
     await expect(decide(pool,moderator,id,{decision:'changes',reason:'',editVersion:await version(id)})).rejects.toThrow(/Explain/);
     await decide(pool,moderator,id,{decision:'changes',reason:'Add a second example to the guidance.',editVersion:await version(id)});
     const returned=await getLesson(pool,admin,id);
@@ -93,7 +94,7 @@ describe('editorial review and publication',()=>{
     expect(approved.history[0].checklist.facts).toBe(true);
     await expect(addSource(pool,moderator,id,{title:'Too late'})).rejects.toMatchObject({status:409});
     expect((await renderLesson(pool,store,null,id,'pdf',`test-anonymous-${runId}`)).mimeType).toBe('application/pdf');
-    const next=await copyRevision(pool,admin,id);
+    const next=await duplicateLesson(pool,admin,id);
     expect((await getReview(pool,admin,next.revisionId)).sources.map(s=>s.title)).toEqual(['Primary maths curriculum, shapes']);
   });
   it('unpublishes with a reason, withdraws with a category and lets only admins reinstate',async()=>{
@@ -149,5 +150,42 @@ describe('editorial review and publication',()=>{
     await expect(owner.query("UPDATE editorial_event SET reason='rewritten' WHERE id=$1",[event])).rejects.toMatchObject({code:'42501'});
     await expect(owner.query('DELETE FROM editorial_event WHERE id=$1',[event])).rejects.toMatchObject({code:'42501'});
     await owner.query('DELETE FROM lesson WHERE id=$1',[parentLesson]);
+  });
+});
+
+describe('review page lists',()=>{
+  it('searches and filters each list, and shows decisions with their details',async()=>{
+    const waiting=await lesson(),published=await lesson(),kept=await lesson();
+    for(const id of [waiting,published,kept]) await submitForReview(pool,admin,id,await version(id));
+    await decide(pool,moderator,published,{decision:'approve',checklist:{...checklist,noSourcesNeeded:true},publish:true,editVersion:await version(published)});
+    await decide(pool,moderator,kept,{decision:'approve',checklist:{...checklist,noSourcesNeeded:true},editVersion:await version(kept)});
+    const ours=(input:Record<string,string>)=>reviewQueue(pool,moderator,reviewQuery({subject:'editorial-test',sort:'newest',...input}));
+    const ids=async(input:Record<string,string>)=>(await ours(input)).list!.items.map(item=>item.id);
+    const overview=await ours({});
+    expect(overview.list!.items.map(item=>item.id)).toContain(waiting);
+    expect(overview.list!.items.map(item=>item.id)).not.toContain(published);
+    expect(overview.list!.items.find(item=>item.id===waiting)).toMatchObject({pages:1,isAuthor:false,subject:'Editorial test'});
+    expect(overview.list!.items.find(item=>item.id===waiting)!.image).toMatch(/^\/api\/media\/.+signature=/);
+    expect(overview.counts.waiting).toBeGreaterThanOrEqual(1);
+    expect(overview.panels!.published.items.length).toBeLessThanOrEqual(10);
+    expect(overview.decisions!.items.length).toBeLessThanOrEqual(10);
+    expect(await ids({view:'published'})).toContain(published);
+    expect(await ids({view:'private'})).toEqual(expect.arrayContaining([kept]));
+    expect(await ids({view:'private'})).not.toContain(published);
+    expect(await ids({made:'ai'})).not.toContain(waiting);
+    expect(await ids({made:'team',q:'round'})).toContain(waiting);
+    expect((await ours({q:'nothing-is-called-this'})).list!.total).toBe(0);
+    // Wildcards in a search are plain text.
+    expect((await ours({q:'%'})).list!.total).toBe(0);
+    const decisions=(await reviewQueue(pool,moderator,reviewQuery({view:'decisions',by:'me',action:'approved'}))).decisions!;
+    const approval=decisions.items.find(item=>item.revisionId===published)!;
+    expect(approval).toMatchObject({byMe:true,actorName:null,action:'approved',toVisibility:'public'});
+    expect(approval.checklist).toMatchObject({facts:true,noSourcesNeeded:true});
+    expect(decisions.items.every(item=>item.action==='approved')).toBe(true);
+    // Authors' own steps are not decisions.
+    expect((await reviewQueue(pool,admin,reviewQuery({view:'decisions'}))).decisions!.items.some(item=>item.action==='submitted')).toBe(false);
+    // Admins see who decided.
+    const named=(await reviewQueue(pool,admin,reviewQuery({view:'decisions',q:'Round things'}))).decisions!.items.find(item=>item.revisionId===kept)!;
+    expect(named).toMatchObject({byMe:false,actorName:moderator});
   });
 });

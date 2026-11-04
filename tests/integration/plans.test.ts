@@ -3,15 +3,17 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createPool} from '@/server/db/connection';
 import {withContentActor} from '@/server/db/content-context';
 import {imagePageForTest,approveForTest} from './editorial-helpers';
-import {createPath,decidePath,publicPath,adminPaths} from '@/server/paths/service';
-import {adaptPath,createParentPath,deleteParentPath,myPath,myPaths,restoreParentRevision,saveParentPath,shareParentPath,stopSharingParentPath} from '@/server/paths/parent';
+import {createPath,decidePath,publicPath,searchWorkshop,workshopQuery} from '@/server/paths/service';
+import {adaptPath,createParentPath,deleteParentPath,myPath,myPaths,saveParentPath,shareParentPath,stopSharingParentPath} from '@/server/paths/parent';
 import {browsePaths} from '@/server/paths/service';
 import {saveResource} from '@/server/library/service';
-import {addToPlan,childPlan,createChild,deleteChild,listChildren,membership,moveEntry,removeEntry,createPlan,activatePlan} from '@/server/plans/service';
+import {deleteContribution} from '@/server/contributions/service';
+import {addToPlan,inPlan,myPlan,removeEntry,scheduleAssignment,schedulePath} from '@/server/plans/service';
+import {markDone} from '@/server/plans/progress';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Isolated test database required');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const admin=`plans-admin-${randomUUID()}`,alice=`plans-a-${randomUUID()}`,bob=`plans-b-${randomUUID()}`,moderator=`plans-m-${randomUUID()}`,carol=`plans-c-${randomUUID()}`,subject=`plans-${randomUUID().slice(0,8)}`;
-const users=[admin,alice,bob,moderator,carol],lessonIds:string[]=[],revisions:string[]=[];let topic:string,curated:{pathId:string;revisionId:string},own:{pathId:string;revisionId:string},child:string;
+const users=[admin,alice,bob,moderator,carol],lessonIds:string[]=[],revisions:string[]=[];let topic:string,curated:{pathId:string;revisionId:string},own:{pathId:string;revisionId:string};
 const doc=(revisionIds:string[],extra={})=>({title:'Our shape walk',description:'',subjectId:subject,ageMin:4,ageMax:8,goal:'',prerequisites:[],tags:['shapes'],revisionIds,...extra});
 const rows=async(actor:string,sql:string,values:unknown[]=[])=>withContentActor(pool,actor,async client=>(await client.query(sql,values)).rows);
 beforeAll(async()=>{
@@ -31,7 +33,7 @@ beforeAll(async()=>{
   await saveResource(pool,carol,'lesson',revisions[1]);
 });
 afterAll(async()=>{
-  await owner.query('DELETE FROM child_profile WHERE parent_id=ANY($1)',[users]);
+  await owner.query('DELETE FROM curriculum WHERE parent_id=ANY($1)',[users]);
   for(const table of ['path_revision','lesson_revision'])await owner.query(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
   // Shared parent versions are published, so they are reset like the curated path before deletion.
   try{await owner.query("UPDATE path_revision SET approved_at=null,status='draft',visibility='private' WHERE path_id=$1 OR path_id IN (SELECT id FROM learning_path WHERE kind='parent' AND (owner_id=ANY($2) OR adapted_from_path_id=$1))",[curated.pathId,users]);await owner.query("UPDATE lesson_revision SET approved_at=null,status='draft',visibility='private' WHERE lesson_id=ANY($1)",[lessonIds]);}
@@ -42,18 +44,18 @@ afterAll(async()=>{
 });
 
 describe('parent-created and adapted paths',()=>{
-  it('creates, adapts and re-saves sealed private versions without touching the original',async()=>{
+  it('creates, adapts and edits private paths in place without touching the original',async()=>{
     await expect(createParentPath(pool,alice,doc([revisions[3]]))).rejects.toMatchObject({status:409});
     await expect(createParentPath(pool,bob,doc([revisions[0]]))).rejects.toMatchObject({status:409});
     own=await createParentPath(pool,alice,doc([revisions[0],revisions[2]]));
     const adapted=await adaptPath(pool,alice,curated.revisionId),copy=await myPath(pool,alice,adapted.pathId);
     expect(copy?.adaptedFrom).toBe('Curated shapes');expect(copy?.adaptedFromHref?.pathId).toBe(curated.pathId);expect(copy?.document.revisionIds).toEqual(revisions.slice(0,2));
-    await expect(saveParentPath(pool,alice,adapted.pathId,doc([revisions[1]]),own.revisionId)).rejects.toMatchObject({status:409});
-    const second=await saveParentPath(pool,alice,adapted.pathId,doc([revisions[1],revisions[0]],{title:'Our version'}),adapted.revisionId);
+    await expect(saveParentPath(pool,alice,adapted.pathId,doc([revisions[1]]),copy!.editVersion+5)).rejects.toMatchObject({status:409});
+    const second=await saveParentPath(pool,alice,adapted.pathId,doc([revisions[1],revisions[0]],{title:'Our version'}),copy!.editVersion);
+    expect(second).toMatchObject({revisionId:adapted.revisionId,editVersion:copy!.editVersion+1});
     expect((await publicPath(pool,curated.pathId))?.items.map(item=>item.revisionId)).toEqual(revisions.slice(0,2));
-    const history=(await myPath(pool,alice,adapted.pathId))!.history;expect(history.map(row=>row.revisionNumber)).toEqual([2,1]);
-    const restored=await restoreParentRevision(pool,alice,adapted.pathId,adapted.revisionId,second.revisionId);
-    expect((await myPath(pool,alice,adapted.pathId))?.document).toMatchObject({title:'Curated shapes',revisionIds:revisions.slice(0,2)});expect(restored.leftOut).toBe(0);
+    expect((await myPath(pool,alice,adapted.pathId))?.document).toMatchObject({title:'Our version',revisionIds:[revisions[1],revisions[0]]});
+    expect((await owner.query('SELECT count(*)::int AS n FROM path_revision WHERE path_id=$1',[adapted.pathId])).rows[0].n).toBe(1);
     expect((await myPaths(pool,alice)).map(path=>path.pathId).sort()).toEqual([own.pathId,adapted.pathId].sort());
     await deleteParentPath(pool,alice,adapted.pathId);expect(await myPath(pool,alice,adapted.pathId)).toBeNull();
   });
@@ -66,75 +68,88 @@ describe('parent-created and adapted paths',()=>{
     });
     await expect(withContentActor(pool,alice,async client=>{const path=(await client.query("INSERT INTO learning_path(owner_id,subject_id) VALUES($1,$2) RETURNING id",[alice,subject])).rows[0].id;
       await client.query("INSERT INTO path_revision(path_id,revision_number,title,age_min,age_max) VALUES($1,1,'Unsealed',3,5)",[path]);})).rejects.toMatchObject({code:'23514'});
-    for(const actor of [bob,moderator,admin]){
+    for(const actor of [bob,moderator]){
       expect(await myPath(pool,actor,own.pathId)).toBeNull();
       expect(await rows(actor,'SELECT id FROM path_revision WHERE path_id=$1',[own.pathId])).toEqual([]);
       expect(await rows(actor,'UPDATE learning_path SET subject_id=subject_id WHERE id=$1 RETURNING id',[own.pathId])).toEqual([]);
     }
-    expect((await adminPaths(pool,admin)).some(row=>row.path_id===own.pathId)).toBe(false);
+    expect((await searchWorkshop(pool,moderator,workshopQuery({q:'shape walk'}))).items.some(item=>item.pathId===own.pathId)).toBe(false);
+    // Admins see every parent path (migration 0047); it is still not in the admin's own My paths.
+    expect(await myPath(pool,admin,own.pathId)).toBeNull();expect(await rows(admin,'SELECT id FROM path_revision WHERE path_id=$1',[own.pathId])).toHaveLength(1);
+    expect((await searchWorkshop(pool,admin,workshopQuery({q:'shape walk'}))).items.some(item=>item.pathId===own.pathId)).toBe(true);
   });
 });
 
-describe('child profiles and plans',()=>{
-  it('keeps children private to their parent',async()=>{
-    await expect(createChild(pool,alice,{nickname:'mia@example.com',age:6})).rejects.toMatchObject({status:400});
-    await expect(createChild(pool,alice,{nickname:'Mia',age:2})).rejects.toMatchObject({status:400});
-    child=(await createChild(pool,alice,{nickname:'Mia',age:6,colour:'peach'})).id;
-    expect((await listChildren(pool,alice)).map(row=>row.nickname)).toEqual(['Mia']);
+describe('one calendar per account',()=>{
+  it('keeps a plan private to its account and creates it with the first item',async()=>{
+    expect((await myPlan(pool,alice)).entries).toEqual([]);
+    await addToPlan(pool,alice,{kind:'lesson',revisionId:revisions[0]});
     for(const actor of [bob,moderator,admin]){
-      expect(await listChildren(pool,actor)).toEqual([]);expect(await childPlan(pool,actor,child)).toBeNull();
-      for(const table of ['child_profile','curriculum','curriculum_entry'])expect(await rows(actor,`SELECT * FROM ${table}`)).toEqual([]);
+      expect((await myPlan(pool,actor)).entries).toEqual([]);
+      for(const table of ['curriculum','curriculum_entry'])expect(await rows(actor,`SELECT * FROM ${table}`)).toEqual([]);
     }
-    await expect(rows(bob,"INSERT INTO child_profile(parent_id,nickname,age) VALUES($1,'Forged',5)",[alice])).rejects.toBeDefined();
+    await expect(rows(bob,'INSERT INTO curriculum(parent_id) VALUES($1)',[alice])).rejects.toBeDefined();
+    expect((await owner.query('SELECT count(*)::int AS n FROM curriculum WHERE parent_id=$1',[alice])).rows[0].n).toBe(1);
   });
   it('adds only available, checked lessons and paths, once, pinned to their revision',async()=>{
-    await addToPlan(pool,alice,{childId:child,kind:'lesson',revisionId:revisions[0]});
-    await expect(addToPlan(pool,alice,{childId:child,kind:'lesson',revisionId:revisions[0]})).rejects.toMatchObject({status:409});
-    await expect(addToPlan(pool,alice,{childId:child,kind:'lesson',revisionId:revisions[3]})).rejects.toMatchObject({status:404});
-    await addToPlan(pool,alice,{childId:child,kind:'path',revisionId:curated.revisionId});
-    await addToPlan(pool,alice,{childId:child,kind:'path',revisionId:own.revisionId});
-    const bobChild=(await createChild(pool,bob,{nickname:'Sam',age:9})).id;
-    await expect(addToPlan(pool,bob,{childId:bobChild,kind:'path',revisionId:own.revisionId})).rejects.toBeDefined();
-    await expect(addToPlan(pool,bob,{childId:child,kind:'lesson',revisionId:revisions[1]})).rejects.toMatchObject({status:404});
-    const plan=(await childPlan(pool,alice,child))!;
+    await expect(addToPlan(pool,alice,{kind:'lesson',revisionId:revisions[0]})).rejects.toMatchObject({status:409});
+    await expect(addToPlan(pool,bob,{kind:'lesson',revisionId:revisions[3]})).rejects.toMatchObject({status:404});
+    await addToPlan(pool,alice,{kind:'path',revisionId:curated.revisionId});
+    await addToPlan(pool,alice,{kind:'path',revisionId:own.revisionId});
+    await expect(addToPlan(pool,bob,{kind:'path',revisionId:own.revisionId})).rejects.toBeDefined();
+    const plan=await myPlan(pool,alice),planId=(await owner.query('SELECT id FROM curriculum WHERE parent_id=$1',[alice])).rows[0].id;
     expect(plan.entries.map(entry=>entry.revisionId)).toEqual([revisions[0],curated.revisionId,own.revisionId]);
     expect(plan.entries[1].assignments.map(item=>item.revisionId)).toEqual(revisions.slice(0,2));expect(plan.entries[2].own).toBe(true);
-    await expect(rows(alice,'INSERT INTO curriculum_entry(curriculum_id,position,lesson_id,lesson_revision_id,path_id,path_revision_id) VALUES($1,9,$2,$3,$4,$5)',[plan.plan.id,lessonIds[1],revisions[1],curated.pathId,curated.revisionId])).rejects.toMatchObject({code:'23514'});
+    await expect(rows(alice,'INSERT INTO curriculum_entry(curriculum_id,position,lesson_id,lesson_revision_id,path_id,path_revision_id) VALUES($1,9,$2,$3,$4,$5)',[planId,lessonIds[1],revisions[1],curated.pathId,curated.revisionId])).rejects.toMatchObject({code:'23514'});
     await expect(rows(alice,'UPDATE curriculum_entry SET lesson_revision_id=$2 WHERE id=$1',[plan.entries[0].id,revisions[1]])).rejects.toMatchObject({code:'23514'});
 
-    const edited=await saveParentPath(pool,alice,own.pathId,doc([revisions[2]]),own.revisionId);
-    expect((await childPlan(pool,alice,child))!.entries[2].revisionId).toBe(own.revisionId);
+    // Editing a planned path changes the plan too: a lesson that was not started or scheduled leaves it.
+    const edited=await saveParentPath(pool,alice,own.pathId,doc([revisions[2]]),(await myPath(pool,alice,own.pathId))!.editVersion);
+    expect(edited.revisionId).toBe(own.revisionId);
+    expect((await myPlan(pool,alice)).entries[2].assignments.map(item=>item.revisionId)).toEqual([revisions[2]]);
     await expect(deleteParentPath(pool,alice,own.pathId)).rejects.toMatchObject({status:409});
-    expect(edited.revisionId).not.toBe(own.revisionId);
-    expect((await membership(pool,alice,'lesson',lessonIds[0]))[0]).toMatchObject({id:child,inPlan:true});
-    expect((await membership(pool,alice,'lesson',lessonIds[2]))[0].inPlan).toBe(false);
+    expect(await inPlan(pool,alice,'lesson',lessonIds[0])).toBe(true);expect(await inPlan(pool,alice,'lesson',lessonIds[2])).toBe(false);
   });
-  it('reorders, removes and undoes, and keeps retired lessons usable from the plan',async()=>{
-    const before=(await childPlan(pool,alice,child))!.entries;
-    await moveEntry(pool,alice,before[2].id,1);
-    expect((await childPlan(pool,alice,child))!.entries.map(entry=>entry.id)).toEqual([before[2].id,before[0].id,before[1].id]);
-    await expect(moveEntry(pool,bob,before[2].id,2)).rejects.toMatchObject({status:404});
-    const removed=await removeEntry(pool,alice,before[0].id);expect((await childPlan(pool,alice,child))!.entries).toHaveLength(2);
-    await addToPlan(pool,alice,{planId:removed.planId,kind:removed.kind,revisionId:removed.revisionId,position:removed.position});
-    expect((await childPlan(pool,alice,child))!.entries.map(entry=>entry.revisionId)).toEqual([own.revisionId,revisions[0],curated.revisionId]);
+  it('puts lessons on dates and clock times, privately, without shifting them',async()=>{
+    const [lesson,path]=(await myPlan(pool,alice)).entries,item=lesson.assignments[0];
+    await scheduleAssignment(pool,alice,item.id,'2026-11-04T09:30');
+    expect((await myPlan(pool,alice)).entries[0].assignments[0].scheduledFor).toBe('2026-11-04T09:30');
+    await expect(scheduleAssignment(pool,bob,item.id,'2026-11-05T10:00')).rejects.toMatchObject({status:404});
+    await expect(rows(bob,"SELECT schedule_assignment($1,'2026-11-05T10:00')",[item.id])).rejects.toMatchObject({code:'42501'});
+    await expect(rows(alice,"UPDATE assigned_lesson SET scheduled_for='2026-11-05T10:00'")).rejects.toBeDefined();
+    await scheduleAssignment(pool,alice,item.id,null);expect((await myPlan(pool,alice)).entries[0].assignments[0].scheduledFor).toBeNull();
+
+    await markDone(pool,alice,path.assignments[0].id);
+    await schedulePath(pool,alice,path.id,{start:'2026-11-03',weekdays:[0,2],time:'16:00'});
+    expect((await myPlan(pool,alice)).entries[1].assignments.map(row=>row.scheduledFor)).toEqual([null,'2026-11-04T16:00']);
+    await expect(schedulePath(pool,bob,path.id,{start:'2026-11-03',weekdays:[0],time:'16:00'})).rejects.toMatchObject({status:404});
+  });
+  it('removes and undoes, and keeps retired lessons usable from the plan',async()=>{
+    const before=(await myPlan(pool,alice)).entries;
+    const removed=await removeEntry(pool,alice,before[0].id);expect((await myPlan(pool,alice)).entries).toHaveLength(2);
+    await addToPlan(pool,alice,{kind:removed.kind,revisionId:removed.revisionId,position:removed.position});
+    expect((await myPlan(pool,alice)).entries.map(entry=>entry.revisionId)).toEqual([revisions[0],curated.revisionId,own.revisionId]);
+    await expect(removeEntry(pool,bob,before[1].id)).rejects.toMatchObject({status:404});
 
     await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'unpublish',reason:'Retired for test'})]);await client.query("UPDATE lesson_revision SET visibility='private' WHERE id=$1",[revisions[0]]);});
-    const entry=(await childPlan(pool,alice,child))!.entries.find(item=>item.revisionId===revisions[0]);expect(entry?.state).toBe('retired');
+    const entry=(await myPlan(pool,alice)).entries.find(item=>item.revisionId===revisions[0]);expect(entry?.state).toBe('retired');
     expect(await rows(alice,'SELECT id FROM lesson_revision WHERE id=$1',[revisions[0]])).toHaveLength(1);
     expect(await rows(bob,'SELECT id FROM lesson_revision WHERE id=$1',[revisions[0]])).toEqual([]);
   });
-  it('keeps one active plan and deletes child data with the child or the account',async()=>{
-    const second=await createPlan(pool,alice,child,'Summer ideas');
-    let plan=(await childPlan(pool,alice,child))!;expect(plan.plan.id).toBe(second.id);expect(plan.plans.filter(row=>row.active)).toHaveLength(1);
-    await activatePlan(pool,alice,plan.plans.find(row=>row.id!==second.id)!.id);plan=(await childPlan(pool,alice,child))!;expect(plan.entries).toHaveLength(3);
-    await deleteChild(pool,alice,child);
-    expect((await owner.query('SELECT count(*)::int AS n FROM curriculum c WHERE c.child_id=$1',[child])).rows[0].n).toBe(0);
-    expect((await owner.query('SELECT count(*)::int AS n FROM curriculum_entry WHERE path_revision_id=$1',[own.revisionId])).rows[0].n).toBe(0);
-
-    const carolPath=await createParentPath(pool,carol,doc([revisions[1]])),carolChild=(await createChild(pool,carol,{nickname:'Ola',age:4})).id;
-    await addToPlan(pool,carol,{childId:carolChild,kind:'path',revisionId:carolPath.revisionId});
+  it('lets a parent plan and finish their own unreviewed lesson, for them alone',async()=>{
+    const lesson=(await withContentActor(pool,bob,async client=>(await client.query('INSERT INTO lesson(owner_id,primary_topic_id,contributed) VALUES($1,$2,true) RETURNING id',[bob,topic])).rows[0].id)) as string;
+    const revision=(await withContentActor(pool,bob,async client=>(await client.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max) VALUES($1,1,'My own draft',3,13) RETURNING id",[lesson])).rows[0].id)) as string;
+    await addToPlan(pool,bob,{kind:'lesson',revisionId:revision,at:'2026-11-06T17:00'});
+    await expect(addToPlan(pool,alice,{kind:'lesson',revisionId:revision})).rejects.toMatchObject({status:404});
+    const entry=(await myPlan(pool,bob)).entries[0];expect(entry).toMatchObject({title:'My own draft',state:'available'});expect(entry.assignments[0]).toMatchObject({draft:true,state:'available',scheduledFor:'2026-11-06T17:00'});
+    await markDone(pool,bob,entry.assignments[0].id);expect((await myPlan(pool,bob)).entries[0].done).toBe(1);
+    await deleteContribution(pool,bob,revision);expect((await myPlan(pool,bob)).entries).toEqual([]);
+  });
+  it('deletes the plan with the account',async()=>{
+    const carolPath=await createParentPath(pool,carol,doc([revisions[1]]));
+    await addToPlan(pool,carol,{kind:'path',revisionId:carolPath.revisionId});
     await owner.query('DELETE FROM auth_user WHERE id=$1',[carol]);
-    expect((await owner.query('SELECT count(*)::int AS n FROM child_profile WHERE parent_id=$1',[carol])).rows[0].n).toBe(0);
+    expect((await owner.query('SELECT count(*)::int AS n FROM curriculum WHERE parent_id=$1',[carol])).rows[0].n).toBe(0);
     expect((await owner.query('SELECT count(*)::int AS n FROM learning_path WHERE id=$1',[carolPath.pathId])).rows[0].n).toBe(0);
   });
 });
@@ -147,42 +162,43 @@ describe('sharing parent paths with the community',()=>{
     expect(await publicPath(pool,shared.pathId)).toBeNull();
     // Shared paths skip editorial review, so tags are required and moderated like the other text.
     const untagged=await createParentPath(pool,alice,doc([revisions[2]],{title:'No tags yet',tags:[]}));
-    await expect(shareParentPath(pool,alice,untagged.pathId,untagged.revisionId)).rejects.toThrow(/at least one tag/);
+    await expect(shareParentPath(pool,alice,untagged.pathId,(await myPath(pool,alice,untagged.pathId))!.editVersion)).rejects.toThrow(/at least one tag/);
     expect((await myPath(pool,alice,untagged.pathId))?.share.problems.join()).toMatch(/at least one tag/);
     const linked=await createParentPath(pool,alice,doc([revisions[2]],{title:'Sneaky tag',tags:['free stuff'],goal:''}));
     expect((await myPath(pool,alice,linked.pathId))?.share.problems).toEqual([]);
     await owner.query('ALTER TABLE path_revision DISABLE TRIGGER USER');try{await owner.query("UPDATE path_revision SET tags='[\"see https://example.test\"]' WHERE id=$1",[linked.revisionId]);}finally{await owner.query('ALTER TABLE path_revision ENABLE TRIGGER USER');}
-    await expect(shareParentPath(pool,alice,linked.pathId,linked.revisionId)).rejects.toMatchObject({status:409});
+    await expect(shareParentPath(pool,alice,linked.pathId,(await myPath(pool,alice,linked.pathId))!.editVersion)).rejects.toMatchObject({status:409});
     await deleteParentPath(pool,alice,untagged.pathId);await deleteParentPath(pool,alice,linked.pathId);
-    await shareParentPath(pool,alice,shared.pathId,shared.revisionId);
+    await expect(shareParentPath(pool,alice,shared.pathId,99)).rejects.toMatchObject({status:409});
+    await shareParentPath(pool,alice,shared.pathId,(await myPath(pool,alice,shared.pathId))!.editVersion);
     const view=await publicPath(pool,shared.pathId);expect(view?.byParent).toBe(true);expect(view?.items.map(item=>item.revisionId)).toEqual([revisions[2]]);
     expect((await browsePaths(pool,{from:'parents'})).some(path=>path.pathId===shared.pathId)).toBe(true);
     expect((await browsePaths(pool,{from:'rootnest'})).some(path=>path.pathId===shared.pathId)).toBe(false);
     const copy=await adaptPath(pool,bob,shared.revisionId);expect((await myPath(pool,bob,copy.pathId))?.adaptedFromParent).toBe(true);
-    const sam=(await listChildren(pool,bob))[0].id;await addToPlan(pool,bob,{childId:sam,kind:'path',revisionId:shared.revisionId});
+    await addToPlan(pool,bob,{kind:'path',revisionId:shared.revisionId});
     await saveResource(pool,bob,'path',shared.revisionId);
   });
-  it('keeps the last clean version shared and refuses links or contact details',async()=>{
-    const next=await saveParentPath(pool,alice,shared.pathId,doc([revisions[2]],{title:'Shapes, more at www.example.com'}),shared.revisionId);
-    expect(next.sharing).toBe('kept');expect((await publicPath(pool,shared.pathId))?.title).toBe('Shared shapes');
-    await expect(shareParentPath(pool,alice,shared.pathId,next.revisionId)).rejects.toMatchObject({status:409});
-    expect((await myPath(pool,alice,shared.pathId))?.share.problems.join(' ')).toMatch(/link/);
-    const clean=await saveParentPath(pool,alice,shared.pathId,doc([revisions[2]],{title:'Shared shapes, second walk'}),next.revisionId);
-    expect(clean.sharing).toBe('shared');expect((await publicPath(pool,shared.pathId))?.title).toBe('Shared shapes, second walk');
-    shared={...shared,revisionId:clean.revisionId};
+  it('edits a shared path in place but refuses links, contact details or lessons not in Explore',async()=>{
+    const current=(await myPath(pool,alice,shared.pathId))!.editVersion;
+    await expect(saveParentPath(pool,alice,shared.pathId,doc([revisions[2]],{title:'Shapes, more at www.example.com'}),current)).rejects.toThrow(/This path is shared/);
+    await expect(saveParentPath(pool,alice,shared.pathId,doc([revisions[2]],{tags:[]}),current)).rejects.toThrow(/at least one tag/);
+    expect((await publicPath(pool,shared.pathId))?.title).toBe('Shared shapes');
+    const clean=await saveParentPath(pool,alice,shared.pathId,doc([revisions[2]],{title:'Shared shapes, second walk'}),current);
+    expect(clean.revisionId).toBe(shared.revisionId);expect((await publicPath(pool,shared.pathId))?.title).toBe('Shared shapes, second walk');
+    expect((await myPlan(pool,bob)).entries.find(item=>item.identityId===shared.pathId)?.title).toBe('Shared shapes, second walk');
   });
   it('lets moderators stop sharing for good while families keep their copy',async()=>{
     await expect(rows(bob,'SELECT stop_sharing_path($1,$2)',[shared.pathId,'Not suitable'])).rejects.toMatchObject({code:'42501'});
     await rows(moderator,'SELECT stop_sharing_path($1,$2)',[shared.pathId,'Unsuitable sequence']);
     expect(await publicPath(pool,shared.pathId)).toBeNull();
-    await expect(shareParentPath(pool,alice,shared.pathId,shared.revisionId)).rejects.toMatchObject({status:409});
+    await expect(shareParentPath(pool,alice,shared.pathId,(await myPath(pool,alice,shared.pathId))!.editVersion)).rejects.toMatchObject({status:409});
     expect((await myPath(pool,alice,shared.pathId))?.share.blocked).toBe('Unsuitable sequence');
-    const sam=(await listChildren(pool,bob))[0].id,entry=(await childPlan(pool,bob,sam))!.entries.find(item=>item.identityId===shared.pathId);
+    const entry=(await myPlan(pool,bob)).entries.find(item=>item.identityId===shared.pathId);
     expect(entry?.state).toBe('retired');expect(entry?.assignments).toHaveLength(1);
   });
   it('removes a once-shared path from My paths instead of erasing what families use',async()=>{
     await saveResource(pool,alice,'lesson',revisions[1]);
-    const other=await createParentPath(pool,alice,doc([revisions[1]],{title:'Short walk'}));await shareParentPath(pool,alice,other.pathId,other.revisionId);
+    const other=await createParentPath(pool,alice,doc([revisions[1]],{title:'Short walk'}));await shareParentPath(pool,alice,other.pathId,(await myPath(pool,alice,other.pathId))!.editVersion);
     await stopSharingParentPath(pool,alice,other.pathId);expect(await publicPath(pool,other.pathId)).toBeNull();
     await deleteParentPath(pool,alice,shared.pathId);expect(await myPath(pool,alice,shared.pathId)).toBeNull();
     expect((await owner.query('SELECT count(*)::int AS n FROM path_revision WHERE path_id=$1',[shared.pathId])).rows[0].n).toBeGreaterThan(0);

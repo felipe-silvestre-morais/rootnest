@@ -33,10 +33,12 @@ afterAll(async()=>{
 });
 
 describe('parent lessons (Spec 20)',()=>{
-  it('creates a private contributed lesson that reviewers cannot see before submission',async()=>{
+  it('creates a private contributed lesson that only admins can see before submission',async()=>{
     const asset=await image(alice);lesson=await createContribution(pool,alice,doc(asset));
     expect(await rows(alice,'SELECT contributed,origin FROM lesson WHERE id=$1',[lesson.lessonId])).toEqual([{contributed:true,origin:'human'}]);
-    for(const actor of [moderator,admin,bob]){expect(await rows(actor,'SELECT id FROM lesson_revision WHERE id=$1',[lesson.revisionId])).toEqual([]);expect(await rows(actor,'SELECT id FROM media_asset WHERE id=$1',[asset])).toEqual([]);}
+    // Admins see everything parents make (migration 0047); moderators wait until it is submitted.
+    expect(await rows(admin,'SELECT id FROM lesson_revision WHERE id=$1',[lesson.revisionId])).toHaveLength(1);expect(await rows(admin,'SELECT id FROM media_asset WHERE id=$1',[asset])).toHaveLength(1);
+    for(const actor of [moderator,bob]){expect(await rows(actor,'SELECT id FROM lesson_revision WHERE id=$1',[lesson.revisionId])).toEqual([]);expect(await rows(actor,'SELECT id FROM media_asset WHERE id=$1',[asset])).toEqual([]);}
     await expect(getLesson(pool,bob,lesson.revisionId)).rejects.toMatchObject({status:404});
     await expect(createContribution(pool,bob,doc(asset,'Borrowed image'))).rejects.toBeDefined();
     await expect(rows(alice,"INSERT INTO lesson(owner_id,primary_topic_id,origin) VALUES($1,$2,'platform')",[alice,topic])).rejects.toBeDefined();

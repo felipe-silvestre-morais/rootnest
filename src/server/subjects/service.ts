@@ -50,6 +50,13 @@ async function insertTopic(client:PoolClient,subjectId:string,title:string){
   if((await client.query('SELECT 1 FROM topic WHERE subject_id=$1 AND (slug=$2 OR lower(title)=lower($3))',[subjectId,slug,title])).rowCount)throw new ContentError('This subject already has that topic.',409);
   return (await client.query('INSERT INTO topic(subject_id,slug,title) VALUES($1,$2,$3) RETURNING id',[subjectId,slug,title])).rows[0].id as string;
 }
+// A topic typed while creating a lesson: reuses a matching topic instead of refusing it.
+export async function ensureTopic(client:PoolClient,subjectId:string,title:unknown){
+  const name=subjectName(title,'topic name');await client.query("SELECT pg_advisory_xact_lock(hashtext('rootnest:subjects'))");
+  if(!(await client.query('SELECT 1 FROM subject WHERE id=$1',[subjectId])).rowCount)throw new ContentError('This subject could not be found.',404);
+  const found=(await client.query('SELECT id FROM topic WHERE subject_id=$1 AND (slug=$2 OR lower(title)=lower($3))',[subjectId,slugify(name).slice(0,60)||'topic',name])).rows[0];
+  return (found?.id as string|undefined)??insertTopic(client,subjectId,name);
+}
 // Creates a subject with its first topic (lessons need a topic). From a suggestion, it
 // also marks every open suggestion of the same name as added.
 const icon=(value:unknown,name:string)=>{if(value===undefined||value===null||value==='')return artFor(name);try{return illustrationKey(value);}catch{throw new ContentError('Choose an illustration from the library.');}};

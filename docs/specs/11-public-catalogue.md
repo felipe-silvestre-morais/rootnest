@@ -1,5 +1,16 @@
 # Spec 11 — Public catalogue, search and lesson discovery
 
+> Update, 4 November 2026 at the owner's request (migration 0048): without search words, Explore orders lessons and paths in five steps, each taking at most 4 items so one busy day cannot push everything else down:
+> 1. **New:** Rootnest's own, published in the last 7 days, newest first.
+> 2. **Popular this week:** at least 3 saves or downloads in the last 3 days, most first. Downloads are now also counted per day (`lesson_stat_day`); only totals are kept, never who.
+> 3. **New parents' favourites:** a parent's lesson or path published in the last 30 days with the "Parents' favourite" ribbon (4.7 or more from at least 3 ratings).
+> 4. **Like what you saved:** for a signed-in parent, lessons or paths that share a tag (or, less strongly, the subject) with what they saved. Saved items themselves are not lifted.
+> 5. **The rest:** rated items (3 ratings or more) by rating, then newest.
+>
+> A card has at most one label, as a ribbon wrapped across the bottom-right corner of the card: **New** or **Popular** for cards lifted by steps 1 and 2 (so a label still means something when many lessons are new at once), otherwise **Favourite** for a parents' favourite. The page image keeps only the "Made by" ribbon. Filters apply first and the order holds within them. A search keeps the best matches first.
+
+> Revised 30 October 2026: Explore is one page with Lessons and Learning paths tabs. Age, subject, Made by and More filters sit in one compact, pinned bar and open on demand, with chosen filters shown as removable chips. This replaces the always-visible age and subject tiles.
+
 Implements roadmap 11 at the owner's request of 28 October 2026. Ages 3–13, PostgreSQL, complete image pages, watermarked rendering (Spec 08) and editorial publication (Spec 10) remain fixed.
 
 ## What parents see

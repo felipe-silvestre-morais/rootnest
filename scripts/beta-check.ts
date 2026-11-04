@@ -7,7 +7,7 @@ import {createObjectStore} from '../src/server/media/store';
 import {readStorageConfig} from '../src/config/storage';
 import {catalogueCoverage,coverageGaps} from '../src/server/beta/coverage';
 import {renderLesson} from '../src/server/render/service';
-import {readSiteAddress,searchIndexing,childProfilesEnabled} from '../src/config/site';
+import {readSiteAddress,searchIndexing} from '../src/config/site';
 import {readAuthConfig} from '../src/config/auth';
 import {latestBackup} from './lib/backup-manifest';
 
@@ -61,7 +61,6 @@ async function settings(){
   if(env.AI_PROVIDER==='fake'&&env.AI_PILOT_ENABLED==='true')(production?fail:warn)('The AI pilot uses the offline fake provider.');
   const indexed=searchIndexing(env);
   if(production&&!indexed)warn('Search indexing is off (SEARCH_INDEXING). Turn it on when the beta is public.');else pass(indexed?'Search engines may index public pages.':'Search engines are asked not to index this site.');
-  if(childProfilesEnabled(env))pass(production?'Child profiles are on. Check the privacy notice covers them.':'Child profiles are on for local development.');else warn('Child profiles are off (CHILD_PROFILES_ENABLED). Turn them on once the privacy notice covers child data.');
   if(readAuthConfig(env).publicRegistration)pass(production?'Public sign-up is open.':'Sign-up is open for local development.');else warn('Public sign-up is closed (AUTH_PUBLIC_REGISTRATION). Open it when beta parents are invited.');
 }
 async function backups(){

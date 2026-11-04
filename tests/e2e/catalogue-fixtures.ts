@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import {createPool} from '../../src/server/db/connection';
 import {createObjectStore} from '../../src/server/media/store';
 import {cleanupMedia,ingestImage} from '../../src/server/media/service';
-import {copyRevision,createLesson,getLesson,saveLesson} from '../../src/server/authoring/service';
+import {createLesson,getLesson,saveLesson} from '../../src/server/authoring/service';
 import {withContentActor} from '../../src/server/db/content-context';
 import {emptyLesson,type LessonDocument} from '../../src/features/authoring/document';
 import {approveForTest} from '../integration/editorial-helpers';
@@ -33,8 +33,8 @@ export async function publishCatalogueFixtures(lessons:FixtureLesson[]){
     published.push({...created,title:lesson.title});
   }
   return {lessons:published,
-    // Spec 19: a newer approved, published version of a fixture lesson.
-    async publishNewVersion(revisionId:string,changes:Partial<LessonDocument>){if(!published.some(item=>item.revisionId===revisionId))throw new Error('Only fixture lessons may change.');const copy=await copyRevision(pool,admin,revisionId),lesson=await getLesson(pool,admin,copy.revisionId);await saveLesson(pool,admin,copy.revisionId,{...lesson.document,...changes},lesson.editVersion);await withContentActor(pool,admin,client=>approveForTest(client,copy.revisionId));return copy.revisionId;},
+    // An administrator's change to a published fixture lesson, made in place.
+    async changeLive(revisionId:string,changes:Partial<LessonDocument>){if(!published.some(item=>item.revisionId===revisionId))throw new Error('Only fixture lessons may change.');const lesson=await getLesson(pool,admin,revisionId);await saveLesson(pool,admin,revisionId,{...lesson.document,...changes},lesson.editVersion);},
     async retire(revisionId:string){if(!published.some(item=>item.revisionId===revisionId))throw new Error('Only fixture lessons may be retired.');await setPublished(pool,admin,revisionId,false,'Retired for a library browser check.');},async cleanup(){
     try{
       await owner.query('ALTER TABLE lesson_revision DISABLE TRIGGER USER');

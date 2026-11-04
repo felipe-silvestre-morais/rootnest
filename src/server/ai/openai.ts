@@ -37,7 +37,7 @@ export function createOpenAiProvider(options:{apiKey:string;baseUrl:string;timeo
     },
     async structured<T>(call:Parameters<AiProvider['structured']>[0]):Promise<StructuredResult<T>>{
       const content:object[]=[{type:'input_text',text:call.user}];
-      if(call.image) content.push({type:'input_image',image_url:`data:image/png;base64,${call.image.toString('base64')}`,detail:'high'});
+      for(const image of call.images??[]) content.push({type:'input_image',image_url:`data:image/png;base64,${image.toString('base64')}`,detail:'high'});
       const {data,requestId,latencyMs}=await post('/responses',{
         model:call.model,instructions:call.system,input:[{role:'user',content}],max_output_tokens:call.maxOutputTokens,store:false,
         reasoning:{effort:call.reasoningEffort},text:{format:{type:'json_schema',name:call.schemaName,schema:call.schema,strict:true}}

@@ -2,13 +2,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Check, Heart, Leaf, Printer, ShieldCheck, Sparkles, Sprout } from "lucide-react";
 import { HeroArt, LearningArt } from "@/components/learning-art";
+import { LessonCard, type CardLesson } from "@/components/lesson-card";
+import { PathCard } from "@/components/paths/path-card";
+import type { PathView } from "@/server/paths/service";
+import { LandingJourney } from "@/components/landing-journey";
 import styles from "./landing-page.module.css";
 
-const steps = [
-  { title: "Follow their curiosity", text: "Dinosaurs? Fractions? The world outside? Start with an age, an interest, or a question they just won’t stop asking." },
-  { title: "Make a little space", text: "Pick a lesson, download the printable, and gather what you need. The guidance and answers are there for you." },
-  { title: "See where it takes you", text: "Sit side by side. Try, talk, make mistakes, and celebrate the little breakthroughs. This is learning, together." },
+const onThePage = [
+  { title: "Guidance for you", text: "What to say, what to ask and the answers, so you can lead with confidence." },
+  { title: "Something to do", text: "Hands-on pages to colour, count, cut, build and talk about." },
+  { title: "Room to wonder", text: "Space for their own ideas, drawings and the questions that come next." },
 ];
+const subjects = [{ label: "Maths", id: "maths", symbol: "123" }, { label: "Science", id: "science", symbol: "✳" }, { label: "Geography", id: "geography", symbol: "◎" }, { label: "Art", id: "art", symbol: "✎" }, { label: "History", id: "history", symbol: "⌛" }, { label: "Music", id: "music", symbol: "♫" }];
 
 const questions = [
   { question: "Do I need teaching experience?", answer: "No. Each lesson includes guidance to help you get started, with answers and conversation prompts where relevant. You bring your knowledge of your child. We help with a place to begin." },
@@ -18,7 +23,8 @@ const questions = [
   { question: "Do I need an account to explore?", answer: "You can browse lessons and see previews before joining. Create an account when you’re ready to save lessons and learning paths in My Library." },
 ];
 
-export function LandingPage() {
+// Real cards from Explore show what parents will find; the page still reads well when nothing is published yet.
+export function LandingPage({ lessons = [], path = null }: { lessons?: CardLesson[]; path?: PathView | null }) {
   return <div className={styles.landing}>
     <section className={`container ${styles.hero}`} aria-labelledby="welcome-title">
       <div className={styles.heroCopy}>
@@ -38,13 +44,22 @@ export function LandingPage() {
 
     <div className={styles.promiseBand}><div className={`container ${styles.promises}`}><p><Sprout aria-hidden="true" /> Curious minds, ages 3–13</p><p><Printer aria-hidden="true" /> Less screen time. More doing.</p><p><ShieldCheck aria-hidden="true" /> Every lesson reviewed by an editor</p></div></div>
 
+    {lessons.length > 0 && <section className={styles.peek} aria-labelledby="peek-title"><div className="container">
+      <div className={styles.peekHeading}><div><p className={styles.sectionLabel}>A peek inside Explore</p><h2 id="peek-title">Real lessons, ready for<br />this afternoon.</h2></div><p>Every card opens to show its pages first. Find one you love, print it, and the rest is time together.</p></div>
+      <div className={styles.peekCards}>{lessons.map(lesson => <div key={lesson.lessonId} className={styles.peekCard}><LessonCard lesson={lesson} /></div>)}</div>
+      {path && <div className={styles.peekPath}><div className={styles.peekPathCopy}><p className={styles.sectionLabel}>Or follow a learning path</p><h3>Lessons in a gentle order, one step at a time.</h3><p>A path puts lessons in a thoughtful order towards one goal, so you always know what comes next.</p><Link href="/paths" className={styles.textLink}>See the learning paths <ArrowRight size={17} aria-hidden="true" /></Link></div><div className={styles.peekPathCard}><PathCard path={path} /></div></div>}
+      <div className={styles.peekMore}><Link href="/explore" className="button button-primary">Explore every lesson <ArrowRight size={18} aria-hidden="true" /></Link></div>
+    </div></section>}
+
     <section id="why-rootnest" className={`container ${styles.why}`} aria-labelledby="why-title">
       <div className={styles.whyHeading}><span className={styles.handdrawnFlower} aria-hidden="true">✳</span><h2 id="why-title">They’re growing a little every day.<br />Grow closer along the way.</h2></div>
       <div className={styles.whyCopy}><p>You want to be part of the way they see the world. The questions, the experiments, the proud little smile when something finally clicks.</p><p>Rootnest exists to make those moments easier to start. We bring thoughtful lessons and a little guidance. You bring the encouragement, the high-fives, and the connection that makes learning mean more.</p><a href="#how-it-works" className={styles.textLink}>A little guidance. A world of possibility. <ArrowRight size={17} aria-hidden="true" /></a></div>
     </section>
 
-    <section id="how-it-works" className={`container ${styles.how}`} aria-labelledby="how-title">
-      <div className={styles.howIntro}><p className={styles.sectionLabel}>A spark is all it takes</p><h2 id="how-title">A little guidance.<br />A world of possibility.</h2><ol className={styles.steps}>{steps.map((step, index) => <li key={step.title}><span className={styles.stepNumber}>{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>)}</ol><Link href="/explore" className={styles.textLink}>Let’s find their next “aha!” <ArrowRight size={18} aria-hidden="true" /></Link></div>
+    <section id="how-it-works" className={`container ${styles.journeySection}`} aria-labelledby="journey-title"><div className={styles.sectionIntro}><p className={styles.sectionLabel}>How Rootnest works</p><h2 id="journey-title">From “why?” to “we did it!”<br />in four small steps.</h2></div><LandingJourney /></section>
+
+    <section className={`container ${styles.how}`} aria-labelledby="how-title">
+      <div className={styles.howIntro}><p className={styles.sectionLabel}>What’s on the page</p><h2 id="how-title">A little guidance.<br />A world of possibility.</h2><ul className={styles.steps}>{onThePage.map((step, index) => <li key={step.title}><span className={styles.stepNumber}>{["✎", "✂", "✦"][index]}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>)}</ul><Link href="/explore" className={styles.textLink}>Let’s find their next “aha!” <ArrowRight size={18} aria-hidden="true" /></Link></div>
       <div className={styles.lessonScene} aria-label="An example of a printable shape activity">
         <span className={styles.sceneSpark} aria-hidden="true">✦</span>
         <div className={styles.lessonPaper}><div className={styles.paperTop}><span><BookOpen size={16} aria-hidden="true" /> rootnest.</span><span>Let’s explore maths</span></div><p className={styles.paperLabel}>A little shape hunt</p><p className={styles.paperDescription}>Big discoveries are hiding in everyday things.</p><LearningArt theme="shapes" /><div className={styles.paperPrompt}><span>1</span><p>Can you find a circle in the room?</p></div><div className={styles.paperPrompt}><span>2</span><p>Draw something with three sides.</p></div><div className={styles.drawingSpace}><span aria-hidden="true">△</span><p>A little room for a big idea.</p></div><p className={styles.paperFooter}>Look closely. Try something. Make it yours.</p></div>
@@ -53,7 +68,7 @@ export function LandingPage() {
       </div>
     </section>
 
-    <section className={`container ${styles.subjectSection}`} aria-labelledby="subject-title"><h2 id="subject-title">One question can open a whole new world.</h2><div className={styles.subjectLinks}>{[{ label: "Maths", id: "maths", symbol: "123" }, { label: "Science", id: "science", symbol: "✳" }, { label: "Geography", id: "geography", symbol: "◎" }, { label: "Art", id: "art", symbol: "✎" }, { label: "History", id: "history", symbol: "⌛" }, { label: "Music", id: "music", symbol: "♫" }].map(subject => <Link key={subject.id} href={`/explore?subject=${subject.id}`}><span aria-hidden="true">{subject.symbol}</span>{subject.label}</Link>)}</div></section>
+    <section className={`container ${styles.subjectSection}`} aria-labelledby="subject-title"><h2 id="subject-title">One question can open a whole new world.</h2><div className={styles.subjectLinks}>{subjects.map(subject => <Link key={subject.id} href={`/explore?subject=${subject.id}`}><span aria-hidden="true">{subject.symbol}</span>{subject.label}</Link>)}</div></section>
 
     <section className={`container ${styles.audiences}`} aria-labelledby="audience-title">
       <div className={styles.sectionIntro}><p className={styles.sectionLabel}>Different places. The same wonder.</p><h2 id="audience-title">Wherever you learn,<br />make it a moment together.</h2></div>

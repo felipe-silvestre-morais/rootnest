@@ -1,5 +1,7 @@
 # Spec 07 — Complete image lesson pages
 
+> Update, 4 November 2026: a lesson now has one version, and admins edit approved lessons in place. Rework happens through **Duplicate as a new lesson**, not a new revision. See the note at the top of Spec 19. The Lesson Studio list (`/admin/lessons`) was rebuilt for thousands of lessons: a search over title, summary, tags, topic and subject that matches parts of words and still finds a word with a typo; state tabs with counts (Needs review, Changes requested, Drafts, Approved but not public, Published, Rejected, Withdrawn); filters for subject, topic, age, lesson type and who made it; sorting; and 24 cards per page showing page 1, the state, and warnings for missing images. One admin-only database function, `studio_lessons` (migration 0044), does the search and counting in a single query; it stays under about 200 ms with 50,000 lessons. Parents' unsubmitted drafts are not listed.
+
 Corrected by the owner on 28 October 2026. This replaces the previous block-composition interpretation.
 
 A lesson has one or two ordered pages. **Each page is one complete image file**, including all its text, activities, headings and design. An admin uploads it now; future AI generation creates the same kind of full-page asset. There is no text-block editor, separate illustration concept, orientation selector or HTML page layout. Orientation follows image dimensions. Metadata (title, summary, goals, prerequisites, parent guidance, answers, age range 3–13, subject/topic and difficulty) remains separate.

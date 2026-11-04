@@ -130,3 +130,118 @@
   @keyframes settle-in { from { opacity: 0; transform: translateY(12px) rotate(3deg); } to { opacity: 1; transform: translateY(0) rotate(2deg); } }
   @keyframes note-in { from { opacity: 0; transform: translateY(8px) rotate(-7deg); } to { opacity: 1; transform: translateY(0) rotate(-5deg); } }
 }
+
+/* More colour and a little play (4 November 2026): real Explore cards, a four-step tour and brighter subjects. */
+.hero { position: relative; }
+.hero::before { content: ""; position: absolute; inset: 10px -8% auto auto; width: 46%; height: 85%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, #ffe59666, transparent), radial-gradient(closest-side at 20% 80%, #ffd9c766, transparent); filter: blur(6px); }
+.peek { background: linear-gradient(180deg, #fff 0%, #fff7ec 100%); padding-block: 90px 80px; }
+.peekHeading { display: flex; justify-content: space-between; align-items: flex-end; gap: 35px; margin-bottom: 40px; }
+.peekHeading h2 { font-size: clamp(32px, 3.6vw, 46px); line-height: 1.1; text-wrap: initial; }
+.peekHeading > p { max-width: 330px; color: #6a6675; font-size: 14px; line-height: 1.8; }
+.peekCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; align-items: start; }
+.peekCard { transition: transform .25s ease; }
+.peekCard:nth-child(1) { transform: rotate(-2deg); }
+.peekCard:nth-child(2) { transform: translateY(18px) rotate(1deg); }
+.peekCard:nth-child(3) { transform: rotate(2.5deg); }
+.peekCard:hover, .peekCard:focus-within { transform: translateY(-6px) rotate(0); }
+.peekPath { display: grid; grid-template-columns: .9fr 1.1fr; gap: 50px; align-items: center; margin-top: 70px; padding: 40px 46px; border-radius: 32px; background: #e8f3e4; }
+.peekPathCopy h3 { font-size: clamp(26px, 2.6vw, 34px); line-height: 1.15; }
+.peekPathCopy > p:not(.sectionLabel) { color: #5d6a5b; font-size: 14px; line-height: 1.8; margin-block: 14px 20px; }
+.peekPathCopy .sectionLabel { color: #3f7a4c; }
+.peekPathCard { transform: rotate(1.5deg); }
+.peekMore { display: flex; justify-content: center; margin-top: 50px; }
+.peekMore :global(.button) { min-height: 55px; padding-inline: 26px; }
+
+.journeySection { padding-block: 95px 100px; }
+.journey { display: grid; grid-template-columns: .85fr 1.15fr; gap: 40px; align-items: stretch; }
+.journeySteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.journeySteps button { position: relative; overflow: hidden; display: flex; gap: 15px; align-items: flex-start; width: 100%; padding: 18px 20px; border: 1px solid #e8e4f0; border-radius: 20px; background: #fff; color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: background .2s, border-color .2s, transform .2s; }
+.journeySteps button:hover { border-color: #c9bfe0; }
+.journeySteps button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.journeySteps strong { display: block; font-family: var(--display); font-size: 19px; letter-spacing: -.02em; }
+.journeySteps small { display: block; color: #656077; font-size: 13px; line-height: 1.65; margin-top: 4px; }
+.journeyIcon { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: #f0ecfc; color: #665393; }
+.journeySteps li:nth-child(2) .journeyIcon { background: #ffe3dc; color: #b04a3a; }
+.journeySteps li:nth-child(3) .journeyIcon { background: #dff0ff; color: #2c6aa0; }
+.journeySteps li:nth-child(4) .journeyIcon { background: #fff0c2; color: #8a6412; }
+.journeySteps .journeyActive { background: #fffaf0; border-color: #f1d9a6; transform: translateX(6px); box-shadow: 0 6px 18px #6455281a; }
+.journeyTimer { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: #ffcf5a; transform-origin: left; animation: journey-timer 4.2s linear both; }
+.stage { position: relative; overflow: hidden; min-height: 400px; border-radius: 34px; display: grid; place-items: center; padding: 30px; background: radial-gradient(circle at 18% 20%, #ffffff80 0 70px, transparent 71px), radial-gradient(circle at 85% 85%, #ffffff55 0 110px, transparent 111px), #c9b8f5; transition: background-color .5s; }
+.stage[data-step="1"] { background-color: #ffc2b3; }
+.stage[data-step="2"] { background-color: #aedbff; }
+.stage[data-step="3"] { background-color: #ffe08a; }
+.scene { position: relative; width: min(100%, 420px); display: grid; justify-items: center; gap: 22px; }
+.scene i { display: block; width: 100%; height: 7px; border-radius: 4px; background: #e9e5f1; }
+.miniSearch { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 18px; border-radius: 99px; background: #fff; color: #665393; box-shadow: 0 8px 20px #3a2a6a1f; font-size: 15px; }
+.typing { display: inline-block; overflow: hidden; white-space: nowrap; color: var(--ink); border-right: 2px solid var(--blue); animation: type-in 1s steps(26) .2s both, caret .7s step-end 1.2s 3 both; }
+.miniCards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; }
+.miniCard { display: grid; gap: 7px; padding: 10px; border-radius: 16px; box-shadow: 0 8px 18px #3a2a6a1a; animation: pop-in .5s cubic-bezier(.3,1.6,.5,1) both; }
+.miniCard span { display: block; aspect-ratio: .78; border-radius: 10px; background: #ffffffb3; }
+.miniCard i { background: #ffffffc0; }
+.miniCard i:last-child { width: 60%; }
+.saveCard { position: relative; display: grid; gap: 8px; width: 190px; padding: 14px; border-radius: 22px; background: #fff; box-shadow: 0 10px 26px #6a2a2a24; transform: rotate(-3deg); }
+.saveArt { display: block; aspect-ratio: 1.1; border-radius: 14px; background: linear-gradient(135deg, #ffd9c7, #ffb59e); }
+.saveCard i:nth-of-type(2) { width: 55%; }
+.saveHeart { position: absolute; top: 22px; right: 22px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #d4513d; box-shadow: 0 4px 10px #6a2a2a2e; animation: heart-beat .6s ease .6s both; }
+.saveHeart svg { fill: #d4513d; animation: heart-fill .3s ease .7s both; }
+.shelf { display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-radius: 16px; background: #ffffffd9; font-weight: 650; font-size: 14px; color: #7a3a2e; }
+.shelfBooks { display: flex; align-items: flex-end; gap: 5px; height: 42px; }
+.shelfBooks b { display: block; width: 14px; height: 34px; border-radius: 3px; background: #c79bd9; }
+.shelfBooks b:nth-child(2) { height: 40px; background: #8fc3e8; }
+.shelfBooks .shelfNew { height: 38px; background: #f07f62; animation: book-drop .5s cubic-bezier(.3,1.5,.5,1) 1.1s both; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; width: 100%; }
+.week > div { position: relative; min-height: 120px; padding: 8px 4px; border-radius: 12px; background: #ffffffb3; text-align: center; font-size: 11px; font-weight: 650; color: #2c5a85; }
+.week > .weekPick { background: #fff; box-shadow: 0 6px 16px #1f4a7024; }
+.planChip { position: absolute; left: 4px; right: 4px; top: 34px; display: block; padding: 7px 4px; border-radius: 9px; background: #4057d6; color: #fff; font-size: 10px; line-height: 1.25; animation: chip-drop .7s cubic-bezier(.3,1.4,.5,1) .5s both; }
+.planChip small { display: block; font-weight: 500; opacity: .85; margin-top: 2px; }
+.planNote { font-family: var(--display); font-size: 18px; color: #1f4a70; animation: fade-up .5s ease 1.2s both; }
+.sceneDone { min-height: 300px; align-content: center; }
+.doneSheet { display: grid; gap: 8px; width: 170px; padding: 16px; border-radius: 6px; background: #fffefa; box-shadow: 0 10px 0 #f0cf6a, 0 16px 30px #6455282a; transform: rotate(3deg); }
+.doneArt { display: block; aspect-ratio: 1.2; border-radius: 10px; background: linear-gradient(135deg, #c9eac1, #9ed09a); }
+.doneSheet i:nth-of-type(2) { width: 75%; }
+.doneSheet i:nth-of-type(3) { width: 50%; }
+.doneTick { position: absolute; top: 30%; left: 50%; display: grid; place-items: center; width: 70px; height: 70px; margin-left: -35px; border-radius: 50%; background: #3f9a5a; color: #fff; box-shadow: 0 0 0 8px #ffffff99; animation: tick-pop .5s cubic-bezier(.3,1.7,.5,1) .4s both; }
+.doneWords { font-family: var(--display); font-size: 26px; font-weight: 650; color: #5c3d00; animation: fade-up .5s ease .8s both; }
+.confetti { position: absolute; top: 38%; left: 50%; width: 9px; height: 14px; border-radius: 2px; background: #4057d6; opacity: 0; animation: confetti 1s cubic-bezier(.2,.8,.4,1) .45s both; }
+.confetti:nth-of-type(3n) { background: #f07f62; }
+.confetti:nth-of-type(3n+1) { background: #3f9a5a; }
+.confetti:nth-of-type(4n) { width: 10px; height: 10px; border-radius: 50%; background: #c79bd9; }
+
+.subjectLinks a { border: 0; background: var(--tile); color: var(--tile-ink); font-weight: 650; padding-inline: 20px; transition: transform .2s ease, box-shadow .2s ease; box-shadow: 0 3px 0 var(--tile-edge); }
+.subjectLinks a span, .subjectLinks a:nth-child(2n) span { color: var(--tile-ink); }
+.subjectLinks a:hover { background: var(--tile); transform: translateY(-3px) rotate(-2deg); box-shadow: 0 6px 0 var(--tile-edge); }
+.subjectLinks a:nth-child(1) { --tile: #e9e3ff; --tile-ink: #4b3a85; --tile-edge: #cfc3f3; }
+.subjectLinks a:nth-child(2) { --tile: #dff3d8; --tile-ink: #2f6a3c; --tile-edge: #bfe0b4; }
+.subjectLinks a:nth-child(3) { --tile: #dbeeff; --tile-ink: #1f5a8a; --tile-edge: #b6d8f5; }
+.subjectLinks a:nth-child(4) { --tile: #ffe1d8; --tile-ink: #9a3d2b; --tile-edge: #f6c0b0; }
+.subjectLinks a:nth-child(5) { --tile: #fff0c2; --tile-ink: #7a560c; --tile-edge: #f0d98c; }
+.subjectLinks a:nth-child(6) { --tile: #fde2f1; --tile-ink: #8c2e63; --tile-edge: #f3c0dc; }
+
+@keyframes journey-timer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes type-in { from { max-width: 0; } to { max-width: 100%; } }
+@keyframes caret { 50% { border-color: transparent; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(16px) scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes heart-beat { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes heart-fill { from { fill: transparent; } to { fill: #d4513d; } }
+@keyframes book-drop { from { opacity: 0; transform: translateY(-50px) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes chip-drop { from { opacity: 0; transform: translate(-120px, -90px) rotate(-14deg); } to { opacity: 1; transform: none; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tick-pop { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+@keyframes confetti { from { opacity: 1; transform: rotate(calc(var(--i) * 26deg)) translateY(0) scale(.4); } 75% { opacity: 1; } to { opacity: 0; transform: rotate(calc(var(--i) * 26deg)) translateY(-150px) scale(1); } }
+
+@media (max-width: 900px) {
+  .peekCards { gap: 16px; }.peekPath { gap: 28px; padding: 32px; }.journey { grid-template-columns: 1fr; }.journeySteps { grid-template-columns: 1fr 1fr; }.journeySteps .journeyActive { transform: none; }.stage { min-height: 360px; order: -1; }
+}
+@media (max-width: 760px) {
+  .peek { padding-block: 55px; }.peekHeading { display: block; margin-bottom: 28px; }.peekHeading > p { margin-top: 14px; max-width: 100%; }
+  .peekCards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(80%, 300px); overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 4px 24px; margin-inline: -4px; }
+  .peekCard { scroll-snap-align: center; }.peekCard:nth-child(n) { transform: none; }
+  .peekPath { grid-template-columns: 1fr; margin-top: 40px; padding: 28px 22px; }.peekPathCard { transform: none; }
+  .journeySection { padding-block: 60px; }.journeySteps { grid-template-columns: 1fr; gap: 8px; }.journeySteps button { padding: 14px 16px; }.journeySteps small { font-size: 12px; }.stage { min-height: 330px; padding: 22px 16px; border-radius: 26px; }
+  .week { gap: 4px; }.week > div { min-height: 104px; font-size: 10px; }.planChip { font-size: 9px; padding-inline: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .peekCard, .journeySteps button, .stage { transition: none; }
+  .stage *, .journeyTimer { animation: none !important; }
+  .confetti { display: none; }
+}

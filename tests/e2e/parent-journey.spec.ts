@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { lessonPath } from "../../src/features/catalogue/filters";
 import { publishCatalogueFixtures } from "./catalogue-fixtures";
@@ -18,14 +18,17 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await fixtures?.cleanup(); });
 
+const menu = (page: Page, label: string) => page.locator("summary", { hasText: label }).click();
 test("parents find published lessons at both ends of the age range and recover from no matches", async ({ page }) => {
   await page.goto(`/explore?q=${tag}`);
   await expect(page.getByRole("link", { name: new RegExp(titles.shapes) })).toBeVisible();
+  await menu(page, "All ages");
   await page.getByRole("link", { name: "Age 3", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Age 3", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("link", { name: "Remove Age 3" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`q=${tag}&age=3`));
   await expect(page.getByRole("link", { name: new RegExp(titles.shapes) })).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(titles.fractions) })).toHaveCount(0);
+  await menu(page, "3 years");
   await page.getByRole("link", { name: "Age 13", exact: true }).click();
   await page.getByRole("link", { name: new RegExp(titles.fractions) }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(titles.fractions);
@@ -36,25 +39,32 @@ test("parents find published lessons at both ends of the age range and recover f
   await expect(page.getByRole("link", { name: new RegExp(titles.shapes) })).toBeVisible();
 });
 
-test("age, subject, time, type and search choices are visible without dropdowns and combine", async ({ page }) => {
+test("age, subject, time, type and search choices sit in one compact bar and combine", async ({ page }) => {
   await page.goto("/explore");
   await expect(page.getByRole("combobox")).toHaveCount(0);
+  await menu(page, "All ages");
   for (let age = 3; age <= 13; age++) await expect(page.getByRole("link", { name: `Age ${age}`, exact: true })).toBeVisible();
+  await menu(page, "All subjects");
   for (const subject of ["All subjects", "Maths", "Geography", "Science", "History", "Art", "Bible", "Music"]) await expect(page.getByRole("link", { name: subject, exact: true })).toBeVisible();
-  await page.getByLabel("Search lessons").fill(tag);
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Search", { exact: true }).fill(tag);
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL(new RegExp(`q=${tag}`));
   await expect(page.getByText("3 lessons", { exact: true })).toBeVisible();
+  await menu(page, "All subjects");
   await page.getByRole("link", { name: "Maths", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`q=${tag}&subject=maths`));
+  await menu(page, "More filters");
   await expect(page.getByRole("group", { name: "Topics in Maths" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: new RegExp(titles.climates) })).toHaveCount(0);
-  await page.getByRole("link", { name: "All subjects", exact: true }).click();
+  await page.getByRole("link", { name: "Remove Maths" }).click();
   await expect(page).not.toHaveURL(/subject=/);
-  await page.getByText("More ways to choose").click();
+  await menu(page, "More filters");
   await page.getByRole("group", { name: "Time" }).getByRole("link", { name: "Over 30 min" }).click();
   await expect(page.getByRole("link", { name: new RegExp(titles.climates) })).toBeVisible();
   await expect(page.getByText("1 lesson", { exact: true })).toBeVisible();
+  await menu(page, "More filters");
   await page.getByRole("group", { name: "Type" }).getByRole("link", { name: "Quick quiz" }).click();
   await expect(page.getByRole("heading", { name: "No lessons match just yet" })).toBeVisible();
   await page.getByRole("link", { name: "Clear all choices" }).click();
@@ -113,7 +123,7 @@ test("navigation protects the personal library and reaches the future plan state
   await expect(page.getByRole("heading", { name: "Welcome back, explorer." })).toBeVisible();
   if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "My Plan" }).click();
-  await expect(page.getByRole("heading", { name: "A little learning, at your pace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Plan", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Explore lessons" }).click();
   await expect(page).toHaveURL(/\/explore$/);
 });

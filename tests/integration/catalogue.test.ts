@@ -6,7 +6,7 @@ import {createObjectStore} from '@/server/media/store';
 import {cleanupMedia,ingestImage} from '@/server/media/service';
 import {withContentActor} from '@/server/db/content-context';
 import {emptyLesson,type LessonDocument} from '@/features/authoring/document';
-import {createLesson,copyRevision,getLesson,saveLesson} from '@/server/authoring/service';
+import {createLesson,getLesson,saveLesson} from '@/server/authoring/service';
 import {catalogueSubjects,publishedLesson,searchCatalogue} from '@/server/catalogue/service';
 import {noFilters} from '@/features/catalogue/filters';
 import {approveForTest,withdrawForTest} from './editorial-helpers';
@@ -56,15 +56,13 @@ afterAll(async()=>{
 });
 
 describe('public catalogue',()=>{
-  it('lists only the current published revision of each lesson',async()=>{
+  it('lists each published lesson once and shows an admin change straight away',async()=>{
     expect(await titles()).toEqual(['A little circle hunt','Making sense of fractions']);
-    const next=await copyRevision(pool,admin,ids.circles.revisionId),draft=await getLesson(pool,admin,next.revisionId);
-    await saveLesson(pool,admin,next.revisionId,{...draft.document,title:'A bigger circle hunt'},draft.editVersion);
-    expect(await titles()).toContain('A little circle hunt');
-    await withContentActor(pool,admin,client=>approveForTest(client,next.revisionId));
+    const live=await getLesson(pool,admin,ids.circles.revisionId);
+    await saveLesson(pool,admin,ids.circles.revisionId,{...live.document,title:'A bigger circle hunt'},live.editVersion);
     expect(await titles()).toEqual(['A bigger circle hunt','Making sense of fractions']);
     const card=(await searchCatalogue(pool,only({q:'circle'}))).lessons[0];
-    expect(card).toMatchObject({revisionId:next.revisionId,pages:1,minutes:10,activityType:'hands-on',topicSlug:'shapes'});
+    expect(card).toMatchObject({revisionId:ids.circles.revisionId,pages:1,minutes:10,activityType:'hands-on',topicSlug:'shapes'});
   });
   it('filters by individual age, topic, time, type and difficulty',async()=>{
     expect(await titles({age:3})).toEqual(['A bigger circle hunt']);

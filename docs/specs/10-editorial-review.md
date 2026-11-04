@@ -1,5 +1,9 @@
 # Spec 10 — Editorial review and curated publication
 
+> Update, 4 November 2026: a lesson now has one version, and admins edit approved lessons in place. Rework happens through **Duplicate as a new lesson**, not a new revision. See the note at the top of Spec 19.
+
+> Update, 4 November 2026: the review queue (`/admin/review`, admins and moderators) opens with counts for each list (waiting, published, approved but not public, withdrawn, decisions this week). The waiting queue has a search (title, tag, topic or subject), filters for subject, age and who made it, oldest or newest first, and 20 lessons a page; each row shows page 1, how long it has waited (red after 7 days) and whether you wrote it. Published, approved-but-private and withdrawn lessons show their latest 10, with **See all** opening the full list (`?view=published|private|withdrawn`) with the same search, filters and pages. Recent decisions show the latest 10; each opens in place to show who decided, when, the category, reason, checklist and sources, with a link to the lesson. **See all decisions** (`?view=decisions`) filters by decision and by "me", and searches by title. Submitting and taking a lesson back are the author's steps and are not listed as decisions. Moderators see "Another reviewer"; admins see the reviewer's name. Everything lives in the address, so Back works.
+
 Implements roadmap 10 at the owner's request of 28 October 2026. PostgreSQL, no Supabase, ages 3–13, complete image pages (Spec 07), watermarked rendering (Spec 08) and the AI pilot (Spec 09) remain fixed. This spec covers lessons; learning-path publication follows in Spec 12 and parent submissions in Spec 20.
 
 ## Workflow

@@ -36,14 +36,14 @@ test('a parent makes and submits a lesson, an editor publishes it, and it is cre
   await signUp(page,request);
   await page.goto('/my-lessons');await expect(main.getByRole('heading',{name:'Share something you made'})).toBeVisible();await axe(page);
   await main.getByRole('link',{name:'Make a lesson'}).first().click();await expect(page).toHaveURL(/\/my-lessons\/new/);
-  await main.getByLabel('Lesson title',{exact:true}).fill(title);await main.getByLabel('Summary',{exact:true}).fill('Make rubbings of leaves you find.');
+  await main.getByLabel('Lesson title',{exact:true}).fill(title);await main.getByLabel('Summary',{exact:true}).fill('Make rubbings of leaves you find.');await main.getByLabel('Topic',{exact:true}).selectOption({index:1});
   await main.getByLabel('Learning goals',{exact:true}).fill('Notice leaf shapes\nCompare leaf edges');await main.getByLabel('Parent guidance',{exact:true}).fill('Collect a few leaves first and use the side of a crayon.');await main.getByLabel('Tags',{exact:true}).fill('leaves');await main.getByLabel('Tags',{exact:true}).press('Enter');await expect(main.getByRole('button',{name:'Remove tag leaves'})).toBeVisible();
-  await main.getByLabel('Page 1 source and rights',{exact:true}).fill('Drawn by me for this lesson');await main.getByLabel('Page 1 licence',{exact:true}).fill('Original work');
+  await main.getByRole('region',{name:'Page 1',exact:true}).getByRole('radio',{name:/I made it myself/}).check();
   await main.getByLabel('Page 1 file',{exact:true}).setInputFiles({name:'leaves.png',mimeType:'image/png',buffer:await sharp({create:{width:1240,height:1754,channels:3,background:'#e8f7f0'}}).png().toBuffer()});
   await main.getByRole('button',{name:'Upload page 1',exact:true}).click();await expect(main.getByRole('status')).toContainText('Page 1 uploaded');
   await main.getByLabel('Page 1 description',{exact:true}).fill('A page with five leaf outlines to rub with crayons');
   await main.getByRole('button',{name:'Save draft'}).click();await expect(page).toHaveURL(/\/my-lessons\/[0-9a-f-]{36}\?saved=1/);
-  await expect(main.getByText('Draft saved. Only you can see it until you submit it.')).toBeVisible();
+  await expect(main.getByText('Draft saved. Only you and Rootnest admins can see it until you submit it.')).toBeVisible();
   await main.locator('.studio-toolbar').getByRole('button',{name:'Submit for review'}).click();
   const terms=main.locator('.contribution-terms');await expect(terms).toContainText('all rights in it pass to Rootnest');
   await expect(terms.getByRole('button',{name:'Submit for review'})).toBeDisabled();
@@ -52,7 +52,7 @@ test('a parent makes and submits a lesson, an editor publishes it, and it is cre
   await expect(main.getByText(/Submitted\. A Rootnest editor will review it/)).toBeVisible();
   const revisionId=new URL(page.url()).pathname.split('/').at(-1)!;
 
-  await page.goto('/my-lessons');const item=main.locator('.library-item').filter({hasText:title});await expect(item).toContainText('Waiting for review');
+  await page.goto('/my-lessons');const item=main.locator('.library-shelf-item').filter({hasText:title});await expect(item).toContainText('Waiting for review');
   await axe(page);await fits(page);await mkdir('artifacts/spec-20',{recursive:true});await page.screenshot({path:`artifacts/spec-20/my-lessons-${info.project.name}.png`,fullPage:true});
 
   const pool=createPool(await env());try{await withContentActor(pool,moderator,client=>approveForTest(client,revisionId));}finally{await pool.end();}

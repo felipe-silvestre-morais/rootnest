@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { BadgeCheck, Check, Search, Sparkles, Users, X } from "lucide-react";
-import { SubjectCarousel } from "./subject-carousel";
+import { FilterMenu } from "./filter-menu";
 import { lessonTypes } from "@/features/authoring/document";
-import { ages, catalogueHref, difficulties, hasFilters, timeBands, type CatalogueFilters, type MadeBy } from "@/features/catalogue/filters";
+import { ages, catalogueHref, noFilters, difficulties, hasFilters, timeBands, type CatalogueFilters, type MadeBy } from "@/features/catalogue/filters";
 
 import { artFor, type ArtKey } from "@/features/subjects/illustrations";
 // The subject illustration library (src/features/subjects/illustrations.ts); admins choose one per subject.
@@ -129,64 +129,76 @@ function Chips<T extends string>({ label, filters, field, options }: { label: st
   </div>;
 }
 
-// Shared by the lesson and path pages, so both offer the same age, subject and maker choices.
-export function AgeTiles({ current, href }: { current: number | null; href: (age: number | null) => string }) {
-  return <><div className="choice-heading"><h3>How old is your explorer?</h3><span>Every age. A new adventure.</span></div>
-    <nav aria-label="Choose your child's age" className="age-grid">
-      <Link href={href(null)} scroll={false} className="age-tile age-all" aria-label="All ages" aria-current={current === null ? "true" : undefined}>
-        <span className="age-icon"><Sparkles size={25} aria-hidden="true" /></span><span>All ages</span>{current === null && <Check className="selection-check" size={13} aria-hidden="true" />}
-      </Link>
-      {ages.map((age, index) => <Link key={age} href={href(age)} scroll={false} className={`age-tile age-colour-${index % 4}`}
-        aria-label={`Age ${age}`} aria-current={current === age ? "true" : undefined}>
-        <span className="age-icon">{age}<span className="age-spark" aria-hidden="true">✦</span></span><span>years</span>
-        {current === age && <Check className="selection-check" size={13} aria-hidden="true" />}
-      </Link>)}
-    </nav></>;
+const madeByLabels: Record<MadeBy, string> = { rootnest: "Rootnest", parents: "Parents" };
+function AgeTiles({ current, href }: { current: number | null; href: (age: number | null) => string }) {
+  return <nav aria-label="Choose your child's age" className="age-grid">
+    <Link href={href(null)} scroll={false} className="age-tile age-all" aria-label="All ages" aria-current={current === null ? "true" : undefined}><span>All ages</span></Link>
+    {ages.map((age, index) => <Link key={age} href={href(age)} scroll={false} className={`age-tile age-colour-${index % 4}`} aria-label={`Age ${age}`} aria-current={current === age ? "true" : undefined}>
+      <span className="age-icon">{age}</span>{current === age && <Check className="selection-check" size={13} aria-hidden="true" />}
+    </Link>)}
+  </nav>;
 }
-export function SubjectTiles({ current, subjects, href }: { current: string | null; subjects: SubjectChoice[]; href: (subject: string | null) => string }) {
-  return <><div className="choice-heading subject-heading"><h3>What are they curious about?</h3><span>Pick a subject to explore.</span><Link className="text-link suggest-subject-link" href="/suggest-subject">Suggest a new subject</Link></div>
-    <SubjectCarousel>
-      <Link href={href(null)} scroll={false} className="subject-tile subject-all" aria-label="All subjects" aria-current={current === null ? "true" : undefined}>
-        <span className="subject-icon"><SubjectArt subject="all" /></span><span>All subjects</span>{current === null && <Check className="selection-check" size={15} aria-hidden="true" />}
-      </Link>
-      {/* A newly added subject appears once it has a published lesson. */}
-      {subjects.filter(subject => subject.lessons > 0 || current === subject.id).map(subject => <Link key={subject.id} href={href(subject.id)} scroll={false}
-        className={`subject-tile subject-${artFor(subject.name, subject.icon).toLowerCase()}`} aria-label={subject.name} aria-current={current === subject.id ? "true" : undefined}>
-        <span className="subject-icon"><SubjectArt subject={artFor(subject.name, subject.icon)} /></span><span>{subject.name}</span>
-        {current === subject.id && <Check className="selection-check" size={15} aria-hidden="true" />}
-      </Link>)}
-    </SubjectCarousel></>;
+function SubjectTiles({ current, subjects, href }: { current: string | null; subjects: SubjectChoice[]; href: (subject: string | null) => string }) {
+  return <><nav aria-label="Choose a subject" className="subject-grid">
+    <Link href={href(null)} scroll={false} className="subject-tile subject-all" aria-label="All subjects" aria-current={current === null ? "true" : undefined}>
+      <span className="subject-icon"><SubjectArt subject="all" /></span><span>All subjects</span>
+    </Link>
+    {/* A newly added subject appears once it has a published lesson. */}
+    {subjects.filter(subject => subject.lessons > 0 || current === subject.id).map(subject => <Link key={subject.id} href={href(subject.id)} scroll={false}
+      className={`subject-tile subject-${artFor(subject.name, subject.icon).toLowerCase()}`} aria-label={subject.name} aria-current={current === subject.id ? "true" : undefined}>
+      <span className="subject-icon"><SubjectArt subject={artFor(subject.name, subject.icon)} /></span><span>{subject.name}</span>
+      {current === subject.id && <Check className="selection-check" size={15} aria-hidden="true" />}
+    </Link>)}
+  </nav><Link className="text-link suggest-subject-link" href="/suggest-subject">Suggest a new subject</Link></>;
 }
-export function MadeByChoices({ current, href }: { current: MadeBy | null; href: (from: MadeBy | null) => string }) {
+function MadeByChoices({ current, href }: { current: MadeBy | null; href: (from: MadeBy | null) => string }) {
   const options: [MadeBy | null, string, typeof Sparkles][] = [[null, "All", Sparkles], ["rootnest", "Rootnest", BadgeCheck], ["parents", "Parents", Users]];
-  return <div className="made-by-row"><span className="made-by-label">Made by</span>
-    <nav aria-label="Made by" className="made-by-choices">{options.map(([value, label, Icon]) => <Link key={label} href={href(value)} scroll={false} className={`made-by-option made-by-${value ?? "all"}`} aria-current={current === value ? "true" : undefined}>
-      <span className="made-by-icon" aria-hidden="true"><Icon size={17} /></span>{label}</Link>)}</nav></div>;
+  return <nav aria-label="Made by" className="made-by-choices">{options.map(([value, label, Icon]) => <Link key={label} href={href(value)} scroll={false} className={`made-by-option made-by-${value ?? "all"}`} aria-current={current === value ? "true" : undefined}>
+    <span className="made-by-icon" aria-hidden="true"><Icon size={17} /></span>{label}</Link>)}</nav>;
 }
 
+// One compact bar for lessons and paths. Each choice opens on demand, and what's chosen shows as a removable chip.
 export function DiscoveryChoices({ filters, subjects }: { filters: CatalogueFilters; subjects: SubjectChoice[] }) {
-  const selected = subjects.find(subject => subject.id === filters.subject);
+  const selected = subjects.find(subject => subject.id === filters.subject), lessons = filters.view === "lessons";
   const topics = selected?.topics.filter(topic => topic.lessons > 0 || topic.slug === filters.topic) ?? [];
-  return <div className="discovery-choices">
-    <form className="catalogue-search" action="/explore#lessons" method="get" role="search">
-      <label htmlFor="catalogue-q">Search lessons</label>
-      <div className="search-row"><input id="catalogue-q" name="q" type="search" defaultValue={filters.q} maxLength={100} placeholder="Try “fractions”, “volcano” or “shapes”" autoComplete="off" />
+  const topic = topics.find(item => item.slug === filters.topic);
+  const extras = [filters.topic, filters.time, filters.type, filters.difficulty].filter(Boolean).length;
+  const chips: [string, Partial<CatalogueFilters>, string?][] = [];
+  if (filters.q) chips.push([`“${filters.q}”`, { q: "" }, "clear-search"]);
+  if (filters.age) chips.push([`Age ${filters.age}`, { age: null }]);
+  if (selected) chips.push([selected.name, { subject: null }]);
+  if (filters.from) chips.push([`By ${madeByLabels[filters.from]}`, { from: null }]);
+  if (filters.tag) chips.push([`#${filters.tag}`, { tag: null }, "active-tag"]);
+  if (lessons) {
+    if (topic) chips.push([topic.title, { topic: null }]);
+    if (filters.time) chips.push([timeBands[filters.time].label, { time: null }]);
+    if (filters.type) chips.push([lessonTypes[filters.type], { type: null }]);
+    if (filters.difficulty) chips.push([difficulties[filters.difficulty], { difficulty: null }]);
+  }
+  return <div className="filter-area">
+    <div className="filter-bar">
+      <form className="filter-search" action="/explore#lessons" method="get" role="search">
+        <label htmlFor="catalogue-q" className="sr-only">Search</label>
+        <Search size={18} aria-hidden="true" /><input id="catalogue-q" name="q" type="search" defaultValue={filters.q} maxLength={100} placeholder="Try “volcano” or “fractions”" autoComplete="off" />
+        {filters.view === "paths" && <input type="hidden" name="view" value="paths" />}
         {(["age", "subject", "topic", "time", "type", "difficulty", "from", "tag"] as const).map(key => filters[key] ? <input key={key} type="hidden" name={key} value={String(filters[key])} /> : null)}
-        <button type="submit" className="button button-primary"><Search size={17} aria-hidden="true" />Search</button></div>
-      {filters.tag && <Link className="active-tag" href={catalogueHref(filters, { tag: null })} aria-label={`Remove the tag ${filters.tag}`}>#{filters.tag}<X size={14} aria-hidden="true" /></Link>}
-      {filters.q && <Link className="text-link clear-search" href={catalogueHref(filters, { q: "" })}><X size={14} aria-hidden="true" />Clear search for “{filters.q}”</Link>}
-    </form>
-    <AgeTiles current={filters.age} href={age => catalogueHref(filters, { age })} />
-    <SubjectTiles current={filters.subject} subjects={subjects} href={subject => catalogueHref(filters, { subject })} />
-    {selected && topics.length > 0 && <div className="chip-group topic-chips" role="group" aria-label={`Topics in ${selected.name}`}><span className="chip-label">Topics</span>
-      <Link href={catalogueHref(filters, { topic: null })} scroll={false} className="chip" aria-current={filters.topic === null ? "true" : undefined}>All {selected.name}</Link>
-      {topics.map(topic => <Link key={topic.slug} href={catalogueHref(filters, { topic: topic.slug })} scroll={false} className="chip" aria-current={filters.topic === topic.slug ? "true" : undefined}>{topic.title} <span className="chip-count">{topic.lessons}</span></Link>)}</div>}
-    <MadeByChoices current={filters.from} href={from => catalogueHref(filters, { from })} />
-    <details className="refine" open={!!(filters.time || filters.type || filters.difficulty)}><summary>More ways to choose: time, type and difficulty</summary>
-      <Chips label="Time" filters={filters} field="time" options={Object.entries(timeBands).map(([value, band]) => [value, band.label])} />
-      <Chips label="Type" filters={filters} field="type" options={Object.entries(lessonTypes)} />
-      <Chips label="Difficulty" filters={filters} field="difficulty" options={Object.entries(difficulties)} />
-    </details>
-    {hasFilters(filters) && <p className="filter-summary"><Link href="/explore#lessons">Clear all choices</Link></p>}
+        <button type="submit" className="button button-primary">Search</button>
+      </form>
+      <div className="filter-menus">
+        <FilterMenu label="Age" value={filters.age ? `${filters.age} years` : "All ages"} active={!!filters.age}><AgeTiles current={filters.age} href={age => catalogueHref(filters, { age })} /></FilterMenu>
+        <FilterMenu label="Subject" value={selected?.name ?? "All subjects"} active={!!selected}><SubjectTiles current={filters.subject} subjects={subjects} href={subject => catalogueHref(filters, { subject })} /></FilterMenu>
+        <FilterMenu label="Made by" value={filters.from ? madeByLabels[filters.from] : "Anyone"} active={!!filters.from} end={!lessons}><MadeByChoices current={filters.from} href={from => catalogueHref(filters, { from })} /></FilterMenu>
+        {lessons && <FilterMenu label="More filters" value={extras ? `${extras} chosen` : "Time, type, level"} active={extras > 0} end>
+          {selected && topics.length > 0 && <div className="chip-group topic-chips" role="group" aria-label={`Topics in ${selected.name}`}><span className="chip-label">Topic</span>
+            <Link href={catalogueHref(filters, { topic: null })} scroll={false} className="chip" aria-current={filters.topic === null ? "true" : undefined}>All {selected.name}</Link>
+            {topics.map(item => <Link key={item.slug} href={catalogueHref(filters, { topic: item.slug })} scroll={false} className="chip" aria-current={filters.topic === item.slug ? "true" : undefined}>{item.title} <span className="chip-count">{item.lessons}</span></Link>)}</div>}
+          <Chips label="Time" filters={filters} field="time" options={Object.entries(timeBands).map(([value, band]) => [value, band.label])} />
+          <Chips label="Type" filters={filters} field="type" options={Object.entries(lessonTypes)} />
+          <Chips label="Difficulty" filters={filters} field="difficulty" options={Object.entries(difficulties)} />
+        </FilterMenu>}
+      </div>
+    </div>
+    {chips.length > 0 && <div className="active-filters">{chips.map(([label, changes, className]) => <Link key={label} className={`active-filter ${className ?? ""}`} href={catalogueHref(filters, changes)} scroll={false} aria-label={`Remove ${label}`}>{label}<X size={14} aria-hidden="true" /></Link>)}
+      {hasFilters(filters) && <Link className="text-link" href={catalogueHref({ ...noFilters, view: filters.view })} scroll={false}>Clear all choices</Link>}</div>}
   </div>;
 }

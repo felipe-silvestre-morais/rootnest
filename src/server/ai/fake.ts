@@ -1,8 +1,12 @@
 import sharp from 'sharp';
 import {noUsage,tokensFor} from './pricing';
 import {ProviderError,type AiProvider} from './provider';
-import type {PlanOutput,Review} from './prompts';
+import type {DetailsOutput,PathOutput,Review,UploadOutput} from './prompts';
 
+// About 320 spoken words, inside the read-aloud length guide.
+const fakeNarration=(about:string)=>[`[warmly] Hello there! Today we are going to explore ${about} together, one picture at a time.`,
+  ...Array.from({length:6},(_,i)=>`[curious] Look at picture number ${i+1} on the page. What colours can you see, and what shapes? Take a moment to look really closely... [pause] Can you point to the part that shows ${about}? Well done, that is just right. Tell your grown-up one thing you noticed about it, and why you think it is there.`),
+  `[excited] Now let's find one more example of ${about} around you, at home or outside. [softly] Take your time, there is no rush at all. [cheerfully] You did a WONDERFUL job today. Goodbye for now!`].join(' ');
 // Deterministic offline provider for development and tests. Markers in request notes drive
 // each pipeline path: fake:unsafe, fake:refuse, fake:revise, fake:reject, fake:error.
 export function createFakeProvider():AiProvider{
@@ -12,15 +16,50 @@ export function createFakeProvider():AiProvider{
     name:'fake',
     async moderate(_model,input){
       const flagged=!!input.text?.includes('fake:unsafe');
-      return {...trace(input.text??''),usage:noUsage(),flagged,categories:flagged?['violence']:[]};
+      return {...trace(input.text??''),usage:noUsage(),flagged,categories:flagged?['sexual/minors']:[]};
     },
     async structured<T>(call:Parameters<AiProvider['structured']>[0]){
       if(call.user.includes('fake:refuse')) return {...trace(call.user,20),output:null,refusal:'I cannot help with that request.'};
-      if(call.schemaName==='lesson_plan'){
-        const request=JSON.parse(call.user.split('<<REQUEST>>')[1].split('<<END REQUEST>>')[0]);
-        const pages=Array.from({length:request.pages},(_,i)=>({purpose:i?'Practise the idea':'Introduce the idea',orientation:'portrait' as const,altText:`Page ${i+1} of a lesson about ${request.topic}: a heading, a friendly illustration and an activity.`,textOnPage:[`${request.topic}`,i?'Draw what you found.':'Look and talk together.'],imagePrompt:`A friendly page about ${request.topic} with a large heading and space to draw.${String(request.notes).match(/fake:\w+/g)?.map(marker=>` ${marker}`).join('')??''}`}));
-        const output:PlanOutput={safety:{appropriate:true,concerns:[]},lesson:{title:`Discovering ${String(request.topic).toLowerCase()}`,summary:`A short ${request.subject} lesson: ${request.learningGoal}`,difficulty:'introductory',estimatedMinutes:20,ageMin:request.ageMin,ageMax:request.ageMax,objectives:[request.learningGoal],prerequisites:[],parentGuidance:'Read the page together, point at each picture and ask your child what they notice. Use safe household objects to explore the idea.',answers:['Answers will vary; praise careful looking.']},pages,factChecks:[{claim:request.learningGoal,confidence:'high',note:'Fake provider output.'}]};
+      if(call.schemaName==='lesson_details'){
+        const lesson=JSON.parse(call.user.split('<<LESSON>>')[1].split('<<END LESSON>>')[0]),topic=String(lesson.topic),about=topic.toLowerCase();
+        const output:DetailsOutput={safety:{appropriate:true,concerns:[]},title:`Discovering ${about} together with pictures, talk and play`,
+          summary:`In this ${lesson.subject} lesson your child explores ${about} through a bright illustrated page. They look closely, talk about what they notice and try a short activity with you. It builds careful looking and confident talk, two habits that help with every subject.`,
+          objectives:[`Point to and name the main ideas about ${about} shown on the page, using their own words`,`Describe one example of ${about} they can find at home or outside with a parent`,`Explain to a parent why the example they chose fits, using one simple reason`],
+          prerequisites:[`Be able to sit and look at a picture page with a parent for about ten minutes`],
+          tags:[about,String(lesson.subject).toLowerCase(),'looking closely','talking together'],
+          pages:Array.from({length:Number(lesson.pages)||1},(_,i)=>({description:`Page ${i+1} has a large heading about ${about} at the top. Below it a friendly illustration fills the middle of the page with clear examples to point at. At the bottom there is a dashed box where the child can draw or write what they found with a parent.`})),
+          parentGuidance:`Before you start, print the page and find a quiet table with good light. You need only crayons or pencils and a few safe household objects that link to ${about}. Begin by asking your child what they already know, and listen without correcting. Read the heading aloud together and point at each picture in turn. Ask what they notice, and give them time to answer in their own words. If they get stuck, point to one detail and describe it yourself, then ask them to find another like it. Praise careful looking more than the right answer. When the page is done, walk around the house together and look for one more real example. To extend the lesson, ask them to draw that example from memory the next day and tell you about it. Keep the session short and cheerful, and stop while your child is still enjoying it, so they look forward to the next lesson with you.`,
+          answers:[`Answers will vary. Accept any example your child can point to and describe, and ask them to say what makes it fit before you move on.`,`A good answer names the example and gives one simple reason, such as its shape, colour or what it is used for at home.`,`If your child draws something that does not fit, ask them to compare it with the page and decide together what to change.`],
+          narration:fakeNarration(about),estimatedMinutes:20,factChecks:[{claim:lesson.topic,confidence:'high',note:'Fake provider output.'}]};
+        return {...trace(call.user,1400),output:output as T,refusal:null};
+      }
+      if(call.schemaName==='lesson_upload'){
+        const lesson=JSON.parse(call.user.split('<<LESSON>>')[1].split('<<END LESSON>>')[0]),subject=lesson.subjects?.[0]??{id:'',name:'Science',topics:[]},topic=String(subject.topics?.[0]??'Looking closely');
+        const output:UploadOutput={safety:{appropriate:true,concerns:[]},title:`${topic}: a picture lesson to share`,
+          summary:`Your child looks closely at the pages about ${topic.toLowerCase()} and talks about what they see. They try the activity with you and explain one idea in their own words.`,
+          objectives:[`Name the main ideas about ${topic.toLowerCase()} shown on the pages`,'Explain one idea to a parent using their own words'],
+          prerequisites:['Be able to sit and look at a picture page with a parent for about ten minutes'],
+          tags:[topic.toLowerCase(),String(subject.name).toLowerCase(),'looking closely'],
+          pages:Array.from({length:Number(lesson.pages)||1},(_,i)=>({description:`Page ${i+1} shows a labelled picture with a short activity.`})),
+          parentGuidance:'Print the pages and sit together somewhere quiet. Read each heading aloud, point at the pictures and ask what your child notices. Help with one example, then let them try the rest. Praise careful looking more than the right answer.',
+          answers:['What does the first picture show? Answer: the main idea named in the heading.','Can you point to one label and say what it means? Answer: any label your child explains correctly.'],
+          narration:fakeNarration(topic.toLowerCase()),estimatedMinutes:20,factChecks:[{claim:topic,confidence:'high',note:'Fake provider output.'}],
+          placement:{subjectId:String(subject.id),topic,ageMin:6,ageMax:9,difficulty:'introductory',lessonType:'explain-practise'}};
         return {...trace(call.user,900),output:output as T,refusal:null};
+      }
+      if(call.schemaName==='path_outline'){
+        const path=JSON.parse(call.user.split('<<PATH>>')[1].split('<<END PATH>>')[0]),about=String(path.topic).toLowerCase(),steps=['first look','naming the parts','spotting patterns','sorting and comparing','making your own','explaining it','solving a puzzle','a real-life hunt','telling a story','building a model','asking big questions','showing what you know'];
+        const output:PathOutput={safety:{appropriate:true,concerns:[]},title:`Exploring ${about} step by step at home`,
+          summary:`This path takes your child from a first look at ${about} to explaining it in their own words. Each short lesson builds on the one before, with pictures to talk about and a simple activity to share. By the end your child can describe the main ideas and spot them in everyday life.`,
+          goal:`Explain the main ideas of ${about} in their own words and point to real examples of them at home or outside.`,
+          prerequisites:[`Sit with a parent for ten minutes to look at a picture and talk about ${about}`,'Have crayons or pencils, paper and a few safe objects from around the home ready'],
+          tags:[about,String(path.subject).toLowerCase(),'step by step','learning together'],
+          lessons:Array.from({length:Number(path.lessonCount)||5},(_,i)=>{const n=Number(path.lessonCount)||5,last=n>1&&i===n-1,two=!last&&i%3!==1;
+          const pages={pages:two?2:1,pageOneCovers:[`What ${about} is, with a big labelled picture`,`Where we see ${about} at home and outside`,`Three simple examples to point at and name`],pageTwoActivity:two?(i===0?'hands-on':'quiz'):'none',pageTwoIdea:two?(i===0?`Build a small model of ${about} with blocks or paper and talk about each part you made.`:`Answer four picture questions about ${about} by circling the right picture for each one.`):''};
+          return last?{...pages,title:`${about[0].toUpperCase()}${about.slice(1)}: what we learned quiz`,lessonType:'quiz',difficulty:'developing',paperSize:'A4',orientation:'portrait',
+            description:`A short recap of everything your child learned about ${about} on this path, with a friendly picture of each idea. Then your child answers a few quick questions and points to the right pictures, so you can see what they remember and what to revisit together.`}:{...pages,title:`${about[0].toUpperCase()}${about.slice(1)}: ${steps[i%steps.length]} together`,lessonType:i%3===1?'explain':i%3===2?'hands-on':'explain-practise',difficulty:i<n/2?'introductory':'developing',paperSize:'A4',orientation:i%3===2?'landscape':'portrait',
+            description:`Your child explores ${about} through ${steps[i%steps.length]}. The page shows a large friendly picture with clear labels and one short activity. Together you talk about what you see, try the activity with safe things from home, and say one thing your child learned today.`};})};
+        return {...trace(call.user,700),output:output as T,refusal:null};
       }
       const iteration=Number(/generation (\d+)/.exec(call.user)?.[1]??1);
       const verdict:Review['verdict']=call.user.includes('fake:reject')?'reject':call.user.includes('fake:revise')&&iteration===1?'revise':'pass';

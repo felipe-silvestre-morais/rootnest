@@ -3,18 +3,19 @@ import Link from 'next/link';
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {useRouter} from 'next/navigation';
 import {TagField} from '../tag-field';
-import {ArrowDown,ArrowUp,BookmarkPlus,Check,GripVertical,History,Plus,Route,Share2,Trash2,Users,X} from 'lucide-react';
+import {ArrowDown,ArrowUp,BookmarkPlus,Check,GripVertical,Plus,Route,Share2,Trash2,Users,X} from 'lucide-react';
 import {validatePath,type PathDocument} from '@/features/paths/document';
 import type {LessonOption,ParentPath,ParentStep} from '@/server/paths/parent';
 import {Button} from '../ui/button';
 import {AddToPlan} from '../plans/add-to-plan';
 import {pathHref} from './path-card';
+import {confirmAction} from '@/components/ui/confirm';
 
 type Options={subjects:{id:string;name:string}[];lessons:LessonOption[]};
 type Info={title:string;subject:string;subjectId:string;ageMin:number|null;ageMax:number|null;minutes:number;state:ParentStep['state']};
 const subscribe=(run:()=>void)=>{window.addEventListener('storage',run);return()=>window.removeEventListener('storage',run);};
-const notices:Record<string,string>={created:'Your path is saved. Only you can see it until you share it.',saved:'Saved as a new version.',adapted:'Your own copy is ready. Change anything you like; the original stays as it is.',restored:'That version is back as the newest one.',partial:'That version is back. Lessons that are no longer available were left out.',
-  shared:'Shared with the community. Families can now find it in Learning paths.',unshared:'Sharing stopped. Families who saved it keep their copy.',kept:'Saved. The new version could not be shared, so families still see the last shared version. See “Share with the community” below.'};
+const notices:Record<string,string>={created:'Your path is saved. Only you and Rootnest admins can see it until you share it.',saved:'Changes saved.',savedShared:'Changes saved. Families who use this path see them straight away.',adapted:'Your own copy is ready. Change anything you like; the original stays as it is.',
+  shared:'Shared with the community. Families can now find it in Learning paths.',unshared:'Sharing stopped. Families who saved it can still use it.'};
 const ages=Array.from({length:11},(_,i)=>i+3);
 
 export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPath|null;options:Options;actorId:string;notice?:string}){
@@ -24,7 +25,7 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
   const [doc,setDoc]=useState<PathDocument>(initial),[saved,setSaved]=useState(JSON.stringify(initial)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(notices[notice]??''),[announce,setAnnounce]=useState(''),[query,setQuery]=useState(''),[fitOnly,setFitOnly]=useState(false),[dragging,setDragging]=useState<number|null>(null);
   const dirty=JSON.stringify(doc)!==saved,storageKey=`rootnest:my-path:${actorId}:${path?.pathId??'new'}`;
   const recovered=useSyncExternalStore(subscribe,()=>{try{return sessionStorage.getItem(storageKey);}catch{return null;}},()=>null);
-  useEffect(()=>{if(!dirty)return;try{sessionStorage.setItem(storageKey,JSON.stringify({document:doc,base:path?.revisionId??null}));}catch{}const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,doc,storageKey,path?.revisionId]);
+  useEffect(()=>{if(!dirty)return;try{sessionStorage.setItem(storageKey,JSON.stringify({document:doc,base:path?.editVersion??null}));}catch{}const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,doc,storageKey,path?.editVersion]);
 
   const info=new Map<string,Info>();for(const lesson of options.lessons)info.set(lesson.id,lesson);for(const step of path?.steps??[])info.set(step.revisionId,step);
   const chosen=doc.revisionIds.map(id=>({id,...(info.get(id)??{title:'A lesson that is no longer available',subject:'',subjectId:'',ageMin:null,ageMax:null,minutes:0,state:'unavailable' as const})}));
@@ -44,20 +45,18 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
   async function request(url:string,init:RequestInit){const response=await fetch(url,{...init,headers:{'Content-Type':'application/json'}});const data=await response.json();if(!response.ok)throw new Error(data.message);return data;}
   async function run(work:()=>Promise<void>,fallback:string){setBusy(true);setError('');try{await work();}catch(error){setError(error instanceof Error?error.message:fallback);setBusy(false);}}
   const save=(event:React.FormEvent)=>{event.preventDefault();if(doc.ageMin>doc.ageMax)return setError('Choose the youngest age first.');if(!doc.revisionIds.length)return setError('Add at least one lesson from your library.');
-    void run(async()=>{const data=await request(path?`/api/my-paths/${path.pathId}`:'/api/my-paths',{method:path?'PUT':'POST',body:JSON.stringify(path?{document:doc,baseRevisionId:path.revisionId}:{document:doc})});
-      finish(`/my-paths/${data.pathId}?notice=${!path?'created':data.sharing==='kept'?'kept':'saved'}`);},'Could not save. Your changes are still here.');};
-  const restore=(revisionId:string)=>{if(dirty&&!window.confirm('Bring back that version? Your unsaved changes in this tab will be replaced.'))return;
-    void run(async()=>{const data=await request(`/api/my-paths/${path!.pathId}`,{method:'POST',body:JSON.stringify({action:'restore',revisionId,baseRevisionId:path!.revisionId})});finish(`/my-paths/${path!.pathId}?notice=${data.leftOut?'partial':'restored'}`);},'Could not bring back that version.');};
-  const share=(action:'share'|'unshare')=>{if(action==='unshare'&&!window.confirm('Stop sharing this path? New families will no longer find it. Families who saved it keep their copy.'))return;
-    void run(async()=>{await request(`/api/my-paths/${path!.pathId}`,{method:'POST',body:JSON.stringify({action,baseRevisionId:path!.revisionId})});finish(`/my-paths/${path!.pathId}?notice=${action==='share'?'shared':'unshared'}`);},'Could not change sharing. Please try again.');};
-  const destroy=()=>{if(!window.confirm(path!.share.shared||path!.history.some(row=>row.shared)?`Delete “${path!.title}”? It stops being shared and leaves My paths. Families who saved it keep their copy.`:`Delete “${path!.title}” and all its versions? This cannot be undone.`))return;
+    void run(async()=>{const data=await request(path?`/api/my-paths/${path.pathId}`:'/api/my-paths',{method:path?'PUT':'POST',body:JSON.stringify(path?{document:doc,editVersion:path.editVersion}:{document:doc})});
+      finish(`/my-paths/${data.pathId}?notice=${!path?'created':path.share.shared?'savedShared':'saved'}`);},'Could not save. Your changes are still here.');};
+  const share=async(action:'share'|'unshare')=>{if(action==='unshare'&&!(await confirmAction({title:'Stop sharing this path?',message:'New families will no longer find it. Families who saved it keep their copy.',confirmLabel:'Stop sharing'})))return;
+    void run(async()=>{await request(`/api/my-paths/${path!.pathId}`,{method:'POST',body:JSON.stringify({action,editVersion:path!.editVersion})});finish(`/my-paths/${path!.pathId}?notice=${action==='share'?'shared':'unshared'}`);},'Could not change sharing. Please try again.');};
+  const destroy=async()=>{if(!(await confirmAction({title:`Delete “${path!.title}”?`,message:path!.share.shared?'It stops being shared and leaves My paths. Families who saved it can still use it.':'This cannot be undone.',confirmLabel:'Delete path',danger:true})))return;
     void run(async()=>{await request(`/api/my-paths/${path!.pathId}`,{method:'DELETE'});try{sessionStorage.removeItem(storageKey);}catch{}router.push('/my-paths?deleted=1');},'Could not delete this path.');};
-  let recovery:PathDocument|null=null;try{if(recovered&&recovered.length<128*1024){const r=JSON.parse(recovered);if((r.base??null)===(path?.revisionId??null)){validatePath(r.document,true);recovery=r.document;}}}catch{}
+  let recovery:PathDocument|null=null;try{if(recovered&&recovered.length<128*1024){const r=JSON.parse(recovered);if((r.base??null)===(path?.editVersion??null)){validatePath(r.document,true);recovery=r.document;}}}catch{}
 
   return <div className="container my-path-page">
-    <header className="my-path-header"><Link className="text-link" href="/my-paths">← My paths</Link><div className="my-path-title"><span className="studio-book" aria-hidden="true"><Route size={34}/></span><div>
+    <header className="my-path-header"><Link className="text-link" href="/library?section=made&type=path">← My Library</Link><div className="my-path-title"><span className="studio-book" aria-hidden="true"><Route size={34}/></span><div>
       <h1>{path?doc.title||'Your path':'Make a learning path'}</h1>
-      <p>{path?<>Version {path.revisionNumber} · {path.share.shared?<strong className="share-pill is-shared"><Users size={14} aria-hidden="true"/>Shared with the community</strong>:<strong className="share-pill">Only you can see it</strong>}</>:'Pick lessons you saved, put them in a good order, and save. You can share it with other families afterwards.'}</p>
+      <p>{path?<>{path.share.shared?<strong className="share-pill is-shared"><Users size={14} aria-hidden="true"/>Shared with the community</strong>:<strong className="share-pill">Private to you and Rootnest admins</strong>}</>:'Pick lessons you saved, put them in a good order, and save. You can share it with other families afterwards.'}</p>
       {path?.adaptedFrom&&<p className="adapted-note">Adapted from {path.adaptedFromHref?<Link href={pathHref(path.adaptedFromHref.title,path.adaptedFromHref.pathId)}>“{path.adaptedFrom}”</Link>:`“${path.adaptedFrom}”`} {path.adaptedFromParent?'shared by a Rootnest parent':'by Rootnest'}</p>}</div></div>
       {path&&<div className="my-path-plan"><AddToPlan kind="path" id={path.pathId} revisionId={path.revisionId}/></div>}</header>
     {message&&<p role="status" className="form-notice">{message}</p>}<p className="sr-only" aria-live="polite">{announce}</p>
@@ -109,22 +108,19 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
         <div className="form-field"><label htmlFor="my-path-before">Before you begin</label><textarea id="my-path-before" rows={2} maxLength={4800} value={doc.prerequisites.join('\n')} onChange={e=>patch('prerequisites',e.target.value?e.target.value.split('\n'):[])}/><p className="field-help">Things to gather or know first, one per line, up to eight.</p></div>
       </details>
     </fieldset>
-    <div className="save-bar">{error&&<p role="alert" className="form-error">{error}</p>}<p className="save-state">{dirty?'You have unsaved changes.':path?'All changes saved.':'Nothing saved yet.'}</p><Button type="submit" disabled={busy||(!dirty&&!!path)}>{busy?'Saving…':path?'Save new version':'Save path'}</Button></div></form>
+    <div className="save-bar">{error&&<p role="alert" className="form-error">{error}</p>}<p className="save-state">{dirty?'You have unsaved changes.':path?'All changes saved.':'Nothing saved yet.'}</p><Button type="submit" disabled={busy||(!dirty&&!!path)}>{busy?'Saving…':path?'Save changes':'Save path'}</Button></div></form>
 
     {path&&<section className="builder-card share-card" aria-labelledby="share-title"><h2 id="share-title"><Share2 size={20} aria-hidden="true"/> Share with the community</h2>
-      <p>Sharing adds this path to <Link href="/paths?from=parents">Learning paths</Link> for every family, shown as “Shared by a Rootnest parent”. Your name is never shown. Every lesson in it has already been checked by a Rootnest editor, so there is no wait. Families can save, rate, adapt and report it, and new versions you save are shared too. You can stop sharing whenever you like.</p>
+      <p>Sharing adds this path to <Link href="/paths?from=parents">Learning paths</Link> for every family, shown as “Shared by a Rootnest parent”. Your name is never shown. Every lesson in it has already been checked by a Rootnest editor, so there is no wait. Families can save, rate, adapt and report it, and changes you save reach them straight away. You can stop sharing whenever you like.</p>
       {path.share.blocked?<p className="form-error">A Rootnest moderator stopped sharing this path: {path.share.blocked}</p>
-      :path.share.shared?<><p className="form-notice">Shared{path.share.sharedVersion!==path.revisionNumber?` (version ${path.share.sharedVersion}; your newest version can’t be shared yet)`:''}. <Link className="text-link" href={pathHref(path.title,path.pathId)}>See it as other families do</Link></p>
+      :path.share.shared?<><p className="form-notice">Shared. <Link className="text-link" href={pathHref(path.title,path.pathId)}>See it as other families do</Link></p>
         {path.share.problems.length>0&&<ul className="share-problems">{path.share.problems.map(problem=><li key={problem}>{problem}</li>)}</ul>}
-        <div className="button-row">{path.share.sharedVersion!==path.revisionNumber&&!path.share.problems.length&&<Button type="button" disabled={busy||dirty} onClick={()=>share('share')}>Share the newest version</Button>}<Button type="button" variant="secondary" disabled={busy} onClick={()=>share('unshare')}>Stop sharing</Button></div></>
+        <div className="button-row"><Button type="button" variant="secondary" disabled={busy} onClick={()=>share('unshare')}>Stop sharing</Button></div></>
       :<>{path.share.problems.length>0&&<ul className="share-problems">{path.share.problems.map(problem=><li key={problem}>{problem}</li>)}</ul>}
         {dirty&&<p className="field-help">Save your changes first, then share.</p>}
         <Button type="button" disabled={busy||dirty||path.share.problems.length>0} onClick={()=>share('share')}><Users size={17} aria-hidden="true"/>Share with the community</Button></>}
     </section>}
 
-    {path&&<section className="builder-card" aria-labelledby="my-path-history"><h2 id="my-path-history"><History size={20} aria-hidden="true"/> Earlier versions</h2><p className="studio-help">Every save keeps the earlier version. Plans and families that use an earlier version keep it.</p>
-      <ul className="version-list">{path.history.map(row=><li key={row.revisionId}><span>Version {row.revisionNumber} · {new Date(row.createdAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · {row.lessons} {row.lessons===1?'lesson':'lessons'}{row.shared?' · shared':''}</span>
-        {row.revisionId===path.revisionId?<strong>Current</strong>:<button type="button" className="text-link" disabled={busy} onClick={()=>restore(row.revisionId)}>Use this version again<span className="sr-only"> (version {row.revisionNumber})</span></button>}</li>)}</ul>
-      <div className="my-path-delete"><button type="button" className="text-link danger-link" disabled={busy} onClick={destroy}><Trash2 size={15} aria-hidden="true"/>Delete this path</button></div></section>}
+    {path&&<section className="builder-card my-path-delete" aria-label="Delete this path"><button type="button" className="text-link danger-link" disabled={busy} onClick={destroy}><Trash2 size={15} aria-hidden="true"/>Delete this path</button></section>}
   </div>;
 }

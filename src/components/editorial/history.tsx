@@ -1,6 +1,6 @@
 import {withdrawalCategories,type WithdrawalCategory} from '@/features/editorial/checklist';
 
-const actions:Record<string,string>={submitted:'Submitted for review',returned:'Returned to draft by the author',changes_requested:'Changes requested',rejected:'Rejected',approved:'Approved',published:'Published',unpublished:'Unpublished',withdrawn:'Withdrawn',reinstated:'Reinstated'};
+export const actionLabels:Record<string,string>={submitted:'Submitted for review',returned:'Returned to draft by the author',changes_requested:'Changes requested',rejected:'Rejected',approved:'Approved',published:'Published',unpublished:'Unpublished',withdrawn:'Withdrawn',reinstated:'Reinstated'};
 export function revisionState(status:string,visibility:string){
   if(status==='approved') return visibility==='public'?{label:'Published',tone:'ready_for_review'}:{label:'Approved, private',tone:'running'};
   return {label:{draft:'Draft',pending:'Waiting for review',rejected:'Rejected',withdrawn:'Withdrawn'}[status]??status,tone:status==='pending'?'paused':status==='draft'?'queued':'blocked'};
@@ -11,7 +11,7 @@ type Event={id:string;revision_number:number;action:string;reason:string;categor
 export function EditorialHistory({events}:{events:Event[]}){
   if(!events.length) return <p className="field-help">No decisions yet.</p>;
   return <ol className="editorial-history">{events.map(event=><li key={event.id}>
-    <p><strong>{actions[event.action]??event.action}</strong>{event.action==='approved'&&event.to_visibility==='public'?' and published':''} · revision {event.revision_number}</p>
+    <p><strong>{actionLabels[event.action]??event.action}</strong>{event.action==='approved'&&event.to_visibility==='public'?' and published':''}</p>
     <p className="history-meta">{event.by_me?'You':'Another account'} · {new Date(event.created_at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})}{event.self_review&&<span className="status-pill status-paused">Self-review</span>}</p>
     {event.category&&<p>Category: {withdrawalCategories[event.category as WithdrawalCategory]??event.category}</p>}
     {event.reason&&<p className="history-reason">“{event.reason}”</p>}

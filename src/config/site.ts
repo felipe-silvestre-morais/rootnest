@@ -28,7 +28,3 @@ export function siteOrigin(env: Record<string, string | undefined> = process.env
 }
 // ISO 8601 duration for structured data, e.g. 25 → "PT25M".
 export const isoMinutes = (minutes: number) => `PT${Math.max(1, Math.round(minutes))}M`;
-// Child profiles (Spec 17) stay off in production until the privacy notice covers them.
-export function childProfilesEnabled(env: Record<string, string | undefined> = process.env) {
-  return (env.APP_ENV ?? env.NODE_ENV) !== "production" || env.CHILD_PROFILES_ENABLED === "true";
-}

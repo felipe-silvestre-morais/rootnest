@@ -20,7 +20,7 @@ test.afterEach(async()=>{
 
 // Operator CLI uses migration credentials only in the local test process, never HTTP.
 function operator(email:string,role:string){execFileSync(process.execPath,['--env-file-if-exists=.env.local','--import','tsx','scripts/set-account-role.ts',email,role],{cwd:process.cwd(),stdio:'pipe'});}
-test('admin can author two pages, upload an image, reopen and create a new revision',async({page,request},testInfo)=>{
+test('admin can author two pages, upload an image, reopen it and find it in the Lesson Studio',async({page,request},testInfo)=>{
   const email=`studio-browser-${randomUUID()}@example.test`,password='A creative parent password 123!';
   test.setTimeout(60000);
   cleanupEmail=email;
@@ -33,15 +33,22 @@ test('admin can author two pages, upload an image, reopen and create a new revis
   expect((await page.request.get('/api/admin/lessons')).status()).toBe(403);
   operator(email,'admin');await page.reload();await page.getByRole('link',{name:'Open the control centre'}).click();await expect(page.locator('.admin-bar')).toContainText('Admin area');await page.locator('#main-content').getByRole('link',{name:/Lesson Studio/}).click();
   await page.getByRole('link',{name:'Create a lesson'}).click();
+  await page.getByRole('link',{name:'Enter manually'}).click();
   await page.getByLabel('Lesson title',{exact:true}).fill('A circle adventure');
+  await expect(page.getByLabel('Subject',{exact:true}).locator('option:checked')).toHaveText('General');await expect(page.getByLabel('Topic',{exact:true})).toHaveValue('');await expect(page.getByLabel('Age',{exact:true})).toHaveValue('0');await expect(page.getByLabel('Difficulty',{exact:true})).toHaveValue('introductory');await expect(page.getByLabel('About how long?',{exact:true})).toHaveValue('15');await expect(page.getByLabel('Lesson type',{exact:true})).toHaveValue('explain');
+  await page.getByLabel('Topic',{exact:true}).click();await page.locator('.topic-picker li').first().click();
+  await expect(page.getByLabel('Page 1 from uploaded files',{exact:true})).toHaveCount(0);
+  await page.getByLabel('Tags',{exact:true}).fill('circles');await page.getByLabel('Tags',{exact:true}).press('Enter');
   await page.getByLabel('Summary',{exact:true}).fill('Find round things together.');
   await page.getByLabel('Learning goals',{exact:true}).fill('Recognise a circle\nFind shapes in everyday objects');
   await expect(page.getByRole('button',{name:'Add activity',exact:true})).toHaveCount(0);
   await expect(page.getByLabel('Page orientation',{exact:true})).toHaveCount(0);
   const bytes=await sharp({create:{width:150,height:220,channels:3,background:'#ffe596'}}).png().toBuffer();
+  // Dropping a file onto the empty page area selects it.
+  const dropped=await page.evaluateHandle(()=>{const data=new DataTransfer();data.items.add(new File([new Uint8Array(8)],'dropped.png',{type:'image/png'}));return data;});
+  await page.locator('.page-upload-placeholder').dispatchEvent('drop',{dataTransfer:dropped});await expect(page.locator('.page-upload-placeholder')).toContainText('dropped.png');
   async function uploadPage(number:number,name:string){
-    await page.getByLabel(`Page ${number} source and rights`,{exact:true}).fill('Original complete worksheet created for testing');
-    await page.getByLabel(`Page ${number} licence`,{exact:true}).fill('Original work');
+    await page.getByRole('region',{name:`Page ${number}`,exact:true}).getByRole('radio',{name:/I made it myself/}).check();
     await page.getByLabel(`Page ${number} file`,{exact:true}).setInputFiles({name,mimeType:'image/png',buffer:bytes});
     const uploaded=page.waitForResponse(response=>response.url().endsWith('/api/media')&&response.request().method()==='POST');
     await page.getByRole('button',{name:`Upload page ${number}`,exact:true}).click();
@@ -71,7 +78,7 @@ test('admin can author two pages, upload an image, reopen and create a new revis
   const savedUrl=page.url();await page.reload();await expect(page.getByLabel('Lesson title',{exact:true})).toHaveValue('A circle adventure');
   await expect(page.getByRole('heading',{name:'Page 2',exact:true})).toBeVisible();
   await page.getByLabel('Lesson title',{exact:true}).fill('An idea worth keeping');
-  await page.goBack();await expect(page).toHaveURL(/admin\/lessons$/);
+  await page.goBack();await expect(page).toHaveURL(/admin\/lessons\/new$/);
   await page.goto(savedUrl);await page.getByRole('button',{name:'Restore unsaved changes',exact:true}).click();
   await expect(page.getByLabel('Lesson title',{exact:true})).toHaveValue('An idea worth keeping');
   await page.getByLabel('Lesson title',{exact:true}).fill('A circle adventure');
@@ -99,7 +106,16 @@ test('admin can author two pages, upload an image, reopen and create a new revis
   await page.getByLabel('Lesson title',{exact:true}).fill('My stale title');await page.getByRole('button',{name:'Save draft',exact:true}).click();await expect(page.getByRole('alert').filter({hasText:'newer version'})).toBeVisible();await expect(page.getByLabel('Lesson title',{exact:true})).toHaveValue('My stale title');
   await page.getByLabel('Lesson title',{exact:true}).fill('A circle adventure');
   page.once('dialog',dialog=>dialog.accept());await page.reload();
-  await page.getByRole('button',{name:'Create new revision',exact:true}).click();await expect(page).not.toHaveURL(savedUrl);await expect(page.getByText('Revision 2',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Duplicate as a new lesson'})).toHaveCount(0);
+  // The Lesson Studio finds it by part of a word, shows its state, and opens it.
+  await page.goto('/admin/lessons');await page.getByLabel('Search lessons',{exact:true}).fill('newer sav');await expect(page).toHaveURL(/q=newer\+sav/);
+  const card=page.locator('.studio-card').filter({hasText:'Newer saved title'});await expect(card).toHaveCount(1);await expect(card.locator('.studio-card-state')).toHaveText('Draft');await expect(card.locator('img')).toHaveAttribute('src',/\/api\/media\/.+variant=preview/);
+  await page.getByRole('link',{name:/^Drafts/}).click();await expect(page).toHaveURL(/state=draft/);await expect(card).toHaveCount(1);
+  await page.getByRole('link',{name:/^Published/}).click();await expect(card).toHaveCount(0);await page.getByRole('link',{name:/^Drafts/}).click();
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`artifacts/image-pages/studio-list-${testInfo.project.name}.png`,fullPage:true});
+  await card.getByRole('link',{name:'Newer saved title'}).click();await expect(page).toHaveURL(new RegExp(`/admin/lessons/${id}$`));
   expect((await page.request.post('/api/admin/lessons',{headers:{origin:'https://untrusted.example'},data:{}})).status()).toBe(403);
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze()).violations).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

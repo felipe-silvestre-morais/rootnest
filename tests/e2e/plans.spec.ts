@@ -39,17 +39,16 @@ test.afterAll(async()=>{const owner=await ownerPool();try{
   await owner.query('DELETE FROM auth_user WHERE id=$1',[admin]);
 }finally{await owner.end();await fixtures?.cleanup();}});
 
-test('a parent adds a child, adapts and reorders a path, and plans lessons with undo',async({page,request},info)=>{
+const dayOffset=(days:number)=>{const date=new Date();date.setDate(date.getDate()+days);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;};
+const dayLabel=(days:number)=>{const date=new Date();date.setDate(date.getDate()+days);return date.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});};
+
+test('a parent adapts a path and plans lessons on a calendar with undo',async({page,request,isMobile},info)=>{
   test.setTimeout(150000);const main=page.locator('#main-content');page.on('dialog',dialog=>void dialog.accept());
   await page.goto('/plan');await expect(page.getByRole('heading',{name:'Sign in to make a plan'})).toBeVisible();
   await signUp(page,request);
-  await page.goto('/plan');await expect(page.getByRole('heading',{name:'Add your first child'})).toBeVisible();
-  await expect(main.getByText('Only a nickname, a learning age and a card colour.')).toBeVisible();
-  await main.getByLabel('Nickname').fill('Mia');await main.getByRole('group',{name:'Learning age'}).getByText('6',{exact:true}).click();await main.getByText('Peach',{exact:true}).click();
-  await main.getByRole('button',{name:'Add child'}).click();await expect(main.getByText('I understand what Rootnest keeps')).toBeVisible();
-  await main.getByLabel(/I understand what Rootnest keeps/).check();await main.getByRole('button',{name:'Add child'}).click();
-  await expect(page).toHaveURL(/\/plan\/[0-9a-f-]{36}\?added=1/);await expect(main.getByText('Mia is added. Their first plan is ready.')).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Nothing in this plan yet'})).toBeVisible();await axe(page);await fits(page);
+  await page.goto('/plan');await expect(main.getByRole('heading',{name:'My Plan',level:1})).toBeVisible();await expect(main.getByText('Your calendar is ready.')).toBeVisible();
+  await expect(main.getByRole('heading',{name:/This week/})).toBeVisible();await expect(main.getByText(/nickname|child profile/i)).toHaveCount(0);await axe(page);await fits(page);
+  await page.goto('/plan/children');await expect(page).toHaveURL(/\/plan$/);
 
   // Paths are built from the library, so save the extra lesson first.
   const extra=fixtures.lessons[2];await page.goto(lessonPath(extra.title,extra.lessonId));await main.getByRole('button',{name:'Save lesson'}).click();await expect(main.getByRole('button',{name:'Saved to My Library'})).toBeVisible();
@@ -64,52 +63,72 @@ test('a parent adds a child, adapts and reorders a path, and plans lessons with 
   await main.getByRole('button',{name:`Move “${titles[2]}” up`}).click();await expect(main.getByText(`Moved “${titles[2]}” to position 2 of 3.`)).toBeAttached();
   await main.getByLabel(`Step number for “${titles[0]}”`).selectOption({label:'2'});
   await expect(page.locator('.path-order li strong')).toHaveText([titles[2],titles[0],titles[1]]);
-  await main.getByLabel('Path name').fill(`Mia’s wonders ${tag}`);await main.getByRole('button',{name:'Save new version'}).click();
-  await expect(page.getByRole('status').filter({hasText:'Saved as a new version.'})).toBeVisible();await expect(page.locator('.version-list li')).toHaveCount(2);
+  const myTitle=`Our wonders ${tag}`;await main.getByLabel('Path name').fill(myTitle);await main.getByRole('button',{name:'Save changes'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Changes saved.'})).toBeVisible();await expect(page.locator('.version-list li')).toHaveCount(0);
   await main.getByRole('button',{name:'Share with the community'}).click();await expect(main.getByRole('status').filter({hasText:'Shared with the community.'})).toBeVisible();
   await axe(page);await fits(page);await page.screenshot({path:`artifacts/spec-16/my-path-${info.project.name}.png`,fullPage:true});
   const myPathUrl=page.url();await page.goto('/paths?from=parents');
-  const card=main.locator('.path-card').filter({hasText:`Mia’s wonders ${tag}`});await expect(card).toContainText('Shared by a parent');await expect(card).toHaveClass(/is-community/);await axe(page);
-  await page.goto(myPathUrl);
-  await main.getByRole('button',{name:'Add to Mia’s plan'}).click();await expect(main.getByText('Added to Mia’s plan.')).toBeVisible();
+  const card=main.locator('.path-card').filter({hasText:myTitle});await expect(card).toContainText('Shared by a parent');await expect(card).toHaveClass(/is-community/);await axe(page);
 
+  // Added from the lesson page: in My Plan, waiting for a day.
   const lesson=fixtures.lessons[1];await page.goto(lessonPath(lesson.title,lesson.lessonId));
-  await main.getByRole('button',{name:'Add to Mia’s plan'}).click();await expect(main.getByText('Added to Mia’s plan.')).toBeVisible();
-  await expect(page.getByRole('link',{name:'In Mia’s plan'})).toBeVisible();
+  await main.getByRole('button',{name:'Add to My Plan'}).click();await expect(main.getByText('Added to My Plan.')).toBeVisible();
+  await expect(page.getByRole('link',{name:'In My Plan'})).toBeVisible();
 
-  await page.goto('/plan');await expect(page).toHaveURL(/\/plan\/[0-9a-f-]{36}$/);
-  const entries=page.locator('.plan-entry h3');await expect(entries).toHaveText([`Mia’s wonders ${tag}`,lesson.title]);
-  await expect(page.locator('.plan-steps li').first()).toContainText(titles[2]);
-  await main.getByRole('button',{name:`Move “${lesson.title}” up`}).click();await expect(entries).toHaveText([lesson.title,`Mia’s wonders ${tag}`]);
-  await main.getByRole('button',{name:`Remove “${lesson.title}”`}).click();await expect(main.getByText(`Removed “${lesson.title}” from Mia’s plan.`)).toBeVisible();await expect(entries).toHaveCount(1);
-  await main.getByRole('button',{name:'Undo'}).click();await expect(main.getByText(`“${lesson.title}” is back in the plan.`)).toBeVisible();await expect(entries).toHaveText([lesson.title,`Mia’s wonders ${tag}`]);
-  await axe(page);await fits(page);await mkdir('artifacts/spec-17',{recursive:true});await page.screenshot({path:`artifacts/spec-17/plan-${info.project.name}.png`,fullPage:true});
+  await page.goto('/plan');const waiting=main.locator('.plan-shelf');await expect(waiting).toContainText(lesson.title);await expect(main.locator('.up-next')).toContainText(lesson.title);await expect(main.locator('.up-next')).toContainText('Not on the calendar yet');
+  // Pick a day, with a clock time, without dragging.
+  await waiting.getByRole('button',{name:`Pick a day for “${lesson.title}”`}).click();let dialog=page.getByRole('dialog');await dialog.getByLabel('Day').fill(dayOffset(1));await dialog.getByLabel('Time').fill('09:30');await dialog.getByRole('button',{name:'Add to calendar'}).click();
+  await expect(main.getByText(`“${lesson.title}” is tomorrow at 09:30.`)).toBeVisible();await expect(main.locator('.up-next')).toContainText('Tomorrow at 09:30');
+  // Undo puts it back; a saved lesson is dragged from the shelf onto today.
+  await main.getByRole('button',{name:'Undo'}).click();await expect(main.locator('.up-next')).toContainText('Not on the calendar yet');
+  await waiting.getByRole('button',{name:`Pick a day for “${lesson.title}”`}).click();dialog=page.getByRole('dialog');await dialog.getByLabel('Day').fill(dayOffset(1));await dialog.getByLabel('Time').fill('09:30');await dialog.getByRole('button',{name:'Add to calendar'}).click();await expect(main.getByText(`“${lesson.title}” is tomorrow at 09:30.`)).toBeVisible();
+  const shelf=main.locator('.plan-shelf'),today=main.getByRole('region',{name:dayLabel(0),exact:true});
+  await expect(shelf.getByRole('listitem').filter({hasText:titles[2]})).toBeVisible();
+  // Phones have no drag, so they use the same button a keyboard would.
+  if(isMobile){await shelf.getByRole('button',{name:`Pick a day for “${titles[2]}”`}).click();dialog=page.getByRole('dialog');await dialog.getByLabel('Day').fill(dayOffset(0));await dialog.getByRole('button',{name:'Add to calendar'}).click();}
+  else await shelf.getByRole('listitem').filter({hasText:titles[2]}).dragTo(today);
+  await expect(today.locator('.calendar-card')).toContainText(titles[2]);await expect(shelf.getByRole('listitem').filter({hasText:titles[2]})).toHaveCount(0);await expect(today.locator('.calendar-card')).toContainText('16:00');
 
-  // Spec 18: progress per assignment, with undo; the same lesson inside the path stays separate.
-  const lessonEntry=page.locator('.plan-entry').first();
-  await lessonEntry.getByRole('button',{name:`Mark done “${lesson.title}”`}).click();await expect(main.getByText(`Marked “${lesson.title}” as done.`)).toBeVisible();
-  await main.getByRole('button',{name:'Undo'}).click();await expect(main.getByText(`“${lesson.title}” is no longer marked done.`)).toBeVisible();
-  await lessonEntry.getByRole('button',{name:`Mark done “${lesson.title}”`}).click();await expect(lessonEntry.locator('.done-label')).toContainText('Done');
-  await expect(page.locator('.plan-entry').nth(1).getByRole('button',{name:`Mark done “${lesson.title}”`})).toBeVisible();
-  // Spec 19: a newer version is offered, compared and chosen; past completion stays.
-  await fixtures.publishNewVersion(lesson.revisionId,{title:`${lesson.title} (new)`});await page.reload();
-  await lessonEntry.getByRole('button',{name:/Update available for/}).click();
-  const panel=main.getByRole('region',{name:`What changes in ${lesson.title} (new)`});await expect(panel).toContainText('Name');await expect(panel).toContainText('Past completions stay in the history.');
-  await axe(page);await page.screenshot({path:`artifacts/spec-17/update-${info.project.name}.png`,fullPage:true});
-  await panel.getByRole('button',{name:'Use the new version'}).click();await expect(main.getByText(/now uses the newer version/)).toBeVisible();
-  await expect(lessonEntry.locator('.done-label')).toContainText('Done with an earlier version');await expect(lessonEntry.locator('h3')).toHaveText(`${lesson.title} (new)`);
-  // Spec 18: Continue learning on the home page offers the next lesson in plan order.
+  // A made path fills the chosen weekdays, in order.
+  await shelf.getByRole('button',{name:'Made by you (1)'}).click();
+  await expect(shelf.getByRole('button',{name:`Pick days for “${myTitle}”`})).toBeVisible();
+  await shelf.getByRole('button',{name:`Pick days for “${myTitle}”`}).click();dialog=page.getByRole('dialog');await dialog.getByLabel('Start date').fill(dayOffset(14));await dialog.getByLabel('Time').fill('10:15');
+  await expect(dialog).toContainText('3 lessons');await dialog.getByRole('button',{name:'Add to calendar'}).click();await expect(main.getByText(`“${myTitle}” is on the calendar.`)).toBeVisible();await shelf.getByRole('button',{name:/^In My Plan/}).click();await expect(waiting).toContainText('0 of 3 done, 3 on the calendar');
+  await expect(page.locator('.skip-link')).not.toBeFocused();
+  await axe(page);await fits(page);await mkdir('artifacts/plan',{recursive:true});await page.screenshot({path:`artifacts/plan/week-${info.project.name}.png`,fullPage:true});
+  await main.getByRole('button',{name:'Month',exact:true}).click();await expect(main.getByRole('heading',{name:/Month/})).toBeVisible();await axe(page);await fits(page);await page.screenshot({path:`artifacts/plan/month-${info.project.name}.png`,fullPage:true});await main.getByRole('button',{name:'Week',exact:true}).click();
+
+  // Spec 18: progress per assignment, with undo, from the item panel.
+  const item=main.getByRole('button',{name:new RegExp(`^${titles[2]},`)});await item.click();dialog=page.getByRole('dialog');await expect(dialog.getByRole('link',{name:'Start'})).toBeVisible();await axe(page);
+  await dialog.getByRole('button',{name:'Mark done'}).click();await expect(dialog.locator('.done-label')).toContainText('Done');await dialog.getByRole('button',{name:'Close'}).click();
+  await expect(main.getByText(`Marked “${titles[2]}” as done.`)).toBeVisible();await expect(today.locator('.calendar-card')).toHaveClass(/is-done/);
+  await main.getByRole('button',{name:'Undo'}).click();await expect(main.getByText(`“${titles[2]}” is no longer marked done.`)).toBeVisible();await expect(today.locator('.calendar-card')).not.toHaveClass(/is-done/);
+  // Moving from the panel, and leaving the calendar without leaving the plan.
+  await item.click();dialog=page.getByRole('dialog');await dialog.getByLabel('Day').fill(dayOffset(1));await dialog.getByLabel('Time').fill('11:00');await dialog.getByRole('button',{name:'Move to this day'}).click();await expect(main.getByRole('region',{name:dayLabel(0),exact:true}).locator('.calendar-card')).toHaveCount(0);
+  await main.getByRole('button',{name:'Undo'}).click();await expect(today.locator('.calendar-card')).toContainText(titles[2]);
+  await page.reload();await expect(today.locator('.calendar-card')).toContainText('16:00');
+  await item.click();dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Remove from calendar'}).click();await expect(waiting).toContainText(titles[2]);
+  await waiting.getByRole('button',{name:`Remove “${titles[2]}”`}).click();await page.getByRole('dialog').getByRole('button',{name:'Remove',exact:true}).click();await expect(main.getByText(`Removed “${titles[2]}” from My Plan.`)).toBeVisible();await main.getByRole('button',{name:'Undo'}).click();await expect(main.getByText(`“${titles[2]}” is back in My Plan.`)).toBeVisible();
+
+  // A lesson has one version: an admin's change shows straight away, with no update to choose, and past completion stays.
+  const dated=main.getByRole('button',{name:new RegExp(`^${lesson.title},`)});await expect(dated).toBeVisible();
+  await dated.first().click();dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Mark done'}).click();await expect(dialog.locator('.done-label')).toContainText('Done');await dialog.getByRole('button',{name:'Close'}).click();
+  await fixtures.changeLive(lesson.revisionId,{title:`${lesson.title} (new)`});await page.reload();
+  const renamed=main.getByRole('button',{name:new RegExp(`^${lesson.title} \\(new\\),`)});await renamed.first().click();dialog=page.getByRole('dialog');
+  await expect(dialog.locator('.done-label')).toContainText('Done');await expect(dialog.getByRole('button',{name:/Update available/})).toHaveCount(0);
+  await axe(page);await page.screenshot({path:`artifacts/plan/changed-lesson-${info.project.name}.png`,fullPage:true});await dialog.getByRole('button',{name:'Close'}).click();
+  // Spec 18: Continue learning on the home page offers what is next on the calendar.
   await page.goto('/');await expect(page.getByRole('heading',{name:'Continue learning',level:1})).toBeVisible();
-  const next=main.getByRole('article',{name:'Up next for Mia'});await expect(next).toContainText(titles[2]);await axe(page);await fits(page);
+  const next=main.getByRole('article',{name:'Up next'});await expect(next).toContainText(titles[2]);await axe(page);await fits(page);
   await mkdir('artifacts/spec-18',{recursive:true});await page.screenshot({path:`artifacts/spec-18/home-${info.project.name}.png`,fullPage:true});
-  await next.getByRole('button',{name:`Mark done “${titles[2]}”`}).click();await expect(next.getByText(`Marked “${titles[2]}” as done.`)).toBeVisible();
-  await expect(next.locator('h3')).toHaveText(titles[0]);
-  await page.goto('/plan');
 
   const exported=await(await page.request.get('/api/account/export')).json();
-  expect(exported.children).toHaveLength(1);expect(exported.children[0].plans[0].entries).toHaveLength(2);expect(exported.children[0].plans[0].entries.flatMap((entry:{assignments:{completions:unknown[]}[]})=>entry.assignments).filter((item:{completions:unknown[]})=>item.completions.length)).toHaveLength(2);expect(exported.paths.some((path:{adapted_from_title:string})=>path.adapted_from_title===pathTitle)).toBe(true);
-  await page.goto('/my-paths');await expect(page.getByRole('link',{name:`Mia’s wonders ${tag}`,exact:true})).toBeVisible();await axe(page);await fits(page);
+  expect(exported.children).toBeUndefined();expect(exported.plan.entries).toHaveLength(3);expect(exported.plan.entries.flatMap((entry:{assignments:{scheduledFor:string|null}[]})=>entry.assignments).filter((row:{scheduledFor:string|null})=>row.scheduledFor)).toHaveLength(4);expect(exported.paths.some((path:{adapted_from_title:string})=>path.adapted_from_title===pathTitle)).toBe(true);
+  await page.goto('/my-paths');await expect(page.getByRole('link',{name:myTitle,exact:true})).toBeVisible();await axe(page);await fits(page);
 
-  await page.goto('/plan/children');await axe(page);await fits(page);await main.getByRole('button',{name:'Delete Mia'}).click();
-  await expect(main.getByText('Mia and their plans were deleted.')).toBeVisible();await page.goto('/plan');await expect(page.getByRole('heading',{name:'Add your first child'})).toBeVisible();
+  // A saved lesson goes to My Plan straight from its library card.
+  const saved=fixtures.lessons[0];await page.goto(lessonPath(saved.title,saved.lessonId));await main.getByRole('button',{name:'Save lesson'}).click();await expect(main.getByRole('button',{name:'Saved to My Library'})).toBeVisible();
+  await page.goto('/library');const added=main.getByRole('button',{name:`Add ${saved.title} to My Plan`});await expect(main.getByRole('button',{name:`Remove ${saved.title} from library`})).toBeVisible();await added.click();await expect(main.getByText(`Added “${saved.title}” to My Plan.`)).toBeVisible();
+  await page.reload();await expect(added).toHaveCount(0);await expect(main.locator('.library-shelf-item').filter({hasText:saved.title}).getByRole('link',{name:'In My Plan'})).toBeVisible();await axe(page);await fits(page);
+  await page.goto('/plan');await expect(main.locator('.plan-shelf')).toContainText(saved.title);
 });

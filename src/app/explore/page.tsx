@@ -1,46 +1,53 @@
+import Image from "next/image";
 import Link from "next/link";
-import { BookOpen, Heart, Search, ArrowRight } from "lucide-react";
-import { HeroArt } from "@/components/learning-art";
+import { BookOpen, Route, Search } from "lucide-react";
 import { LessonCard } from "@/components/lesson-card";
 import { DiscoveryChoices } from "@/components/discovery-choices";
-import { lessonTypes } from "@/features/authoring/document";
-import { catalogueHref, difficulties, hasFilters, parseCatalogueFilters, timeBands, type CatalogueFilters } from "@/features/catalogue/filters";
-import { catalogueSubjects, searchCatalogue } from "@/server/catalogue/service";
+import { PathCard } from "@/components/paths/path-card";
+import { ResourceTabs } from "@/components/resource-tabs";
+import { catalogueHref, hasFilters, noFilters, parseCatalogueFilters } from "@/features/catalogue/filters";
+import { catalogueSubjects, libraryTaste, searchCatalogue } from "@/server/catalogue/service";
+import { browsePaths, countPaths, pathTaste } from "@/server/paths/service";
+import { currentParent } from "@/server/auth/session";
 import { getPool } from "@/server/db/client";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { recordFunnel } from "@/server/beta/funnel";
 
-export const metadata = { title: "Explore", description: "Printable, parent-led lessons for children aged 3–13, reviewed by Rootnest editors.", alternates: { canonical: "/explore" } };
-export const dynamic = "force-dynamic";
-
-function describe(filters: CatalogueFilters, subjectName: string | undefined, topicName: string | undefined) {
-  return [filters.q && `“${filters.q}”`, filters.age ? `age ${filters.age}` : "all ages", topicName ?? subjectName, filters.time && timeBands[filters.time].label.toLowerCase(),
-    filters.type && lessonTypes[filters.type].toLowerCase(), filters.difficulty && difficulties[filters.difficulty].toLowerCase()].filter(Boolean).join(" · ");
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const paths = parseCatalogueFilters(await searchParams).view === "paths";
+  return { title: paths ? "Learning paths" : "Explore", description: paths ? "Lessons in a thoughtful order, from Rootnest editors and parents, for children aged 3–13." : "Printable, parent-led lessons for children aged 3–13, reviewed by Rootnest editors.", alternates: { canonical: paths ? "/explore?view=paths" : "/explore" } };
 }
+export const dynamic = "force-dynamic";
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const filters = parseCatalogueFilters(await searchParams), pool = getPool();
-  const [subjects, results] = await Promise.all([catalogueSubjects(pool), searchCatalogue(pool, filters)]);
-  const subject = subjects.find(item => item.id === filters.subject), topic = subject?.topics.find(item => item.slug === filters.topic);
+  const showPaths = filters.view === "paths", pathFilters = { age: filters.age, subject: filters.subject, from: filters.from, tag: filters.tag, q: filters.q };
+  // Step 4 of the Explore order looks at what a signed-in parent has saved.
+  const parent = await currentParent(), [lessonTaste, savedPaths] = parent ? await Promise.all([showPaths ? null : libraryTaste(pool, parent.id), showPaths ? pathTaste(pool, parent.id) : null]) : [null, null];
+  const [subjects, results, paths, pathTotal] = await Promise.all([catalogueSubjects(pool), searchCatalogue(pool, filters, lessonTaste), showPaths ? browsePaths(pool, pathFilters, savedPaths) : null, showPaths ? null : countPaths(pool, pathFilters)]);
+  const tabs = [{ kind: "lesson" as const, href: catalogueHref(filters, { view: "lessons" }, ""), count: results.total, current: !showPaths }, { kind: "path" as const, href: catalogueHref(filters, { view: "paths" }, ""), count: paths?.length ?? pathTotal ?? 0, current: showPaths }];
   const nothingPublished = subjects.every(item => item.lessons === 0), request = await headers();
   // Daily totals only; the search words themselves are never stored.
   after(() => recordFunnel(pool, filters.q ? "search" : "explore_view", request));
   return <>
-    <div className="container"><section className="hero" aria-labelledby="hero-title">
-      <div className="hero-copy"><p className="welcome-note">A little time. A lasting connection.</p>
-        <h1 id="hero-title">Be part of their<br />“I did it!” moments.</h1>
-        <p className="hero-description">You know your child best. We help you turn everyday curiosity into learning, with simple, hands-on lessons for ages 3–13. So you can teach them something new, and make a memory along the way.</p>
-        <a href="#find-a-lesson" className="button button-primary">Find a lesson to share <ArrowRight size={18} aria-hidden="true" /></a>
-        <p className="hero-footnote"><Heart size={15} aria-hidden="true" /> No teaching experience needed. Just you, together.</p>
-      </div><HeroArt />
-    </section></div>
     <section className="container discovery-section" id="find-a-lesson" aria-labelledby="discovery-title">
-      <nav className="resource-tabs" aria-label="Explore resources"><Link href="/explore" aria-current="page">Lessons</Link><Link href="/paths">Learning paths</Link></nav>
-      <div className="section-heading"><div><h2 id="discovery-title">Find their next “aha!”</h2><p>Start with their age. Follow what makes them curious.</p></div><span className="section-doodle" aria-hidden="true">✳</span></div>
+      <header className="explore-banner">
+        <div className="explore-banner-copy"><h1 id="discovery-title">Lessons you can lead, moments they’ll remember.</h1><p>Print a simple, step-by-step lesson and learn side by side with a child aged 3–13. Every lesson is checked by our editors, and no teaching experience is needed.</p></div>
+        <div className="explore-banner-photo">
+          <Image src="/images/landing/learning-together.webp" alt="A mother and daughter sharing a delighted smile as they plant a little seedling together" fill sizes="(max-width: 760px) 92vw, 44vw" preload />
+          <svg viewBox="0 0 120 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H72C104 46 46 92 66 142C80 178 98 204 84 240H0Z" /><path className="explore-banner-trail" d="M84 0C116 46 58 92 78 142C92 178 110 204 96 240" /></svg>
+        </div>
+      </header>
       <DiscoveryChoices filters={filters} subjects={subjects} />
-      <div className="results-heading" id="lessons"><h2 className="results-title">{filters.q ? "Lessons that match" : "A little something to explore"}</h2><span aria-live="polite">{results.total} {results.total === 1 ? "lesson" : "lessons"}</span></div>
-      {hasFilters(filters) && <p className="filter-summary">Showing {describe(filters, subject?.name, topic?.title)}.</p>}
+      <p className="resource-explainer"><span><strong>Lessons</strong> are single activities to do together.</span> <span><strong>Learning paths</strong> link several lessons in order, so a topic grows step by step.</span></p>
+      <ResourceTabs id="lessons" tabs={tabs} />
+      {paths ? <>
+        <div className="results-heading"><h2 className="results-title">{paths.length} {paths.length === 1 ? "adventure" : "adventures"} to explore</h2><Link className="text-link" href="/my-paths/new">Make your own path</Link></div>
+        {paths.length > 0 ? <div className="path-grid">{paths.map(path => <PathCard key={path.pathId} path={path} />)}</div> :
+          <div className="empty-results"><Route size={30} aria-hidden="true" /><h3>New paths are taking shape</h3><p>Try another age or subject, or explore individual lessons while our editors prepare more paths.</p><Link href={catalogueHref({ ...noFilters, view: "paths" })} className="text-link">Clear filters</Link></div>}
+      </> : <>
+      <div className="results-heading"><h2 className="results-title">{filters.q ? "Lessons that match" : "A little something to explore"}</h2><span aria-live="polite">{results.total} {results.total === 1 ? "lesson" : "lessons"}</span></div>
       {results.lessons.length > 0 ? <>
         <div className="lesson-grid">{results.lessons.map(lesson => <LessonCard key={lesson.lessonId} lesson={lesson} />)}</div>
         {results.hasMore && <div className="show-more"><Link className="button button-secondary" href={catalogueHref(filters, { page: filters.page + 1 }, "")} scroll={false}>Show more lessons</Link><p className="field-help">Showing {results.lessons.length} of {results.total}.</p></div>}
@@ -49,6 +56,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <div className="empty-results"><Search size={30} aria-hidden="true" /><h3>No lessons match just yet</h3>
           {results.suggestions.length > 0 ? <><p>These choices have lessons waiting:</p><ul className="suggestion-list">{results.suggestions.map(item => <li key={item.href}><Link href={item.href} className="chip">{item.label} <span className="chip-count">{item.count}</span></Link></li>)}</ul></> : <p>Try a different age, subject or word.</p>}
           <Link href="/explore#lessons" className="text-link">Clear filters</Link></div>}
+      </>}
     </section>
     <section className="container together-section" aria-labelledby="together-title">
       <div className="together-symbol"><BookOpen size={42} strokeWidth={1.5} aria-hidden="true" /></div>

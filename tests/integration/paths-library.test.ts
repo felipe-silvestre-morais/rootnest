@@ -3,7 +3,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createPool} from '@/server/db/connection';
 import {withContentActor} from '@/server/db/content-context';
 import {imagePageForTest,approveForTest,withdrawForTest} from './editorial-helpers';
-import {createPath,savePath,copyPathRevision,decidePath,getAdminPath,browsePaths,pathsWithLesson,publicPath,relatedPaths} from '@/server/paths/service';
+import {createPath,savePath,duplicatePath,decidePath,getAdminPath,browsePaths,pathsWithLesson,publicPath,relatedPaths,searchWorkshop,workshopQuery} from '@/server/paths/service';
 import {saveResource,removeResource,getLibrary} from '@/server/library/service';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Isolated test database required');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
@@ -52,10 +52,36 @@ describe('curated paths and private bookmarks',()=>{
     expect((await relatedPaths(pool,(await publicPath(pool,pathId))!)).map(item=>item.pathId)).toEqual([sharedTags,sameSubject]);
     expect((await publicPath(pool,pathId))?.items.map(item=>item.revisionId)).toEqual(revisions.slice(0,2));
     expect((await pathsWithLesson(pool,lessonIds[0])).map(item=>item.pathId)).toContain(pathId);expect(await pathsWithLesson(pool,lessonIds[2])).toEqual([]);
-    await expect(savePath(pool,admin,pathRevision,document(),0)).rejects.toMatchObject({status:409});
-    const copied=await copyPathRevision(pool,admin,pathRevision),draft=await getAdminPath(pool,admin,copied.revisionId);
-    await savePath(pool,admin,copied.revisionId,{...document(),revisionIds:[revisions[1],revisions[0]]},0);
-    await expect(savePath(pool,admin,copied.revisionId,document(),0)).rejects.toMatchObject({status:409});expect(draft.document.revisionIds).toEqual(document().revisionIds);
+  });
+  it('edits a published path in place, logs the change and refuses edits that would break it',async()=>{
+    // One version per path (migration 0045): saving a published path changes what families see at once.
+    const live=await getAdminPath(pool,admin,pathRevision);expect(live.live).toBe(true);
+    const saved=await savePath(pool,admin,pathRevision,{...document(),title:'Discover shapes again',revisionIds:[revisions[1],revisions[0]]},live.editVersion);
+    expect(saved.revisionId).toBe(pathRevision);
+    expect(await publicPath(pool,pathId)).toMatchObject({title:'Discover shapes again',items:[{revisionId:revisions[1]},{revisionId:revisions[0]}]});
+    expect((await getAdminPath(pool,admin,pathRevision)).changes[0]).toMatchObject({fields:['title','lessons'],by_me:true});
+    await expect(savePath(pool,admin,pathRevision,document(),live.editVersion)).rejects.toMatchObject({status:409});
+    // An unpublished lesson, or no tags, would break the published path, so nothing is saved.
+    await expect(savePath(pool,admin,pathRevision,{...document(),revisionIds:[revisions[0],revisions[2]]},saved.editVersion)).rejects.toThrow(/published/);
+    await expect(savePath(pool,admin,pathRevision,{...document(),tags:[]},saved.editVersion)).rejects.toThrow(/at least one tag/);
+    expect((await publicPath(pool,pathId))?.title).toBe('Discover shapes again');
+    await savePath(pool,admin,pathRevision,document(),saved.editVersion);
+    expect((await publicPath(pool,pathId))?.items.map(item=>item.revisionId)).toEqual(revisions.slice(0,2));
+    // Duplicate makes a separate private draft; the original is unchanged.
+    const copy=await duplicatePath(pool,admin,pathRevision);extraPaths.push(copy.pathId);
+    const draft=await getAdminPath(pool,admin,copy.revisionId);expect(draft).toMatchObject({status:'draft',live:false});expect(draft.document.revisionIds).toEqual(revisions.slice(0,2));
+    await savePath(pool,admin,copy.revisionId,{...document(),revisionIds:[revisions[1]]},0);
+    expect((await publicPath(pool,pathId))?.items).toHaveLength(2);
+  });
+  it('finds curated paths in the workshop by words, typos and filters, for reviewers only',async()=>{
+    const find=(q:Record<string,string>)=>searchWorkshop(pool,admin,workshopQuery({subject,...q}));
+    const all=await find({});expect(all.counts.published).toBe(3);expect(all.counts.draft).toBe(2);
+    expect(all.items.find(item=>item.pathId===pathId)).toMatchObject({state:'published',lessons:2,families:0});
+    expect((await find({q:'discov colour',state:'published'})).items.map(item=>item.pathId)).toEqual([pathId]);
+    expect((await find({q:'discovr'})).items.map(item=>item.pathId)).toContain(pathId);
+    expect((await find({state:'draft'})).items.every(item=>item.state==='draft')).toBe(true);
+    expect((await find({size:'large'})).items).toEqual([]);expect((await find({age:'13'})).counts.published).toBe(3);
+    await expect(searchWorkshop(pool,alice,workshopQuery({}))).rejects.toMatchObject({status:403});
   });
   it('saves once under concurrency, isolates accounts, and prevents forged private bookmarks',async()=>{
     await Promise.all(Array.from({length:4},()=>saveResource(pool,alice,'lesson',revisions[0])));
@@ -68,7 +94,9 @@ describe('curated paths and private bookmarks',()=>{
     await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'unpublish',reason:'Retired for test'})]);await client.query("UPDATE lesson_revision SET visibility='private' WHERE id=$1",[revisions[0]]);});
     expect(await publicPath(pool,pathId)).toBeNull();
     await owner.query('UPDATE lesson SET owner_id=$2 WHERE id=$1',[lessonIds[0],bob]);
-    try{const copied=await copyPathRevision(pool,admin,pathRevision);expect((await getAdminPath(pool,admin,copied.revisionId)).document.revisionIds).toEqual(revisions.slice(0,2));}
+    // The editor names each lesson and says why one is not in Explore, even when the picker leaves it out.
+    try{const copied=await duplicatePath(pool,admin,pathRevision);extraPaths.push(copied.pathId);const copy=await getAdminPath(pool,admin,copied.revisionId);
+      expect(copy.document.revisionIds).toEqual(revisions.slice(0,2));expect(copy.lessons.map(item=>[item.title,item.state])).toEqual([['Shapes 0','retired'],['Shapes 1','published']]);}
     finally{await owner.query('UPDATE lesson SET owner_id=$2 WHERE id=$1',[lessonIds[0],admin]);}
     await withContentActor(pool,alice,async client=>{expect((await client.query('SELECT id FROM lesson_revision WHERE id=$1',[revisions[0]])).rowCount).toBe(1);});
     await withContentActor(pool,bob,async client=>{expect((await client.query('SELECT id FROM lesson_revision WHERE id=$1',[revisions[0]])).rowCount).toBe(0);});
@@ -78,18 +106,10 @@ describe('curated paths and private bookmarks',()=>{
     await removeResource(pool,alice,'path',pathId);
     await withContentActor(pool,alice,async client=>{expect((await client.query('SELECT id FROM lesson_revision WHERE id=$1',[revisions[0]])).rowCount).toBe(0);});
   });
-  it('never labels an older public version as a newer update',async()=>{
-    const next=(await owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max,objectives,parent_guidance) VALUES($1,2,'Shapes newer version',3,13,$2,'Explore together') RETURNING id",[lessonIds[1],JSON.stringify(['Notice shapes'])])).rows[0].id;
-    const client=await owner.connect();try{await client.query('BEGIN');await imagePageForTest(client,next,admin);await client.query('COMMIT');}finally{client.release();}
-    await withContentActor(pool,admin,client=>approveForTest(client,next));
-    await saveResource(pool,alice,'lesson',revisions[1]);expect((await getLibrary(pool,alice)).find(item=>item.id===lessonIds[1])?.latestRevisionId).toBe(next);
-    await saveResource(pool,alice,'lesson',next);
-    await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'unpublish',reason:'Retire newest version'})]);await client.query("UPDATE lesson_revision SET visibility='private' WHERE id=$1",[next]);});
-    const saved=(await getLibrary(pool,alice)).find(item=>item.id===lessonIds[1]);expect(saved?.revisionId).toBe(next);expect(saved?.latestRevisionId).toBeNull();
-    await withContentActor(pool,admin,client=>withdrawForTest(client,next));
-    const newest=(await owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max,objectives,parent_guidance) VALUES($1,3,'Shapes newest version',3,13,$2,'Explore together') RETURNING id",[lessonIds[1],JSON.stringify(['Notice shapes'])])).rows[0].id;
-    const img=await owner.connect();try{await img.query('BEGIN');await imagePageForTest(img,newest,admin);await img.query('COMMIT');}finally{img.release();}await withContentActor(pool,admin,client=>approveForTest(client,newest));
-    const replacement=(await getLibrary(pool,alice)).find(item=>item.id===lessonIds[1]);expect(replacement?.state).toBe('unavailable');expect(replacement?.latestRevisionId).toBe(newest);await removeResource(pool,alice,'lesson',lessonIds[1]);
+  it('keeps one version per saved lesson, so a saved lesson never offers an update',async()=>{
+    await saveResource(pool,alice,'lesson',revisions[1]);expect((await getLibrary(pool,alice)).find(item=>item.id===lessonIds[1])).toMatchObject({revisionId:revisions[1]});
+    await expect(owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max) VALUES($1,1,'Shapes second version',3,13)",[lessonIds[1]])).rejects.toMatchObject({code:'23505'});
+    await removeResource(pool,alice,'lesson',lessonIds[1]);
   });
   it('blocks withdrawn saved content immediately and leaves an unavailable removable bookmark',async()=>{
     await saveResource(pool,alice,'lesson',revisions[1]);await withContentActor(pool,admin,client=>withdrawForTest(client,revisions[1]));

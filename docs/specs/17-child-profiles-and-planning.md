@@ -1,50 +1,36 @@
-# Spec 17 — Private child profiles and simple planning
+# Spec 17 — My Plan: one calendar per account
 
-Parents can optionally add children and keep a simple plan of lessons and learning paths for each one. Browsing, downloading, saving and making paths never require a child profile.
+> Update, 4 November 2026: a lesson now has one version, and admins edit approved lessons in place. Rework happens through **Duplicate as a new lesson**, not a new revision. See the note at the top of Spec 19.
 
-## Child data: minimal by design
+Parents can keep one private calendar of lessons and learning paths. Browsing, downloading, saving and making paths never require it. There are no child profiles: Rootnest stores nothing about a child. Migration 0037 removed them, merging every child's plans into one, combining duplicates and keeping all progress.
 
-- **A child profile holds only:**
-  - a nickname (1–40 characters, a nickname is fine)
-  - a learning age from 3 to 13, maintained by the parent and used to suggest suitable lessons
-  - a card colour
-- **Never collected:** surnames, photos, birth dates, schools, child accounts, free-text notes, assessments, or any health or special-category data.
-- **Limits:** up to 8 children per account.
-- **Before the first child is added,** the parent sees what is stored, who can see it, and how to delete it, and confirms it.
-- **Who can see it:** profiles belong to one parent account. Shared guardianship is deferred. Row-level security restricts profiles to that account. Moderators and administrators cannot read them.
-- **Where child data never goes:** server logs, funnel totals (which count only "added to a plan", with no child, account or resource), AI prompts and public pages. Nicknames never appear in URLs: a child is addressed as `/plan/<id>`, an opaque id. The empty-plan link to Explore uses the ordinary public age filter (`?age=6`), which identifies no one.
-- **Deletion:**
-  - Deleting a child immediately deletes that child's plans and entries, after a confirmation that says exactly this.
-  - Deleting the account deletes every child profile and plan.
-  - Account export includes the children, their plans and every entry.
-- **Production switch:** collection is off in production unless `CHILD_PROFILES_ENABLED=true`, which should only be set once the privacy notice covers child profiles (purpose, legal basis, retention and rights). `npm run beta:check` reports the setting.
+## What is kept
 
-## Plans
+- **One plan per parent account,** created with its first item. Row-level security restricts it to that account. Moderators and administrators cannot read it.
+- **Entries** each refer to exactly one lesson revision or one learning-path revision, enforced with checked composite foreign keys and an exactly-one check. A lesson or path is in the plan once. Limit: 300 entries.
+- **Assignments** (Spec 18) are the lessons of each entry. Each may have a `scheduled_for` date and clock time, stored as wall-clock time with no time zone, so a lesson planned for 16:00 stays at 16:00. Parents change it only through `schedule_assignment`.
+- **Where this never goes:** server logs, funnel totals (which count only "added to a plan", with no account or resource), AI prompts and public pages.
+- **Deletion and export:** deleting the account deletes the plan. Account export includes every entry, date and completion.
 
-- **Plans per child:** each child has plans, with exactly one active plan. The first plan, "<nickname>'s plan", is created with the child. A parent may start another plan, rename one, or make another plan active. Earlier plans keep their entries.
-- **Entries:** a plan's ordered entries each refer to exactly one lesson revision or one learning-path revision. This is enforced with checked composite foreign keys and an exactly-one check. A lesson or path appears at most once in a plan.
-- **What can be added:**
-  - published public lessons
-  - published public paths
-  - the parent's own paths (Spec 16), pinned to their latest saved revision
-- **Pinned versions:** entries pin the exact revision. Later edits or curator updates never change a plan; explicit upgrades are Spec 19.
-- **Retired and withdrawn content:** retired content stays usable from the plan. Withdrawn content shows as unavailable.
-- **Path entries:** a path stays visible as one grouped entry listing its lessons in order.
-- **Adding:** use **Add to my child's plan** on lesson and path pages and on My paths. With several children, the parent picks one. A lesson already in the plan shows "Already in Mia's plan". With no children, the parent gets a link to add one first.
-- **My Plan (`/plan`):** shows one tab per child and the active plan's entries. Each entry has Open, Move up / Move down and Remove, and removal offers **Undo**. There are empty states for signed-out parents, parents with no children and empty plans.
-- **What this spec does not track:** saving, planning and completing are separate. This spec records no completion or progress; that is Spec 18.
-- **Limits:** 100 entries per plan, 10 plans per child, and rate limits on plan changes.
+## What can be added
+
+- published public lessons and paths
+- the parent's own paths (Spec 16), pinned to a saved revision
+- the parent's own lessons, before review. They stay private, open in My lessons and can be marked done. Deleting the lesson removes it from the plan.
+
+Entries pin the exact revision; explicit upgrades are Spec 19. Retired content stays usable. Withdrawn content shows as unavailable.
+
+## My Plan (`/plan`)
+
+- **Up next:** the soonest lesson from today on, with its day, time and length, and Start. With nothing dated, the first lesson waiting for a day.
+- **Calendar:** a week of seven days starting on Monday, today highlighted, with arrows, Today, and a Month view. Cards show time, title and length. Opening a card offers Start, Mark done, Do it again, a new day and time, Remove from calendar, and Remove from My Plan.
+- **Dragging:** cards move between days and keep their clock time. Anything new dropped on a day starts at 16:00. Every drag has a button alternative, for phones and keyboards.
+- **Past days:** faded, with "Move to another day". Never red, never "overdue".
+- **Add to your calendar:** one grid of short cards under the calendar, with the tabs In My Plan, Saved and Made by you. In My Plan holds lessons waiting for a day and each learning path with its progress, Pick days and Remove. Items already in the plan leave Saved and Made by you. A path's newer version and earlier lessons open in a dialog.
+- **Learning paths:** a start date, weekdays and a time fill the calendar in order with the lessons still to do. Each can then move on its own. Choosing days again re-fills what is left.
+- **Undo** follows moving, marking done and removing. No reminders or emails.
+- **Adding elsewhere:** lesson and path pages and My paths offer **Add to My Plan**, and saved cards in My Library offer **Add to plan** beside Remove. Each then shows **In My Plan**. Old `/plan/...` addresses redirect to `/plan`.
 
 ## Verification
 
-Integration tests cover:
-
-- isolation between parents and from reviewers
-- the exactly-one and duplicate checks
-- refusal of drafts, withdrawn content and other parents' paths
-- revision pinning after the source path is edited
-- path deletion being blocked while the path is in a plan
-- deleting a child and deleting the account
-- export
-
-End-to-end tests cover adding a child, adapting a path, reordering, adding to a plan, undoing a removal, and axe and phone-width checks.
+Integration tests cover isolation between parents and from reviewers, the exactly-one and duplicate checks, refusal of other parents' drafts and paths, revision pinning, path deletion being blocked while planned, dates kept exactly, path filling, own unreviewed lessons, and account deletion. End-to-end tests cover adding, picking a day and time, dragging, path filling, undo, updates, export, and axe and phone-width checks.

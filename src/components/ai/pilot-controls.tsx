@@ -1,44 +1,40 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {Pause,Play,RotateCcw,Send} from 'lucide-react';
-import {activityStyles} from '@/features/ai/input';
+import {Pause,Play,RotateCcw} from 'lucide-react';
+import {defaultDetailsTemplate,defaultPageTwoTemplate,defaultPathTemplate,defaultPromptTemplate,detailsFields,pageTwoFields,pathFields,promptFields} from '@/features/ai/input';
 import {Button} from '../ui/button';
+import {confirmAction} from '@/components/ui/confirm';
 
-type Topic={id:string;title:string;subject:string};
 async function send(url:string,method:string,body?:unknown){
   const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
   if(!response.ok){let message='That did not work. Please try again.';try{message=(await response.json()).message??message;}catch{}throw new Error(message);}
   return response.status===204?null:response.json();
 }
 
-export function AiRequestForm({topics,unavailable}:{topics:Topic[];unavailable:string|null}){
-  const router=useRouter();
-  const [form,setForm]=useState({topicId:topics[0]?.id??'',ageMin:6,ageMax:9,pageCount:1 as 1|2,goal:'',activityStyle:'explain-practise',notes:''}),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const patch=(values:Partial<typeof form>)=>setForm({...form,...values});
-  async function submit(event:React.FormEvent){event.preventDefault();setBusy(true);setError('');
-    try{const result=await send('/api/admin/ai','POST',form);router.push(`/admin/ai/${result.id}`);}catch(problem){setError(problem instanceof Error?problem.message:'The request was not queued.');setBusy(false);}
-  }
-  const ages=Array.from({length:11},(_,i)=>i+3);
-  return <section className="studio-section" aria-labelledby="new-ai-lesson"><h2 id="new-ai-lesson">Ask for a lesson</h2><p className="studio-help">Describe the lesson, not the child. Never include names or personal details; they are refused.</p>
-    {unavailable&&<p className="form-notice">{unavailable}</p>}{error&&<p className="form-error" role="alert">{error}</p>}
-    <form onSubmit={submit}><fieldset disabled={busy||!!unavailable}><legend className="sr-only">AI lesson request</legend><div className="studio-fields">
-      <div className="form-field studio-wide"><label htmlFor="ai-topic">Subject and topic</label><select id="ai-topic" value={form.topicId} required onChange={event=>patch({topicId:event.target.value})}>{topics.map(topic=><option key={topic.id} value={topic.id}>{topic.subject} · {topic.title}</option>)}</select></div>
-      <div className="form-field"><label htmlFor="ai-age-min">Youngest age</label><select id="ai-age-min" value={form.ageMin} onChange={event=>{const ageMin=Number(event.target.value);patch({ageMin,ageMax:Math.max(ageMin,form.ageMax)});}}>{ages.map(age=><option key={age} value={age}>{age} years</option>)}</select></div>
-      <div className="form-field"><label htmlFor="ai-age-max">Oldest age</label><select id="ai-age-max" value={form.ageMax} onChange={event=>{const ageMax=Number(event.target.value);patch({ageMax,ageMin:Math.min(ageMax,form.ageMin)});}}>{ages.map(age=><option key={age} value={age}>{age} years</option>)}</select></div>
-      <fieldset className="form-field studio-wide ai-pages"><legend>Pages</legend><label><input type="radio" name="ai-pages" checked={form.pageCount===1} onChange={()=>patch({pageCount:1})}/>One page</label><label><input type="radio" name="ai-pages" checked={form.pageCount===2} onChange={()=>patch({pageCount:2})}/>Two pages (front and back)</label></fieldset>
-      <div className="form-field studio-wide"><label htmlFor="ai-goal">What should the child learn?</label><textarea id="ai-goal" value={form.goal} required minLength={8} maxLength={300} rows={2} onChange={event=>patch({goal:event.target.value})} placeholder="For example, recognise the seven continents on a world map"/></div>
-      <div className="form-field studio-wide"><label htmlFor="ai-style">Activity style</label><select id="ai-style" value={form.activityStyle} onChange={event=>patch({activityStyle:event.target.value})}>{Object.entries(activityStyles).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
-      <div className="form-field studio-wide"><label htmlFor="ai-notes">Notes for the designer</label><textarea id="ai-notes" value={form.notes} maxLength={600} rows={2} onChange={event=>patch({notes:event.target.value})}/><p className="field-help">Optional. Materials to use or avoid, tone, or a theme.</p></div>
-    </div><Button type="submit"><Send size={17} aria-hidden="true"/>{busy?'Queuing…':'Queue AI lesson'}</Button></fieldset></form>
-  </section>;
-}
-
 export function PilotControl({paused}:{paused:boolean}){
   const router=useRouter(),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  async function toggle(){if(!paused&&!window.confirm('Pause the AI pilot? Running requests stop before their next provider call.'))return;setBusy(true);setError('');
+  async function toggle(){if(!paused&&!(await confirmAction({title:'Pause the AI pilot?',message:'Running requests stop before their next provider call.',confirmLabel:'Pause the pilot'})))return;setBusy(true);setError('');
     try{await send('/api/admin/ai/control','POST',{paused:!paused});router.refresh();}catch(problem){setError(problem instanceof Error?problem.message:'Could not change the pilot.');}finally{setBusy(false);}}
   return <div className="pilot-control">{error&&<span className="form-error" role="alert">{error}</span>}<Button type="button" variant="secondary" disabled={busy} onClick={toggle}>{paused?<><Play size={16} aria-hidden="true"/>Resume pilot</>:<><Pause size={16} aria-hidden="true"/>Pause pilot</>}</Button></div>;
+}
+
+const templates={
+  image:{key:'promptTemplate',id:'prompt-template',title:'Page image prompt',fallback:defaultPromptTemplate,fields:promptFields,help:"Merged with what the creator enters, then sent to draw each page. Rootnest's safety rules are always added and can't be changed here."},
+  pageTwo:{key:'pageTwoTemplate',id:'page-two-template',title:'Page 2 activity prompt',fallback:defaultPageTwoTemplate,fields:pageTwoFields,help:"Used instead of the page image prompt to draw page 2 of a two-page lesson: one activity that practises page 1. Rootnest's safety rules are always added and can't be changed here."},
+  details:{key:'detailsTemplate',id:'details-template',title:'Lesson details prompt',fallback:defaultDetailsTemplate,fields:detailsFields,help:"Sent with the finished pages to write the title, summary, goals, guidance and answers. Rootnest's safety rules and the answer format are always added and can't be changed here."},
+  path:{key:'pathTemplate',id:'path-template',title:'Learning path prompt',fallback:defaultPathTemplate,fields:pathFields,help:"Merged with what the creator enters to plan a learning path's lessons. Rootnest's safety rules and the answer format are always added and can't be changed here."}
+} as const;
+// The text merged with every new lesson request; earlier requests keep the text they used.
+export function PromptTemplateEditor({initial,kind='image'}:{initial:string;kind?:keyof typeof templates}){
+  const t=templates[kind],router=useRouter(),[template,setTemplate]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
+  async function save(value:string|null){setBusy(true);setError('');setStatus('');
+    try{await send('/api/admin/ai/control','POST',{[t.key]:value});setTemplate(value??t.fallback);setStatus(value===null?'Back to the default template.':`Template saved. New ${kind==='path'?'learning paths':'lessons'} will use it.`);router.refresh();}catch(problem){setError(problem instanceof Error?problem.message:'Could not save the template.');}finally{setBusy(false);}}
+  return <section id={t.id} className="studio-section" aria-labelledby={`${t.id}-title`}><h2 id={`${t.id}-title`}>{t.title}</h2><p className="studio-help">{t.help}</p>
+    <div className="form-field"><label htmlFor={`${t.id}-text`}>Template</label><textarea id={`${t.id}-text`} value={template} rows={kind==='image'?10:16} maxLength={4000} disabled={busy} onChange={event=>setTemplate(event.target.value)}/></div>
+    <ul className="prompt-fields" aria-label="Fields you can use">{Object.entries(t.fields).map(([key,label])=><li key={key}><code>{`{${key}}`}</code> {label}</li>)}</ul>
+    {error&&<p className="form-error" role="alert">{error}</p>}{status&&<p className="form-notice" role="status">{status}</p>}
+    <div className="button-row"><Button type="button" disabled={busy} onClick={()=>save(template)}>Save template</Button><Button type="button" variant="secondary" disabled={busy} onClick={()=>save(null)}>Reset to default</Button></div></section>;
 }
 
 export function ResumeRequest({id}:{id:string}){

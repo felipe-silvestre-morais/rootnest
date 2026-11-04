@@ -10,7 +10,8 @@ describe('complete image lesson pages',()=>{
   });
   it('requires an image and description, rejects blocks/orientation and limits page count',()=>{
     const doc={...document(),pages:[{assetId:image,alt:'Complete worksheet'}]};
-    for(const pages of [[],Array(3).fill(doc.pages[0]),[{assetId:'',alt:'Missing image'}],[{assetId:image,alt:''}],[{assetId:image,alt:'Page',orientation:'portrait'}],[{orientation:'portrait',blocks:[{type:'explanation',text:'Old layout'}]}]])expect(()=>validateLesson({...doc,pages})).toThrow();
+    for(const pages of [[],Array(3).fill(doc.pages[0]),[{assetId:'',alt:'Missing image'}],[{assetId:image,alt:'Page',orientation:'portrait'}],[{orientation:'portrait',blocks:[{type:'explanation',text:'Old layout'}]}]])expect(()=>validateLesson({...doc,pages})).toThrow();
+    expect(validateLesson({...doc,pages:[{assetId:image,alt:''}],objectives:[]}).pages[0].alt).toBe('');
     for(const patch of [{ageMin:2},{ageMax:14},{ageMin:10,ageMax:3},{role:'admin'}])expect(()=>validateLesson({...doc,...patch})).toThrow();
   });
   it('retains incomplete page selections for local recovery but cannot save them',()=>{
