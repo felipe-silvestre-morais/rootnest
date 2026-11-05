@@ -1,7 +1,7 @@
 import {refusedTopic,requestBlocked,sanitizePrompt} from '@/features/ai/sanitize';
 import {describe,expect,it} from 'vitest';
 import {readAiConfig,DEFAULT_PRICES} from '@/config/ai';
-import {validateGenerationInput,personalDataIn,defaultPromptTemplate,defaultDetailsTemplate,fillPrompt,validatePromptTemplate,validateDetailsTemplate,validatePathGenerationInput,validatePathTemplate,defaultPathTemplate,defaultPageTwoTemplate,validatePageTwoTemplate,validateUploadGenerationInput} from '@/features/ai/input';
+import {validateGenerationInput,personalDataIn,defaultPromptTemplate,defaultDetailsTemplate,fillPrompt,fillPageTemplate,noDetails,validatePromptTemplate,validateDetailsTemplate,validatePathGenerationInput,validatePathTemplate,defaultPathTemplate,defaultPageTwoTemplate,validatePageTwoTemplate,validateUploadGenerationInput} from '@/features/ai/input';
 import {costUsd,estimateImage,estimateText,noUsage} from '@/server/ai/pricing';
 import {DETAILS_SCHEMA,DETAILS_SYSTEM,REVIEW_SCHEMA,SAFETY_PROMPT,REVIEWER_SYSTEM,detailsUser,imagePrompt,reviewerUser,PATH_SCHEMA,PATH_SYSTEM,pathUser,type DetailsOutput,type PathOutput,type UploadOutput} from '@/server/ai/prompts';
 import {normaliseOutline,outlineText,OutlineError} from '@/server/ai/outline';
@@ -166,12 +166,18 @@ describe('new lesson requests',()=>{
 describe('prompt template',()=>{
   const values={subject:'Geography',topic:'Rivers',ageMin:'6',ageMax:'9',difficulty:'developing',lessonType:'Explain',paperSize:'A4',orientation:'portrait',prompt:'Why is {topic} wet?'};
   it('merges the choices once, leaving braces in the prompt alone',()=>{
-    const merged=fillPrompt(defaultPromptTemplate,values);
+    const merged=fillPrompt(`${defaultPromptTemplate} {prompt}`,values);
     expect(merged).toContain('about Rivers, Geography, for children aged 6 to 9 in A4 portrait');expect(merged).toContain('Why is {topic} wet?');
   });
-  it('needs the prompt field and known fields only',()=>{
+  it('adds a lesson description at the end when the page template has no {prompt}, and nothing when there is none',()=>{
+    expect(fillPageTemplate(defaultPromptTemplate,values).endsWith('\n\nAbout this lesson:\nWhy is {topic} wet?')).toBe(true);
+    expect(fillPageTemplate('Draw {topic}. {prompt}',values)).toBe('Draw Rivers. Why is {topic} wet?');
+    expect(fillPageTemplate(defaultPromptTemplate,{...values,prompt:noDetails})).not.toContain('About this lesson');
+    expect(defaultPromptTemplate).not.toContain('{prompt}');expect(defaultPageTwoTemplate).not.toContain('{prompt}');
+  });
+  it('allows known fields only, with {prompt} optional',()=>{
     expect(validatePromptTemplate(defaultPromptTemplate)).toBe(defaultPromptTemplate);
-    expect(()=>validatePromptTemplate('Make a lesson on {subject}')).toThrow(/prompt/);
+    expect(validatePromptTemplate('Make a lesson on {subject}')).toBe('Make a lesson on {subject}');
     expect(()=>validatePromptTemplate('{prompt} for {grade}')).toThrow(/grade/);
   });
   it('sends the merged brief to every page image',()=>{
@@ -241,7 +247,10 @@ describe('Two-page lessons',()=>{
     const two={...input,brief:'POSTER TEMPLATE',pageOne:'Asia and Africa',pageTwo:{activity:'hands-on' as const,idea:'Make a clay globe'},pageTwoBrief:'ACTIVITY TEMPLATE'};
     const first=imagePrompt(two,1),second=imagePrompt(two,2);
     expect(first).toContain('POSTER TEMPLATE');expect(first).toContain('This page covers:\nAsia and Africa');expect(first).toContain('leave the practice for it');expect(first).not.toContain('ACTIVITY TEMPLATE');
-    expect(second).toContain('ACTIVITY TEMPLATE');expect(second).not.toContain('POSTER TEMPLATE');expect(second).not.toContain('Asia and Africa');expect(second).toContain('the activity page described below');
+    expect(second).toContain('ACTIVITY TEMPLATE');expect(second).not.toContain('POSTER TEMPLATE');expect(second).toContain('Page 1 of this lesson covers:\nAsia and Africa');expect(second).toContain('the activity page described below');expect(second).not.toContain('attached image');
+    // With the finished page 1 attached, page 2 is told to use it as a reference and not copy it.
+    const drawn=imagePrompt(two,2,'',true);expect(drawn).toContain('The attached image is the finished page 1');expect(drawn).toContain('do not copy, edit or repeat page 1');
+    expect(reviewerUser(two,2,1,true)).toContain('The second image is the finished page 1');expect(reviewerUser(two,2,1)).not.toContain('second image');expect(reviewerUser(two,2,1)).toContain('"pageOneCovers":"Asia and Africa"');
     expect(reviewerUser(two,2,1)).toContain('This is an activity page');expect(reviewerUser(two,2,1)).toContain('Hands-on: Make a clay globe');expect(reviewerUser(two,1,1)).toContain('"covers":"Asia and Africa"');
   });
   it('checks the page 2 template',()=>{

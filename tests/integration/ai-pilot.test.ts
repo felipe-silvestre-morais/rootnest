@@ -49,6 +49,11 @@ describe('admin AI pilot pipeline',()=>{
     const stages=attempts.map(a=>`${a.stage}${a.page_number??''}.${a.iteration}`);
     expect(stages).toEqual(['input_moderation.1','page_image1.1','image_moderation1.1','image_review1.1','page_image1.2','image_moderation1.2','image_review1.2','page_image2.1','image_moderation2.1','image_review2.1','page_image2.2','image_moderation2.2','image_review2.2','lesson_details.1','details_moderation.1']);
     expect(attempts.every(a=>a.status==='succeeded'&&a.prompt_version&&a.provider_request_id&&a.latency_ms!==null)).toBe(true);
+    // Page 2 is drawn and reviewed with the finished page 1; page 1 is drawn on its own.
+    const pageOne=done.checkpoint.pages[0].assetId;
+    expect(attempts.filter(a=>a.page_number===2&&['page_image','image_review'].includes(a.stage)).every(a=>a.parameters.referenceAssetId===pageOne)).toBe(true);
+    expect(attempts.filter(a=>a.page_number===1&&a.stage==='page_image').every(a=>!a.parameters.referenceAssetId&&a.image_input_tokens===0)).toBe(true);
+    expect(attempts.find(a=>a.page_number===2&&a.stage==='page_image')!.user_prompt).toContain('The attached image is the finished page 1');
     const written=attempts.find(a=>a.stage==='lesson_details')!,image=attempts.find(a=>a.stage==='page_image')!,review=attempts.find(a=>a.stage==='image_review')!;
     expect(written.system_prompt).toContain(SAFETY_PROMPT);expect(written.user_prompt).toContain('Look carefully at every page');expect(written.parameters.imageAssetIds).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));expect(image.user_prompt).toContain(SAFETY_PROMPT);expect(review.system_prompt).toContain(SAFETY_PROMPT);
     expect(written.response.title).toBeTruthy();expect(image.user_prompt).toContain('Recognise circles and squares');expect(image.asset_id).toBeTruthy();expect(review.response.verdict).toBe('revise');

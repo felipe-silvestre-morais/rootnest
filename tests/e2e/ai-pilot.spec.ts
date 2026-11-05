@@ -39,20 +39,21 @@ test('admin queues an AI lesson, sees it planned, reviewed and traced, evaluates
   // New admins see the whole flow before they start.
   const flow=page.getByRole('region',{name:'How an AI lesson is made'});await expect(flow.getByText('Write the details',{exact:true})).toBeVisible();await expect(flow).toContainText('up to 1 time');
   const imageTemplate=page.getByRole('region',{name:'Page image prompt'}),detailsTemplate=page.getByRole('region',{name:'Lesson details prompt'});
-  await imageTemplate.getByLabel('Template',{exact:true}).fill('Make it for {subject}');await imageTemplate.getByRole('button',{name:'Save template'}).click();await expect(imageTemplate.getByRole('alert').filter({hasText:'{prompt}'})).toBeVisible();
+  await imageTemplate.getByLabel('Template',{exact:true}).fill('Make it for {grade}');await imageTemplate.getByRole('button',{name:'Save template'}).click();await expect(imageTemplate.getByRole('alert').filter({hasText:'{grade}'})).toBeVisible();
   await imageTemplate.getByLabel('Template',{exact:true}).fill('Keep it playful. Topic: {topic}.\n{prompt}');await imageTemplate.getByRole('button',{name:'Save template'}).click();await expect(imageTemplate.getByText('Template saved.')).toBeVisible();
   await expect(detailsTemplate.getByLabel('Template',{exact:true})).toHaveValue(/Look carefully at every page/);
   await detailsTemplate.getByLabel('Template',{exact:true}).fill('Write the details for {topic}, ages {ageMin}–{ageMax}, {pageCount} page(s). Keep it warm.');await detailsTemplate.getByRole('button',{name:'Save template'}).click();await expect(detailsTemplate.getByText('Template saved.')).toBeVisible();
   await page.getByRole('link',{name:'Create a lesson with AI'}).click();await expect(page).toHaveURL(/\/admin\/lessons\/new$/);
   await expect(page.getByLabel('Subject',{exact:true}).locator('option:checked')).toHaveText('General');await page.getByLabel('Topic',{exact:true}).fill(`Shapes at home ${email.slice(11,19)}`);
   await page.getByLabel('Age',{exact:true}).selectOption({label:'All ages (3–13)'});await page.getByLabel('Difficulty',{exact:true}).selectOption('developing');await page.getByLabel('Lesson type',{exact:true}).selectOption({label:'Explain'});
-  await page.getByLabel('More details',{exact:true}).fill('Email me at someone@example.com about circles and squares');
+  await expect(page.getByLabel('More details',{exact:true})).toHaveCount(0);
+  await page.getByLabel('Page 1 covers',{exact:true}).fill('Email me at someone@example.com about circles and squares');
   await page.locator('summary',{hasText:'See the full prompt'}).click();await expect(page.locator('.ai-full-prompt-text')).toContainText('Keep it playful. Topic: Shapes at home');await expect(page.locator('.ai-full-prompt-text')).toContainText('someone@example.com');
   await mkdir('artifacts/spec-09',{recursive:true});await page.screenshot({path:`artifacts/spec-09/create-${testInfo.project.name}.png`,fullPage:true});
   await page.getByRole('button',{name:'Create lesson'}).click();
   await expect(page.getByRole('alert').filter({hasText:'email address'})).toBeVisible();
   await expect(page.getByLabel('Paper size',{exact:true})).toHaveValue('A4');await expect(page.getByLabel('Orientation',{exact:true})).toHaveValue('portrait');await page.getByLabel('Orientation',{exact:true}).selectOption('landscape');
-  await page.getByLabel('More details',{exact:true}).fill('Notice circles and squares in everyday objects. fake:revise');
+  await page.getByLabel('Page 1 covers',{exact:true}).fill('Notice circles and squares in everyday objects. fake:revise');
   await page.getByRole('button',{name:'Create lesson'}).click();
   await expect(page).toHaveURL(/\/admin\/lessons\/creating\/[0-9a-f-]{36}$/);await expect(page.getByRole('heading',{name:'Creating your lesson'})).toBeVisible();
   const requestId=page.url().split('/').pop();await page.screenshot({path:`artifacts/spec-09/creating-${testInfo.project.name}.png`,fullPage:true});

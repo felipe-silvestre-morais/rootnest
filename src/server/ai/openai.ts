@@ -8,10 +8,12 @@ function object(value:unknown):Json{return value&&typeof value==='object'?value 
 
 export function createOpenAiProvider(options:{apiKey:string;baseUrl:string;timeoutMs:number;fetch?:Fetch}):AiProvider{
   const send=options.fetch??fetch;
-  async function post(path:string,body:object){
+  // A FormData body is sent as multipart, which the image edit endpoint needs for the source image.
+  async function post(path:string,body:object|FormData){
     const started=performance.now();let response:Response;
     try{
-      response=await send(`${options.baseUrl}${path}`,{method:'POST',headers:{Authorization:`Bearer ${options.apiKey}`,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(options.timeoutMs)});
+      const form=body instanceof FormData;
+      response=await send(`${options.baseUrl}${path}`,{method:'POST',headers:{Authorization:`Bearer ${options.apiKey}`,...(form?{}:{'Content-Type':'application/json'})},body:form?body:JSON.stringify(body),signal:AbortSignal.timeout(options.timeoutMs)});
     }catch(error){
       // A timeout or dropped connection may still be billed by the provider.
       throw new ProviderError(error instanceof Error&&error.name==='TimeoutError'?'The provider did not answer in time.':'The provider could not be reached.',true,true);
@@ -52,15 +54,23 @@ export function createOpenAiProvider(options:{apiKey:string;baseUrl:string;timeo
       catch{throw new ProviderError('The response was not valid JSON.',false,false,requestId);}
     },
     async image(call):Promise<ImageResult>{
-      const {data,requestId,latencyMs}=await post('/images/generations',{model:call.model,prompt:call.prompt,size:call.size,quality:call.quality,n:1,output_format:'png',moderation:'auto'});
-      const first=object(Array.isArray(data.data)?data.data[0]:undefined);
-      if(typeof first.b64_json!=='string') throw new ProviderError('The provider returned no image.',false,false,requestId);
-      const raw=object(data.usage),details=object(raw.input_tokens_details),reported=typeof raw.output_tokens==='number';
-      // Image output is billed as image tokens; input splits into text and image tokens when reported.
-      const usage:Usage={...noUsage(),textIn:number(details.text_tokens)||(Object.keys(details).length?0:number(raw.input_tokens)),imageIn:number(details.image_tokens),imageOut:number(raw.output_tokens)};
-      return {requestId,latencyMs,usage,usageReported:reported,bytes:Buffer.from(first.b64_json,'base64'),contentType:'image/png'};
+      return imageResult(await post('/images/generations',{model:call.model,prompt:call.prompt,size:call.size,quality:call.quality,n:1,output_format:'png',moderation:'auto'}));
+    },
+    async editImage(call):Promise<ImageResult>{
+      const form=new FormData();
+      form.append('model',call.model);form.append('prompt',call.prompt);form.append('size',call.size);form.append('quality',call.quality);form.append('n','1');form.append('output_format','png');
+      form.append('image',new Blob([new Uint8Array(call.image)],{type:'image/png'}),'page.png');
+      return imageResult(await post('/images/edits',form));
     }
   };
+}
+function imageResult({data,requestId,latencyMs}:{data:Json;requestId:string|null;latencyMs:number}):ImageResult{
+  const first=object(Array.isArray(data.data)?data.data[0]:undefined);
+  if(typeof first.b64_json!=='string') throw new ProviderError('The provider returned no image.',false,false,requestId);
+  const raw=object(data.usage),details=object(raw.input_tokens_details),reported=typeof raw.output_tokens==='number';
+  // Image output is billed as image tokens; input splits into text and image tokens when reported.
+  const usage:Usage={...noUsage(),textIn:number(details.text_tokens)||(Object.keys(details).length?0:number(raw.input_tokens)),imageIn:number(details.image_tokens),imageOut:number(raw.output_tokens)};
+  return {requestId,latencyMs,usage,usageReported:reported,bytes:Buffer.from(first.b64_json,'base64'),contentType:'image/png'};
 }
 export function responseUsage(value:unknown):Usage{
   const usage=object(value);

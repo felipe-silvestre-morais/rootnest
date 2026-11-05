@@ -19,5 +19,10 @@ export function estimateText(price:Price,prompt:string,maxOutputTokens:number,im
 export function estimateImage(price:Price,prompt:string,quality:ImageQuality){
   return costUsd(price,{...noUsage(),textIn:tokensFor(prompt),imageOut:Math.ceil(IMAGE_OUTPUT_ESTIMATE[quality]*1.25)});
 }
+// An edit also reads the current page as image input.
+export const EDIT_INPUT_ESTIMATE=1600;
+export function estimateEdit(price:Price,prompt:string,quality:ImageQuality){
+  return round(estimateImage(price,prompt,quality)+costUsd(price,{...noUsage(),imageIn:Math.ceil(EDIT_INPUT_ESTIMATE*1.25)}));
+}
 // Used when an image call succeeds without reporting usage.
 export function assumedImageUsage(prompt:string,quality:ImageQuality):Usage{return {...noUsage(),textIn:tokensFor(prompt),imageOut:IMAGE_OUTPUT_ESTIMATE[quality]};}

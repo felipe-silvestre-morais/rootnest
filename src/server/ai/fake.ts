@@ -8,7 +8,7 @@ const fakeNarration=(about:string)=>[`[warmly] Hello there! Today we are going t
   ...Array.from({length:6},(_,i)=>`[curious] Look at picture number ${i+1} on the page. What colours can you see, and what shapes? Take a moment to look really closely... [pause] Can you point to the part that shows ${about}? Well done, that is just right. Tell your grown-up one thing you noticed about it, and why you think it is there.`),
   `[excited] Now let's find one more example of ${about} around you, at home or outside. [softly] Take your time, there is no rush at all. [cheerfully] You did a WONDERFUL job today. Goodbye for now!`].join(' ');
 // Deterministic offline provider for development and tests. Markers in request notes drive
-// each pipeline path: fake:unsafe, fake:refuse, fake:revise, fake:reject, fake:error.
+// each pipeline path: fake:unsafe, fake:refuse, fake:revise, fake:reject, fake:error, fake:edit-error.
 export function createFakeProvider():AiProvider{
   let failures=0;
   const trace=(prompt:string,out=0)=>({requestId:`fake-${Math.random().toString(36).slice(2,10)}`,latencyMs:5,usageReported:true,usage:{...noUsage(),textIn:tokensFor(prompt),textOut:out}});
@@ -74,6 +74,16 @@ export function createFakeProvider():AiProvider{
       const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#fffaf0"/><rect x="40" y="40" width="${width-80}" height="70" rx="16" fill="#4057d6"/><circle cx="${width/2}" cy="${height/2}" r="${Math.min(width,height)/5}" fill="none" stroke="#e99c68" stroke-width="14"/><rect x="60" y="${height-170}" width="${width-120}" height="110" rx="12" fill="none" stroke="#2b304b" stroke-width="4" stroke-dasharray="12 10"/></svg>`;
       const bytes=await sharp(Buffer.from(svg)).png().toBuffer();
       return {...trace(call.prompt),usage:{...noUsage(),textIn:tokensFor(call.prompt),imageOut:1600},bytes,contentType:'image/png'};
+    },
+    // The same page with a green mark in the corner, so a redraw (or a page 2 drawn from page 1) is easy to tell apart.
+    // fake:error fails once and can be retried, as for new images; fake:edit-error fails for good.
+    async editImage(call){
+      if(call.prompt.includes('fake:error')&&failures++<1) throw new ProviderError('Rate limited.',true,false,'fake-error',429);
+      if(call.prompt.includes('fake:edit-error')) throw new ProviderError('The provider could not edit this image.',false,false,'fake-error',400);
+      const source=sharp(call.image),{width=512}=await source.metadata();
+      const mark=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90"><circle cx="45" cy="45" r="38" fill="#2f9e6e"/><path d="M27 46l12 12 24-26" fill="none" stroke="#fff" stroke-width="9"/></svg>`);
+      const bytes=await source.composite([{input:mark,top:16,left:Math.max(0,width-106)}]).png().toBuffer();
+      return {...trace(call.prompt),usage:{...noUsage(),textIn:tokensFor(call.prompt),imageIn:1600,imageOut:1600},bytes,contentType:'image/png'};
     }
   };
 }

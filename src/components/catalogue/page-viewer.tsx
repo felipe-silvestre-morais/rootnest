@@ -7,9 +7,11 @@ const minZoom=1,maxZoom=6;
 type View={zoom:number;x:number;y:number};
 const fitted:View={zoom:1,x:0,y:0};
 // Opens a lesson page at print resolution, with zoom and pan by mouse, touch or keyboard.
-export function PageViewer({src,label}:{src:string;label:string}){
+// src may be a function that fetches a fresh, short-lived link when the viewer opens.
+export function PageViewer({src,label}:{src:string|(()=>Promise<string>);label:string}){
   const dialog=useRef<HTMLDialogElement>(null),stage=useRef<HTMLDivElement>(null),image=useRef<HTMLImageElement>(null),pointers=useRef(new Map<number,{x:number;y:number}>()),pinch=useRef(0);
-  const [open,setOpen]=useState(false),[view,setView]=useState<View>(fitted),[status,setStatus]=useState<'loading'|'ready'|'failed'>('loading');
+  const [open,setOpen]=useState(false),[view,setView]=useState<View>(fitted),[status,setStatus]=useState<'loading'|'ready'|'failed'>('loading'),[url,setUrl]=useState(typeof src==='string'?src:'');
+  function show(){setView(fitted);setStatus('loading');setOpen(true);if(typeof src!=='string'){setUrl('');src().then(setUrl,()=>setStatus('failed'));}}
   // Keep the page on screen: it can only be moved by as much as it overflows the stage.
   function clamp(next:View):View{
     const zoom=Math.min(maxZoom,Math.max(minZoom,next.zoom)),box=stage.current,page=image.current;if(!box||!page)return {...next,zoom};
@@ -42,7 +44,7 @@ export function PageViewer({src,label}:{src:string;label:string}){
   }
   const close=()=>dialog.current?.close();
   return <>
-    <button type="button" className="page-viewer-open" onClick={()=>{setView(fitted);setStatus('loading');setOpen(true);}} aria-label={`See ${label} full size`}><span className="page-viewer-hint"><ZoomIn size={16} aria-hidden="true"/>See it full size</span></button>
+    <button type="button" className="page-viewer-open" onClick={show} aria-label={`See ${label} full size`}><span className="page-viewer-hint"><ZoomIn size={16} aria-hidden="true"/>See it full size</span></button>
     {open&&<dialog ref={dialog} className="page-viewer" aria-label={label} onClose={()=>setOpen(false)} onKeyDown={key}>
       <div className="page-viewer-bar"><p>{label}</p><div className="page-viewer-tools">
         <button type="button" aria-label="Zoom out" disabled={view.zoom<=minZoom} onClick={()=>zoomTo(view.zoom*.8)}><Minus size={18} aria-hidden="true"/></button>
@@ -52,7 +54,7 @@ export function PageViewer({src,label}:{src:string;label:string}){
         <button type="button" aria-label="Close" onClick={close}><X size={20} aria-hidden="true"/></button></div></div>
       <div ref={stage} className={`page-viewer-stage${view.zoom>1?' is-zoomed':''}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onDoubleClick={event=>{const point=fromCentre(event.clientX,event.clientY);if(view.zoom>1)setView(fitted);else zoomTo(2.5,point.x,point.y);}}>
         {status==='loading'&&<p className="page-viewer-note">Preparing the full page…</p>}{status==='failed'&&<p className="page-viewer-note">This page could not be opened. Please close and try again.</p>}
-        <img ref={image} src={src} alt={label} draggable={false} hidden={status==='failed'} onLoad={()=>setStatus('ready')} onError={()=>setStatus('failed')} style={{transform:`translate(${view.x}px,${view.y}px) scale(${view.zoom})`}}/>
+        {url&&<img ref={image} src={url} alt={label} draggable={false} hidden={status==='failed'} onLoad={()=>setStatus('ready')} onError={()=>setStatus('failed')} style={{transform:`translate(${view.x}px,${view.y}px) scale(${view.zoom})`}}/>}
       </div>
       <p className="page-viewer-help">Scroll or pinch to zoom, drag to move. Double-click to zoom in or back out.</p>
     </dialog>}

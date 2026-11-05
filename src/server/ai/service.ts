@@ -1,7 +1,7 @@
 import type {Pool} from 'pg';
 import type {AiConfig} from '@/config/ai';
 import {ContentError} from '@/features/authoring/document';
-import {activityStyles,lessonCountText,defaultDetailsTemplate,defaultPageTwoTemplate,defaultPathTemplate,defaultPromptTemplate,defaultUploadTemplate,fillPrompt,noDetails,pageTwoText,validateDetailsTemplate,validatePageTwoTemplate,validateGenerationInput,validatePathGenerationInput,validatePathTemplate,validatePromptTemplate,validateUploadGenerationInput} from '@/features/ai/input';
+import {activityStyles,lessonCountText,defaultDetailsTemplate,defaultPageTwoTemplate,defaultPathTemplate,defaultPromptTemplate,defaultUploadTemplate,fillPageTemplate,fillPrompt,noDetails,pageTwoText,validateDetailsTemplate,validatePageTwoTemplate,validateGenerationInput,validatePathGenerationInput,validatePathTemplate,validatePromptTemplate,validateUploadGenerationInput} from '@/features/ai/input';
 import {withContentActor} from '../db/content-context';
 import {assertAdmin} from '../authoring/service';
 import {consumeLimit} from '../auth/rate-limit';
@@ -32,9 +32,9 @@ export async function createGenerationRequest(pool:Pool,actor:string,config:AiCo
     }
     delete input.plannedLessonId;
     const values={subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),difficulty:input.difficulty??'',lessonType:activityStyles[input.activityStyle],paperSize:input.paperSize??'A4',orientation:input.orientation??'portrait',prompt:input.goal||noDetails};
-    input.brief=fillPrompt(control?.prompt_template??defaultPromptTemplate,values);
+    input.brief=fillPageTemplate(control?.prompt_template??defaultPromptTemplate,values);
     input.detailsBrief=fillPrompt(control?.details_template??defaultDetailsTemplate,{...values,pageCount:String(input.pageCount??1)});
-    if(input.pageTwo) input.pageTwoBrief=fillPrompt(control?.page_two_template??defaultPageTwoTemplate,{...values,activity:pageTwoText(input.pageTwo)});
+    if(input.pageTwo) input.pageTwoBrief=fillPageTemplate(control?.page_two_template??defaultPageTwoTemplate,{...values,activity:pageTwoText(input.pageTwo)});
     const created=(await client.query('INSERT INTO generation_request(owner_id,input,provider,prompt_version) VALUES($1,$2,$3,$4) RETURNING id',[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
     if(planned) await client.query('UPDATE path_planned_lesson SET request_id=$2 WHERE id=$1',[planned,created.id]);
     return created;
@@ -58,7 +58,7 @@ async function createUploadRequest(pool:Pool,actor:string,config:AiConfig,body:u
   });
 }
 
-export async function pilotSettings(pool:Pool,actor:string){return withContentActor(pool,actor,async client=>{await assertAdmin(client);const row=(await client.query('SELECT paused,prompt_template,path_template FROM ai_pilot_control')).rows[0];return {paused:!!row?.paused,promptTemplate:(row?.prompt_template??defaultPromptTemplate) as string,pathTemplate:(row?.path_template??defaultPathTemplate) as string};});}
+export async function pilotSettings(pool:Pool,actor:string){return withContentActor(pool,actor,async client=>{await assertAdmin(client);const row=(await client.query('SELECT paused,prompt_template,path_template,page_two_template FROM ai_pilot_control')).rows[0];return {paused:!!row?.paused,promptTemplate:(row?.prompt_template??defaultPromptTemplate) as string,pathTemplate:(row?.path_template??defaultPathTemplate) as string,pageTwoTemplate:(row?.page_two_template??defaultPageTwoTemplate) as string};});}
 // A null value returns to the built-in template. 'image' draws the pages; 'details' writes the lesson details from them; 'path' plans a learning path.
 const templateColumns={image:['prompt_template',validatePromptTemplate],details:['details_template',validateDetailsTemplate],path:['path_template',validatePathTemplate],pageTwo:['page_two_template',validatePageTwoTemplate]} as const;
 export async function setPromptTemplate(pool:Pool,actor:string,value:unknown,kind:keyof typeof templateColumns='image'){const [column,validate]=templateColumns[kind],template=value===null?null:validate(value);return withContentActor(pool,actor,async client=>{await assertAdmin(client);await client.query(`UPDATE ai_pilot_control SET ${column}=$1,updated_by=$2,updated_at=now()`,[template,actor]);});}

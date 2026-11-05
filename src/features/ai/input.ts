@@ -14,7 +14,8 @@ export type ActivityStyle=keyof typeof activityStyles;
 export const pageTwoActivities={'hands-on':'Hands-on','quiz':'Quiz','draw':'Draw','talk':'Talk','match':'Match','sort':'Sort','spot':'Spot and find','sequence':'Sequence','fill-in':'Fill in','colour':'Colour','count':'Count','hunt':'Hunt','make':'Make','act-out':'Act out','measure':'Measure'} as const;
 export type PageTwoActivity=keyof typeof pageTwoActivities;
 export type PageTwo={activity:PageTwoActivity;idea:string};
-export const pageTwoText=(page:PageTwo)=>`${pageTwoActivities[page.activity]}: ${page.idea||'choose the activity that best practises page 1'}`;
+// The template adds its own full stop after the activity.
+export const pageTwoText=(page:PageTwo)=>`${pageTwoActivities[page.activity]}: ${page.idea.trim().replace(/\.+$/,'')||'choose the activity that best practises page 1'}`;
 // goal holds the creator's prompt. Without a pageCount the lesson has one page; older requests have no difficulty.
 // pageOne says what page 1 covers; a two-page lesson has pageTwo, drawn from pageTwoBrief (the page 2 template).
 // detailsBrief is the lesson-details template merged at request time, like brief.
@@ -25,6 +26,12 @@ export type PathGenerationInput={kind:'path';topicId:string;ageMin:number;ageMax
 // A lesson from page images the admin uploads: the AI chooses the subject, topic, ages, difficulty and type, and
 // writes every other field. The pipeline adds the chosen topicId and ages once the details are written.
 export type UploadGenerationInput={kind:'upload';assetIds:string[];goal:string;notes:'';brief?:string;topicId?:string;ageMin?:number;ageMax?:number};
+// A redraw of one page of a lesson in Lesson Studio: goal is the admin's change request; assetId the page as it is now.
+// The lesson's topic, ages, paper size and orientation are added when the request is made.
+export type PageEditInput={kind:'page_edit';revisionId:string;page:number;assetId:string;goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;paperSize:PaperSize;orientation:Orientation};
+// New lesson details from the lesson's current pages: goal holds the admin's optional notes. The lesson's own choices
+// (topic, ages, difficulty, type) are kept; detailsBrief is the lesson-details template merged at request time.
+export type DetailsRefreshInput={kind:'details_refresh';revisionId:string;assetIds:string[];goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;difficulty:Difficulty;activityStyle:ActivityStyle;pageCount:1|2;detailsBrief?:string};
 export const lessonCounts=[1,10] as const;
 export const lessonCountText=(count?:number)=>count?String(count):`you choose, from ${lessonCounts[0]} to ${lessonCounts[1]}, as many as the topic needs`;
 export const paperSizes=['A4','A3','A2','A1'] as const;export const orientations=['portrait','landscape'] as const;
@@ -55,20 +62,14 @@ Teach the most important concepts in a logical progression, from basic definitio
 
 Make illustrations the dominant feature while maintaining substantial educational content. Fill the entire page with a polished, balanced layout, minimal empty space, and clear, correctly spelled text.
 
-The result should resemble a professionally illustrated children's encyclopedia page, not a plain worksheet.
-
-More details:
-{prompt}`;
+The result should resemble a professionally illustrated children's encyclopedia page, not a plain worksheet.`;
 export const defaultPageTwoTemplate=`Create page 2 of a {lessonType} lesson about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation, at the {difficulty} level.
 
 This page is one activity that helps the child practise and remember what page 1 taught. Activity: {activity}.
 
 Use the same premium children's picture-book illustration style, colours and characters as page 1. Give the activity a short, friendly heading and a few clear numbered steps or prompts that a parent can read aloud. Keep words few and large, and leave big, clear spaces to draw, write, tick, circle or build.
 
-Every question or task must be answerable from page 1. Do not repeat page 1's teaching sections.
-
-More details:
-{prompt}`;
+Every question or task must be answerable from page 1. Do not repeat page 1's teaching sections.`;
 export const uploadFields={pageCount:'Number of pages',prompt:"The creator's notes"} as const;
 export type UploadValues=Record<keyof typeof uploadFields,string>;
 // Shorter than the generated-lesson details: a parent reads these beside pages that already say a lot.
@@ -134,16 +135,20 @@ Write in warm, plain English with no jargon.
 More details:
 {prompt}`;
 // One pass, so braces inside the creator's own words are left alone.
+// A page template filled in. {prompt} is optional in page templates: when a lesson still brings a description (a lesson
+// a learning path planned) and the template has no {prompt}, the description is added at the end.
+export function fillPageTemplate(template:string,values:PromptValues|PageTwoValues){
+  const filled=fillPrompt(template,values),own=!!values.prompt&&values.prompt!==noDetails;
+  return own&&!template.includes('{prompt}')?`${filled}\n\nAbout this lesson:\n${values.prompt}`:filled;
+}
 export function fillPrompt(template:string,values:PromptValues|DetailsValues|PathValues|PageTwoValues|UploadValues){return template.replace(/\{(\w+)\}/g,(match,key:string)=>key in values?values[key as keyof typeof values]:match);}
 function knownFields(template:string,fields:object){const unknown=[...template.matchAll(/\{(\w+)\}/g)].map(match=>match[1]).find(key=>!(key in fields));if(unknown) throw new ContentError(`The prompt template has an unknown field: {${unknown}}.`);return template;}
 export function validatePromptTemplate(value:unknown){
-  const template=knownFields(field(value,4000,'Prompt template',8),promptFields);
-  if(!template.includes('{prompt}')) throw new ContentError("Keep {prompt} in the template so the creator's words are included.");
-  return template;
+  return knownFields(field(value,4000,'Prompt template',8),promptFields);
 }
 export function validatePageTwoTemplate(value:unknown){
   const template=knownFields(field(value,4000,'Page 2 template',8),pageTwoFields);
-  if(!template.includes('{activity}')||!template.includes('{prompt}')) throw new ContentError('Keep {activity} and {prompt} in the template so the activity and the creator\'s words are included.');
+  if(!template.includes('{activity}')) throw new ContentError('Keep {activity} in the template so the activity is included.');
   return template;
 }
 export function validateUploadTemplate(value:unknown){return knownFields(field(value,4000,'Lesson from pages template',8),uploadFields);}
@@ -224,4 +229,22 @@ export function validateUploadGenerationInput(input:unknown):UploadGenerationInp
   const goal=field(sanitizePrompt(String(v.goal??'')),1200,'Notes for the AI');
   checkWords(goal,'lesson');
   return {kind:'upload',assetIds:v.assetIds as string[],goal,notes:''};
+}
+export function validatePageEditInput(input:unknown){
+  if(!input||typeof input!=='object'||Array.isArray(input)) throw new ContentError('Check the change request and try again.');
+  const v=input as Record<string,unknown>;
+  if(Object.keys(v).some(key=>!['assetId','change'].includes(key))) throw new ContentError('Check the change request and try again.');
+  if(typeof v.assetId!=='string'||!uuidPattern.test(v.assetId)) throw new ContentError('This page has no image to redraw.');
+  const change=field(sanitizePrompt(String(v.change??'')),1000,'What should change',3);
+  checkWords(change,'lesson');
+  return {assetId:v.assetId,change};
+}
+export function validateDetailsRefreshInput(input:unknown){
+  if(!input||typeof input!=='object'||Array.isArray(input)) throw new ContentError('Check the request and try again.');
+  const v=input as Record<string,unknown>;
+  if(Object.keys(v).some(key=>!['assetIds','notes'].includes(key))) throw new ContentError('Check the request and try again.');
+  if(!Array.isArray(v.assetIds)||v.assetIds.length<1||v.assetIds.length>2||v.assetIds.some(id=>typeof id!=='string'||!uuidPattern.test(id))||new Set(v.assetIds).size!==v.assetIds.length) throw new ContentError('Add an image to every page first.');
+  const notes=field(sanitizePrompt(String(v.notes??'')),1200,'Notes for the AI');
+  checkWords(notes,'lesson');
+  return {assetIds:v.assetIds as string[],notes};
 }
