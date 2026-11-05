@@ -8,6 +8,7 @@ import {ContentError} from '@/features/authoring/document';
 import {SheetImage} from '@/components/studio/lesson-preview';
 import {DecisionPanel,ReviewPrintChecks} from '@/components/editorial/review-panel';
 import {EditorialHistory,RevisionStatus} from '@/components/editorial/history';
+import {splitAnswer} from '@/features/catalogue/answers';
 export const metadata={title:'Review a lesson'};
 export const dynamic='force-dynamic';
 const origins:Record<string,string>={human:'Created by a person',licensed:'Licensed',ai:'AI-generated'};
@@ -33,7 +34,7 @@ export default async function ReviewPage({params}:{params:Promise<{id:string}>})
       </section>
       <section className="studio-section" aria-labelledby="data-title"><h2 id="data-title">Lesson data</h2><dl className="ai-plan">
         <div><dt>Summary</dt><dd>{revision.description||'—'}</dd></div><div><dt>Learning goals</dt><dd>{list(revision.objectives)}</dd></div><div><dt>What to know first</dt><dd>{list(revision.prerequisites)}</dd></div>
-        <div><dt>Parent guidance</dt><dd>{revision.parent_guidance||'—'}</dd></div><div><dt>Answers and discussion notes</dt><dd>{list(revision.answers)}</dd></div>
+        <div><dt>Parent guidance</dt><dd className="guidance-text">{revision.parent_guidance||'—'}</dd></div><div><dt>Answers and discussion notes</dt><dd>{revision.answers.length?<ul className="answer-list">{revision.answers.map((item:string,index:number)=>{const {question,answer}=splitAnswer(item);return <li key={index}>{question&&<strong>{question}</strong>}{question&&answer?' ':''}{answer}</li>;})}</ul>:<p className="field-help">None.</p>}</dd></div>
         {revision.origin==='ai'&&<div><dt>Read-aloud</dt><dd>{revision.read_aloud_audio&&<audio className='review-read-aloud' controls preload='none' src={`/api/lessons/${revision.id}/read-aloud?v=${encodeURIComponent(new Date(revision.read_aloud_at).toISOString())}`}/>}<p className='field-help'>{!revision.read_aloud?.trim()?'No script yet.':!revision.read_aloud_audio?'No audio yet.':revision.read_aloud_fresh?'Audio made from this script.':'The audio is out of date: the script changed after it was made.'}</p>{revision.read_aloud?.trim()&&<details className='review-read-aloud-script'><summary>Show script</summary><p className='guidance-text'>{revision.read_aloud}</p></details>}</dd></div>}</dl></section>
       <section className="studio-section" aria-labelledby="rights-title"><h2 id="rights-title">Page rights</h2><ul className="rights-list">{pages.map(page=><li key={page.page_number}><strong>Page {page.page_number}</strong>{page.asset_id?<><span>{origins[page.origin]??page.origin} · {page.width} × {page.height} · {page.filename}</span><span>Source and rights: {page.rights}</span><span>Licence: {page.licence}</span></>:<span className="form-error">No complete page image. This revision cannot be approved.</span>}</li>)}</ul></section>
       <section className="studio-section" aria-labelledby="history-title"><h2 id="history-title">History</h2><EditorialHistory events={history}/>

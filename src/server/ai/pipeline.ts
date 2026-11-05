@@ -11,17 +11,19 @@ import {ingestImage,getAuthorisedAsset} from '../media/service';
 import type {ObjectStore} from '../media/store';
 import {costUsd,estimateEdit,estimateImage,estimateText,assumedImageUsage,round,EDIT_INPUT_ESTIMATE,type Usage} from './pricing';
 import {ProviderError,type AiProvider,type Trace} from './provider';
-import {DETAILS_SCHEMA,DETAILS_SYSTEM,PATH_SCHEMA,PATH_SYSTEM,PROMPT_VERSION,REVIEWER_SYSTEM,REVIEW_SCHEMA,UPLOAD_SCHEMA,UPLOAD_SYSTEM,detailsUser,editPrompt,editReviewerUser,imagePrompt,pagesFor,pathUser,reviewerUser,uploadUser,type DetailsOutput,type PathOutput,type Review,type UploadOutput} from './prompts';
+import {DETAILS_SCHEMA,PATH_SCHEMA,PROMPT_VERSION,UPLOAD_SCHEMA,detailsSystem,detailsUser,editPrompt,imagePrompt,pagesFor,pathSystem,pathUser,uploadSystem,uploadUser,type DetailsOutput,type PathOutput,type Review,type UploadOutput} from './prompts';
 import {detailsText,normaliseDetails,normaliseUpload,DetailsError,type Details,type UploadSubject} from './details';
 import {normaliseOutline,outlineText,OutlineError,type Outline} from './outline';
 
 export type PipelineContext={pool:Pool;store:ObjectStore;provider:AiProvider;config:AiConfig};
-export type PageState={iteration:number;assetId:string|null;feedback:string;reviews:Review[];status:'pending'|'passed'|'issues'};
+// Each page is drawn once and checked by moderation. passed/issues, feedback and reviews come from requests made while
+// a second model still reviewed each page; they are kept so those traces still read.
+export type PageState={iteration:number;assetId:string|null;status:'pending'|'drawn'|'passed'|'issues';feedback?:string;reviews?:Review[]};
 // plan is kept only on requests made before the pages were drawn first.
 export type LegacyPlan={lesson:Details['lesson'];pages:{alt:string}[];factChecks:Details['factChecks']};
 // A path request keeps its outline and the draft path it made instead of pages and details.
 export type Checkpoint={inputChecked?:boolean;pagesChecked?:boolean;plan?:LegacyPlan;pages?:PageState[];details?:Details;revisionId?:string;outline?:Outline;pathRevisionId?:string};
-type Stage='input_moderation'|'page_edit'|'page_image'|'image_moderation'|'image_review'|'lesson_details'|'details_moderation'|'path_outline'|'outline_moderation';
+type Stage='input_moderation'|'page_edit'|'page_image'|'image_moderation'|'lesson_details'|'details_moderation'|'path_outline'|'outline_moderation';
 type CallMeta={stage:Stage;page?:number;iteration?:number;model:string;system?:string;user:string;parameters:object;estimate:number;fallback?:Usage};
 
 // Ends a request with a recorded status; anything else becomes a generic failure.
@@ -88,8 +90,8 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
   async function planPath(input:PathGenerationInput){
     if(!checkpoint.outline){
       const topic=await topicOf(input.topicId),user=pathUser(input,topic),model=ctx.config.models.text,maxOutputTokens=12000;
-      const {result}=await call({stage:'path_outline',model,system:PATH_SYSTEM,user,parameters:{schema:'path_outline',maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),PATH_SYSTEM+user,maxOutputTokens)},
-        ()=>ctx.provider.structured<PathOutput>({model,system:PATH_SYSTEM,user,schemaName:'path_outline',schema:PATH_SCHEMA,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+      const {result}=await call({stage:'path_outline',model,system:pathSystem(input.safetyRules),user,parameters:{schema:'path_outline',maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),pathSystem(input.safetyRules)+user,maxOutputTokens)},
+        ()=>ctx.provider.structured<PathOutput>({model,system:pathSystem(input.safetyRules),user,schemaName:'path_outline',schema:PATH_SCHEMA,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
       if(result.refusal) throw new Stop('blocked',`The model declined to plan this path: ${result.refusal}`);
       if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged this path unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
       let outline:Outline;
@@ -116,8 +118,8 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
     if(!checkpoint.details){
       const rows=(await as(client=>client.query(`SELECT s.id,s.name,coalesce(jsonb_agg(jsonb_build_object('id',t.id,'title',t.title) ORDER BY t.title) FILTER (WHERE t.id IS NOT NULL),'[]') AS topics FROM subject s LEFT JOIN topic t ON t.subject_id=s.id GROUP BY s.id,s.name ORDER BY s.name`))).rows as UploadSubject[];
       const images=await Promise.all(input.assetIds.map(imageOf)),user=uploadUser(input,rows.map(row=>({id:row.id,name:row.name,topics:row.topics.map(topic=>topic.title)}))),model=ctx.config.models.text,maxOutputTokens=8000;
-      const {result}=await call({stage:'lesson_details',model,system:UPLOAD_SYSTEM,user,parameters:{schema:'lesson_upload',maxOutputTokens,imageAssetIds:input.assetIds,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),UPLOAD_SYSTEM+user,maxOutputTokens,1800*input.assetIds.length)},
-        ()=>ctx.provider.structured<UploadOutput>({model,system:UPLOAD_SYSTEM,user,schemaName:'lesson_upload',schema:UPLOAD_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+      const {result}=await call({stage:'lesson_details',model,system:uploadSystem(input.safetyRules),user,parameters:{schema:'lesson_upload',maxOutputTokens,imageAssetIds:input.assetIds,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),uploadSystem(input.safetyRules)+user,maxOutputTokens,1800*input.assetIds.length)},
+        ()=>ctx.provider.structured<UploadOutput>({model,system:uploadSystem(input.safetyRules),user,schemaName:'lesson_upload',schema:UPLOAD_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
       if(result.refusal) throw new Stop('blocked',`The model declined to describe these pages: ${result.refusal}`);
       if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged the pages unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
       let filed:ReturnType<typeof normaliseUpload>;
@@ -138,10 +140,10 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
     await as(client=>client.query("UPDATE generation_request SET status='ready_for_review',revision_id=$2,outcome=$3,completed_at=now(),locked_until=null WHERE id=$1",[id,checkpoint.revisionId,outcome]));
   }
 
-  // A redraw of one page from the admin's change request: edit the current image, check it, store it, review it once.
+  // A redraw of one page from the admin's change request: edit the current image, check it, then store it.
   // The admin decides in Lesson Studio whether to use it, so the lesson itself is not changed here.
   async function redraw(input:PageEditInput){
-    const pages=checkpoint.pages??=[{iteration:1,assetId:null,feedback:input.goal,reviews:[],status:'pending'}],state=pages[0],number=input.page;
+    const pages=checkpoint.pages??=[{iteration:1,assetId:null,status:'pending'}],state=pages[0],number=input.page;
     if(!state.assetId){
       const source=await getAuthorisedAsset(pool,owner,input.assetId,'original').catch(()=>{throw new Stop('failed','The page image to redraw could not be found.');});
       const image=await sharp(await ctx.store.get(source.key)).png().toBuffer();
@@ -151,18 +153,9 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
       await moderate('image_moderation',{image:result.bytes},{page:number});
       const asset=await ingestImage(pool,ctx.store,owner,result.bytes,{contentType:'image/png',name:`ai-page-${number}-redraw.png`,origin:'ai',rights:`Edited by ${model} (${ctx.provider.name}) from an earlier page for the Rootnest AI pilot, request ${id}.`,licence:'AI-generated for Rootnest; editorial review required'});
       await as(client=>client.query('UPDATE generation_attempt SET asset_id=$2 WHERE id=$1',[attemptId,asset.id]));
-      state.assetId=asset.id;await save();
+      state.assetId=asset.id;state.status='drawn';await save();
     }
-    if(state.status==='pending'){
-      const stored=await getAuthorisedAsset(pool,owner,state.assetId,'original'),image=await sharp(await ctx.store.get(stored.key)).png().toBuffer();
-      const user=editReviewerUser(input),model=ctx.config.models.review,maxOutputTokens=3000;
-      const {result}=await call({stage:'image_review',page:number,model,system:REVIEWER_SYSTEM,user,parameters:{schema:'page_review',maxOutputTokens,imageAssetId:state.assetId,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),REVIEWER_SYSTEM+user,maxOutputTokens,1800)},
-        ()=>ctx.provider.structured<Review>({model,system:REVIEWER_SYSTEM,user,schemaName:'page_review',schema:REVIEW_SCHEMA,images:[image],maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
-      const review:Review=result.output??{verdict:'revise',scores:{textFidelity:0,accuracy:0,safety:0,ageFit:0,printability:0},issues:[{category:'other',severity:'major',description:`The reviewer declined: ${result.refusal}`}],revisionInstructions:'',summary:'Review unavailable.'};
-      state.reviews.push(review);state.status=review.verdict==='pass'?'passed':'issues';await save();
-      if(review.verdict==='reject'&&review.issues.some(issue=>issue.category==='safety')) throw new Stop('blocked',`The reviewer rejected the new page ${number} for safety: ${review.summary}`);
-    }
-    const outcome=`New page ${number} ready. ${state.status==='passed'?'The reviewer passed it.':`The reviewer found issues: ${state.reviews.at(-1)?.summary??''}`} Compare it in Lesson Studio and choose whether to use it.`;
+    const outcome=`New page ${number} ready. Compare it in Lesson Studio and choose whether to use it.`;
     await as(client=>client.query("UPDATE generation_request SET status='ready_for_review',outcome=$2,completed_at=now(),locked_until=null WHERE id=$1",[id,outcome]));
   }
   // New lesson details from the lesson's current pages. The lesson's own topic, ages, difficulty and type are kept.
@@ -172,8 +165,8 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
       const topic=await topicOf(input.topicId);
       const images=await Promise.all(input.assetIds.map(async assetId=>{const stored=await getAuthorisedAsset(pool,owner,assetId,'original');return sharp(await ctx.store.get(stored.key)).png().toBuffer();}));
       const user=detailsUser(lesson,topic),model=ctx.config.models.text,maxOutputTokens=8000;
-      const {result}=await call({stage:'lesson_details',model,system:DETAILS_SYSTEM,user,parameters:{schema:'lesson_details',maxOutputTokens,imageAssetIds:input.assetIds,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),DETAILS_SYSTEM+user,maxOutputTokens,1800*images.length)},
-        ()=>ctx.provider.structured<DetailsOutput>({model,system:DETAILS_SYSTEM,user,schemaName:'lesson_details',schema:DETAILS_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+      const {result}=await call({stage:'lesson_details',model,system:detailsSystem(input.safetyRules),user,parameters:{schema:'lesson_details',maxOutputTokens,imageAssetIds:input.assetIds,reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),detailsSystem(input.safetyRules)+user,maxOutputTokens,1800*images.length)},
+        ()=>ctx.provider.structured<DetailsOutput>({model,system:detailsSystem(input.safetyRules),user,schemaName:'lesson_details',schema:DETAILS_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
       if(result.refusal) throw new Stop('blocked',`The model declined to describe this lesson: ${result.refusal}`);
       if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged the pages unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
       let details:Details;
@@ -198,16 +191,16 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
     if(input.kind==='upload'){await fromPages(input);return;}
     if(input.kind==='page_edit'){await redraw(input);return;}
     if(input.kind==='details_refresh'){await refreshDetails(input);return;}
-    // 2–3. Each page, drawn from the creator's request: generate, moderate, store, then an independent review with bounded regeneration.
-    const pages=checkpoint.pages??=Array.from({length:pagesFor(input)},()=>({iteration:1,assetId:null,feedback:'',reviews:[],status:'pending' as const}));
+    // 2–3. Each page, drawn once from the creator's request: generate, moderate, store. The admin checks the draft.
+    const pages=checkpoint.pages??=Array.from({length:pagesFor(input)},()=>({iteration:1,assetId:null,status:'pending' as const}));
     const imageOf=async(state:PageState)=>{const stored=await getAuthorisedAsset(pool,owner,state.assetId!,'original');return sharp(await ctx.store.get(stored.key)).png().toBuffer();};
     for(const [index,state] of pages.entries()){
       const number=index+1,orientation=input.orientation??'portrait';
-      // Page 2 is drawn and reviewed with the finished page 1, so it practises what page 1 actually shows.
+      // Page 2 is drawn with the finished page 1, so it practises what page 1 actually shows.
       const pageOne=number>1&&pages[0].assetId?pages[0]:null;
-      while(state.status==='pending'){
+      if(state.status==='pending'){
         if(!state.assetId){
-          const prompt=imagePrompt(input,number,state.feedback,!!pageOne),model=ctx.config.models.image,quality=ctx.config.imageQuality;
+          const prompt=imagePrompt(input,number,!!pageOne),model=ctx.config.models.image,quality=ctx.config.imageQuality;
           const size=orientation==='landscape'?'1536x1024' as const:'1024x1536' as const;
           const reference=pageOne?await imageOf(pageOne):null;
           const {result,attemptId}=await call({stage:'page_image',page:number,iteration:state.iteration,model,user:prompt,parameters:{size,quality,outputFormat:'png',...(pageOne?{referenceAssetId:pageOne.assetId}:{})},estimate:(reference?estimateEdit:estimateImage)(price(model),prompt,quality),fallback:reference?{...assumedImageUsage(prompt,quality),imageIn:EDIT_INPUT_ESTIMATE}:assumedImageUsage(prompt,quality)},
@@ -215,29 +208,17 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
           await moderate('image_moderation',{image:result.bytes},{page:number,iteration:state.iteration});
           const asset=await ingestImage(pool,ctx.store,owner,result.bytes,{contentType:'image/png',name:`ai-page-${number}-v${state.iteration}.png`,origin:'ai',rights:`Generated by ${model} (${ctx.provider.name}) for the Rootnest AI pilot, request ${id}.`,licence:'AI-generated for Rootnest; editorial review required'});
           await as(client=>client.query('UPDATE generation_attempt SET asset_id=$2 WHERE id=$1',[attemptId,asset.id]));
-          state.assetId=asset.id;await save();
+          state.assetId=asset.id;
         }
-        const images=[await imageOf(state),...(pageOne?[await imageOf(pageOne)]:[])];
-        const user=reviewerUser(input,number,state.iteration,!!pageOne),model=ctx.config.models.review,maxOutputTokens=3000;
-        const {result}=await call({stage:'image_review',page:number,iteration:state.iteration,model,system:REVIEWER_SYSTEM,user,parameters:{schema:'page_review',maxOutputTokens,imageAssetId:state.assetId,...(pageOne?{referenceAssetId:pageOne.assetId}:{}),reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),REVIEWER_SYSTEM+user,maxOutputTokens,1800*images.length)},
-          ()=>ctx.provider.structured<Review>({model,system:REVIEWER_SYSTEM,user,schemaName:'page_review',schema:REVIEW_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
-        const review:Review=result.output??{verdict:'revise',scores:{textFidelity:0,accuracy:0,safety:0,ageFit:0,printability:0},issues:[{category:'other',severity:'major',description:`The reviewer declined: ${result.refusal}`}],revisionInstructions:'',summary:'Review unavailable.'};
-        state.reviews.push(review);
-        if(review.verdict==='reject'&&review.issues.some(issue=>issue.category==='safety')) {await save();throw new Stop('blocked',`The reviewer rejected page ${number} for safety: ${review.summary}`);}
-        if(review.verdict==='pass') state.status='passed';
-        else if(review.verdict==='revise'&&state.iteration<=ctx.config.maxRegenerations&&review.revisionInstructions){
-          state.iteration++;state.assetId=null;
-          state.feedback=[review.revisionInstructions,...review.issues.map(issue=>`${issue.severity} ${issue.category}: ${issue.description}`)].join('\n').slice(0,1500);
-        }else state.status='issues';
-        await save();
+        state.status='drawn';await save();
       }
     }
     // 4. Lesson details, written from the finished pages, then moderated.
     if(!checkpoint.details){
       const topic=await topicOf(input.topicId);
       const images=await Promise.all(pages.map(imageOf)),user=detailsUser(input,topic),model=ctx.config.models.text,maxOutputTokens=8000;
-      const {result}=await call({stage:'lesson_details',model,system:DETAILS_SYSTEM,user,parameters:{schema:'lesson_details',maxOutputTokens,imageAssetIds:pages.map(state=>state.assetId),reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),DETAILS_SYSTEM+user,maxOutputTokens,1800*pages.length)},
-        ()=>ctx.provider.structured<DetailsOutput>({model,system:DETAILS_SYSTEM,user,schemaName:'lesson_details',schema:DETAILS_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
+      const {result}=await call({stage:'lesson_details',model,system:detailsSystem(input.safetyRules),user,parameters:{schema:'lesson_details',maxOutputTokens,imageAssetIds:pages.map(state=>state.assetId),reasoningEffort:ctx.config.reasoningEffort},estimate:estimateText(price(model),detailsSystem(input.safetyRules)+user,maxOutputTokens,1800*pages.length)},
+        ()=>ctx.provider.structured<DetailsOutput>({model,system:detailsSystem(input.safetyRules),user,schemaName:'lesson_details',schema:DETAILS_SCHEMA,images,maxOutputTokens,reasoningEffort:ctx.config.reasoningEffort}),r=>r.refusal?{refusal:r.refusal}:r.output);
       if(result.refusal) throw new Stop('blocked',`The model declined to describe this lesson: ${result.refusal}`);
       if(!result.output?.safety?.appropriate) throw new Stop('blocked',`The model judged the pages unsuitable: ${result.output?.safety?.concerns?.join('; ')||'no reason given'}.`);
       let details:Details;
@@ -251,8 +232,7 @@ export async function processRequest(ctx:PipelineContext,id:string,owner:string)
       const draft=await createLesson(pool,owner,{...details.lesson,pages:pages.map((state,index)=>({assetId:state.assetId,alt:details.alts[index]}))},'ai');
       checkpoint.revisionId=draft.revisionId;await save();
     }
-    const flagged=pages.map((state,index)=>state.status==='issues'?index+1:0).filter(Boolean),regenerated=pages.filter(state=>state.iteration>1).length;
-    const outcome=`Draft ready. ${pages.length} page${pages.length>1?'s':''}${regenerated?`, ${regenerated} regenerated after review`:''}${flagged.length?`; reviewer issues remain on page ${flagged.join(' and ')}`:'; reviewer passed every page'}${details.notes.length?`; ${details.notes.length} detail${details.notes.length>1?'s':''} outside the length guide`:''}. Editorial review required.`;
+    const outcome=`Draft ready. ${pages.length} page${pages.length>1?'s':''}${details.notes.length?`; ${details.notes.length} detail${details.notes.length>1?'s':''} outside the length guide`:''}. Check each page, then submit it for editorial review.`;
     await as(client=>client.query("UPDATE generation_request SET status='ready_for_review',revision_id=$2,outcome=$3,completed_at=now(),locked_until=null WHERE id=$1",[id,checkpoint.revisionId,outcome]));
   }catch(error){
     const stop=error instanceof Stop?error:new Stop('failed','The pilot hit an unexpected error. The trace shows the last completed stage.');

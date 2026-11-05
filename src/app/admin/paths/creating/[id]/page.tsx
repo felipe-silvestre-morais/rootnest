@@ -5,6 +5,7 @@ import {requireAdmin,validId} from '@/server/authoring/http';
 import {getGenerationRequest} from '@/server/ai/service';
 import {getPool} from '@/server/db/client';
 import {ContentError} from '@/features/authoring/document';
+import {CreatingArt} from '@/components/ai/creating-art';
 import {AutoRefresh,ResumeRequest} from '@/components/ai/pilot-controls';
 export const metadata={title:'Planning your path'};
 export const dynamic='force-dynamic';
@@ -23,8 +24,8 @@ export default async function CreatingPathPage({params}:{params:Promise<{id:stri
   const active=['queued','running'].includes(request.status),current=Math.max(0,...attempts.map(attempt=>steps.findIndex(step=>step.stages.includes(attempt.stage))));
   const waiting=request.status==='queued'&&isOlderThan30Seconds(request.created_at);
   return <div className="container studio-page ai-creating"><AutoRefresh active={active}/><section className="studio-section" aria-labelledby="creating-title">
-    <span className="studio-book"><Sparkles size={42} aria-hidden="true"/></span>
-    {active?<><h1 id="creating-title">Planning your path</h1><p className="studio-help">This usually takes under a minute. The path opens here when it is ready, and you can safely leave this page.</p>
+    {active?<CreatingArt active/>:<span className="studio-book"><Sparkles size={42} aria-hidden="true"/></span>}
+    {active?<><h1 id="creating-title">Planning your path</h1><p className="studio-help">This usually takes under a minute. The path opens here when it is ready. You can leave this page: a notice tells you when it is done.</p>
       <ol className="ai-creating-steps">{steps.map((step,index)=><li key={step.label} aria-current={request.status==='running'&&index===current?'step':undefined} className={index<current?'is-done':''}><span aria-hidden="true">{index<current?<Check size={16}/>:index+1}</span>{step.label}</li>)}</ol>
       {waiting&&<p className="form-notice">This path is still waiting to start. Check that the AI worker is running with <code>npm run ai:worker -- --watch</code>.</p>}</>:
     <><h1 id="creating-title">This path was not created</h1><p className="form-notice" role="status">{request.outcome||'The request stopped before the path was ready.'}</p>

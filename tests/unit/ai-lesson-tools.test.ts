@@ -5,7 +5,7 @@ import {validateDetailsRefreshInput,validatePageEditInput,type PageEditInput} fr
 import {createFakeProvider} from '@/server/ai/fake';
 import {createOpenAiProvider} from '@/server/ai/openai';
 import {estimateEdit,estimateImage} from '@/server/ai/pricing';
-import {SAFETY_PROMPT,editPrompt,editReviewerUser} from '@/server/ai/prompts';
+import {SAFETY_PROMPT,editPrompt} from '@/server/ai/prompts';
 import {lessonToolCosts} from '@/server/ai/lesson-tools';
 
 const asset='4a3c9d2f-5e6b-4c7d-9e8f-0a1b2c3d4e5f';
@@ -25,7 +25,6 @@ describe('AI page redraw and details refresh',()=>{
     const prompt=editPrompt(input);
     expect(prompt.startsWith(SAFETY_PROMPT)).toBe(true);expect(prompt).toContain('page 2');expect(prompt).toContain('A4 landscape');
     expect(prompt).toContain('<<CHANGE>>\nAdd one more apple.\n<<END CHANGE>>');expect(prompt).toMatch(/Keep everything else exactly as it is/);
-    expect(editReviewerUser(input)).toMatch(/check that the change was made/);
   });
   it('prices an edit above a new image, since it also reads the page, and the fake provider is free',()=>{
     const live=readAiConfig({APP_ENV:'production',AI_PROVIDER:'openai',OPENAI_API_KEY:'key',AI_PILOT_ENABLED:'true'});

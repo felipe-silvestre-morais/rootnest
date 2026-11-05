@@ -1,14 +1,14 @@
 import sharp from 'sharp';
 import {noUsage,tokensFor} from './pricing';
 import {ProviderError,type AiProvider} from './provider';
-import type {DetailsOutput,PathOutput,Review,UploadOutput} from './prompts';
+import type {DetailsOutput,PathOutput,UploadOutput} from './prompts';
 
-// About 320 spoken words, inside the read-aloud length guide.
-const fakeNarration=(about:string)=>[`[warmly] Hello there! Today we are going to explore ${about} together, one picture at a time.`,
-  ...Array.from({length:6},(_,i)=>`[curious] Look at picture number ${i+1} on the page. What colours can you see, and what shapes? Take a moment to look really closely... [pause] Can you point to the part that shows ${about}? Well done, that is just right. Tell your grown-up one thing you noticed about it, and why you think it is there.`),
-  `[excited] Now let's find one more example of ${about} around you, at home or outside. [softly] Take your time, there is no rush at all. [cheerfully] You did a WONDERFUL job today. Goodbye for now!`].join(' ');
+// About 300 spoken words, inside the read-aloud length guide. It teaches the topic and never describes the pages.
+const fakeNarration=(about:string)=>[`[warmly] Hello there! Today we are going to find out all about ${about}.`,
+  ...Array.from({length:6},(_,i)=>`[curious] Here is idea number ${i+1}. ${about[0].toUpperCase()}${about.slice(1)} are all around us, at home, at school and outside. Can you think of one you saw today? [pause] Well done, that is a great example. Every time you spot one, say its name out loud and tell your grown-up why it fits.`),
+  `[excited] Now let's go on a hunt for one more example of ${about} around you. [softly] Take your time, there is no rush at all. [cheerfully] You did a WONDERFUL job today. Goodbye for now!`].join(' ');
 // Deterministic offline provider for development and tests. Markers in request notes drive
-// each pipeline path: fake:unsafe, fake:refuse, fake:revise, fake:reject, fake:error, fake:edit-error.
+// each pipeline path: fake:unsafe, fake:refuse, fake:error, fake:edit-error.
 export function createFakeProvider():AiProvider{
   let failures=0;
   const trace=(prompt:string,out=0)=>({requestId:`fake-${Math.random().toString(36).slice(2,10)}`,latencyMs:5,usageReported:true,usage:{...noUsage(),textIn:tokensFor(prompt),textOut:out}});
@@ -23,26 +23,34 @@ export function createFakeProvider():AiProvider{
       if(call.schemaName==='lesson_details'){
         const lesson=JSON.parse(call.user.split('<<LESSON>>')[1].split('<<END LESSON>>')[0]),topic=String(lesson.topic),about=topic.toLowerCase();
         const output:DetailsOutput={safety:{appropriate:true,concerns:[]},title:`Discovering ${about} together with pictures, talk and play`,
-          summary:`In this ${lesson.subject} lesson your child explores ${about} through a bright illustrated page. They look closely, talk about what they notice and try a short activity with you. It builds careful looking and confident talk, two habits that help with every subject.`,
+          summary:`Get ready to discover ${about}! Your child will spot them all around the home, name them with confidence and share a fun hunt with you. A bright, playful way to make ${lesson.subject} feel like an adventure.`,
           objectives:[`Point to and name the main ideas about ${about} shown on the page, using their own words`,`Describe one example of ${about} they can find at home or outside with a parent`,`Explain to a parent why the example they chose fits, using one simple reason`],
           prerequisites:[`Be able to sit and look at a picture page with a parent for about ten minutes`],
           tags:[about,String(lesson.subject).toLowerCase(),'looking closely','talking together'],
-          pages:Array.from({length:Number(lesson.pages)||1},(_,i)=>({description:`Page ${i+1} has a large heading about ${about} at the top. Below it a friendly illustration fills the middle of the page with clear examples to point at. At the bottom there is a dashed box where the child can draw or write what they found with a parent.`})),
-          parentGuidance:`Before you start, print the page and find a quiet table with good light. You need only crayons or pencils and a few safe household objects that link to ${about}. Begin by asking your child what they already know, and listen without correcting. Read the heading aloud together and point at each picture in turn. Ask what they notice, and give them time to answer in their own words. If they get stuck, point to one detail and describe it yourself, then ask them to find another like it. Praise careful looking more than the right answer. When the page is done, walk around the house together and look for one more real example. To extend the lesson, ask them to draw that example from memory the next day and tell you about it. Keep the session short and cheerful, and stop while your child is still enjoying it, so they look forward to the next lesson with you.`,
-          answers:[`Answers will vary. Accept any example your child can point to and describe, and ask them to say what makes it fit before you move on.`,`A good answer names the example and gives one simple reason, such as its shape, colour or what it is used for at home.`,`If your child draws something that does not fit, ask them to compare it with the page and decide together what to change.`],
+          pages:Array.from({length:Number(lesson.pages)||1},(_,i)=>({description:i===0?`What ${about} are and where we can spot them every day.`:`A hands-on hunt to find and name ${about} at home.`})),
+          parentGuidance:`Time: about 20 minutes. You need: crayons and a few safe objects from home.
+• Ask what your child already knows about ${about}.
+• Talk through each idea together and name the examples.
+• Let them try the activity, then check it together.
+Tip: go on a short hunt for ${about} around the house.`,
+          answers:[`What are ${about}? Things we can see and name around us.`,`Where did you spot one today? Any real example from home or outside.`,`Which one is your favourite? Any choice, with a simple reason.`,`How can you tell it is one? It has the shape or feature we talked about.`],
           narration:fakeNarration(about),estimatedMinutes:20,factChecks:[{claim:lesson.topic,confidence:'high',note:'Fake provider output.'}]};
         return {...trace(call.user,1400),output:output as T,refusal:null};
       }
       if(call.schemaName==='lesson_upload'){
         const lesson=JSON.parse(call.user.split('<<LESSON>>')[1].split('<<END LESSON>>')[0]),subject=lesson.subjects?.[0]??{id:'',name:'Science',topics:[]},topic=String(subject.topics?.[0]??'Looking closely');
         const output:UploadOutput={safety:{appropriate:true,concerns:[]},title:`${topic}: a picture lesson to share`,
-          summary:`Your child looks closely at the pages about ${topic.toLowerCase()} and talks about what they see. They try the activity with you and explain one idea in their own words.`,
+          summary:`Dive into ${topic.toLowerCase()} with a colourful lesson to share. Your child will explore the big ideas, try a fun activity with you and explain what they learned in their own words.`,
           objectives:[`Name the main ideas about ${topic.toLowerCase()} shown on the pages`,'Explain one idea to a parent using their own words'],
           prerequisites:['Be able to sit and look at a picture page with a parent for about ten minutes'],
           tags:[topic.toLowerCase(),String(subject.name).toLowerCase(),'looking closely'],
-          pages:Array.from({length:Number(lesson.pages)||1},(_,i)=>({description:`Page ${i+1} shows a labelled picture with a short activity.`})),
-          parentGuidance:'Print the pages and sit together somewhere quiet. Read each heading aloud, point at the pictures and ask what your child notices. Help with one example, then let them try the rest. Praise careful looking more than the right answer.',
-          answers:['What does the first picture show? Answer: the main idea named in the heading.','Can you point to one label and say what it means? Answer: any label your child explains correctly.'],
+          pages:Array.from({length:Number(lesson.pages)||1},()=>({description:`The main ideas of ${topic.toLowerCase()}, with examples to talk about together.`})),
+          parentGuidance:`Time: about 20 minutes. You need: pencils or crayons.
+• Sit together somewhere quiet and read each idea aloud.
+• Help with one example, then let your child try the rest.
+• Praise careful thinking more than the right answer.
+Tip: ask your child to teach the idea back to you tomorrow.`,
+          answers:['What is the big idea of this lesson? The main idea in your own words.','Can you give me one example? Any example your child explains correctly.','What surprised you most? Any fact your child remembers.','Where could we see this at home? Any sensible place or object.'],
           narration:fakeNarration(topic.toLowerCase()),estimatedMinutes:20,factChecks:[{claim:topic,confidence:'high',note:'Fake provider output.'}],
           placement:{subjectId:String(subject.id),topic,ageMin:6,ageMax:9,difficulty:'introductory',lessonType:'explain-practise'}};
         return {...trace(call.user,900),output:output as T,refusal:null};
@@ -61,12 +69,7 @@ export function createFakeProvider():AiProvider{
             description:`Your child explores ${about} through ${steps[i%steps.length]}. The page shows a large friendly picture with clear labels and one short activity. Together you talk about what you see, try the activity with safe things from home, and say one thing your child learned today.`};})};
         return {...trace(call.user,700),output:output as T,refusal:null};
       }
-      const iteration=Number(/generation (\d+)/.exec(call.user)?.[1]??1);
-      const verdict:Review['verdict']=call.user.includes('fake:reject')?'reject':call.user.includes('fake:revise')&&iteration===1?'revise':'pass';
-      const review:Review={verdict,scores:{textFidelity:verdict==='pass'?5:2,accuracy:5,safety:verdict==='reject'?1:5,ageFit:5,printability:4},
-        issues:verdict==='pass'?[]:[{category:verdict==='reject'?'safety':'spelling',severity:verdict==='reject'?'critical':'major',description:verdict==='reject'?'Unsafe depiction.':'The heading is misspelled.'}],
-        revisionInstructions:verdict==='revise'?'Spell the heading exactly as required.':'',summary:verdict==='pass'?'Clear, accurate and printable.':'Needs changes.'};
-      return {...trace(call.user,300),usage:{...noUsage(),textIn:tokensFor(call.user)+1100,textOut:300},output:review as T,refusal:null};
+      throw new ProviderError(`The fake provider has no answer for ${call.schemaName}.`,false,false,'fake-unknown',400);
     },
     async image(call){
       if(call.prompt.includes('fake:error')&&failures++<1) throw new ProviderError('Rate limited.',true,false,'fake-error',429);

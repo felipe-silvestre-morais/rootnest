@@ -1,26 +1,26 @@
 import type {Pool,PoolClient} from 'pg';
 import type {AiConfig} from '@/config/ai';
 import {ContentError} from '@/features/authoring/document';
-import {activityStyles,defaultDetailsTemplate,fillPrompt,noDetails,validateDetailsRefreshInput,validatePageEditInput,type DetailsRefreshInput,type PageEditInput} from '@/features/ai/input';
+import {activityStyles,defaultDetailsTemplate,defaultSafetyRules,fillPrompt,noDetails,validateDetailsRefreshInput,validatePageEditInput,type DetailsRefreshInput,type PageEditInput} from '@/features/ai/input';
 import {withContentActor} from '../db/content-context';
 import {assertAdmin,getLesson} from '../authoring/service';
 import {consumeLimit} from '../auth/rate-limit';
 import {estimateEdit,estimateText} from './pricing';
-import {DETAILS_SYSTEM,PROMPT_VERSION,REVIEWER_SYSTEM,type Review} from './prompts';
+import {PROMPT_VERSION,detailsSystem} from './prompts';
 import type {Checkpoint} from './pipeline';
 import type {Details} from './details';
 
 // Lesson Studio's AI tools for a draft: redraw one page from a change request, or rewrite the lesson details from the
 // current pages. Each is a queued request like the others; the admin then uses the result or sets it aside.
 export type LessonTool={id:string;kind:'page_edit'|'details_refresh';status:string;outcome:string;createdAt:string;page:number|null;change:string;source:string|null;
-  candidate:{id:string;filename:string;width:number;height:number;origin:string;rights:string;licence:string}|null;review:Pick<Review,'verdict'|'summary'|'issues'>|null;details:(Omit<Details['lesson'],'topicId'|'ageMin'|'ageMax'|'difficulty'|'activityType'>&{alts:string[];notes:string[]})|null};
+  candidate:{id:string;filename:string;width:number;height:number;origin:string;rights:string;licence:string}|null;details:(Omit<Details['lesson'],'topicId'|'ageMin'|'ageMax'|'difficulty'|'activityType'>&{alts:string[];notes:string[]})|null};
 
 // Worst-case reservations, shown before an admin starts one. The fake provider costs nothing.
 export function lessonToolCosts(config:AiConfig){
   if(config.provider==='fake') return {redraw:0,details:0};
-  const image=config.prices[config.models.image],review=config.prices[config.models.review],text=config.prices[config.models.text];
-  const redraw=(image?estimateEdit(image,'x'.repeat(2500),config.imageQuality):0)+(review?estimateText(review,REVIEWER_SYSTEM+'x'.repeat(800),3000,1800):0);
-  return {redraw:Math.round(redraw*100)/100,details:text?Math.round(estimateText(text,DETAILS_SYSTEM+'x'.repeat(3000),8000,3600)*100)/100:0};
+  const image=config.prices[config.models.image],text=config.prices[config.models.text];
+  const redraw=image?estimateEdit(image,'x'.repeat(2500),config.imageQuality):0;
+  return {redraw:Math.round(redraw*100)/100,details:text?Math.round(estimateText(text,detailsSystem()+'x'.repeat(3000),8000,3600)*100)/100:0};
 }
 
 // A draft the admin can still edit, with the page images the request may start from: the saved pages, or images the
@@ -40,7 +40,9 @@ async function usableImages(client:PoolClient,actor:string,ids:string[],saved:st
 // One at a time per page (or for the details): a new request sets aside an earlier result that was not used.
 async function queue(client:PoolClient,actor:string,config:AiConfig,kind:'page_edit'|'details_refresh',input:PageEditInput|DetailsRefreshInput){
   await assertAdmin(client);
-  if((await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused) throw new ContentError('The AI pilot is paused. Resume it on the AI pilot page first.',409);
+  const control=(await client.query('SELECT paused,safety_rules FROM ai_pilot_control')).rows[0];
+  if(control?.paused) throw new ContentError('The AI pilot is paused. Resume it on the AI pilot page first.',409);
+  input.safetyRules=control?.safety_rules??defaultSafetyRules;
   const same="kind=$1 AND input->>'revisionId'=$2 AND coalesce(input->>'page','')=$3 AND resolution IS NULL",page=input.kind==='page_edit'?String(input.page):'';
   if((await client.query(`SELECT FROM generation_request WHERE ${same} AND status IN ('queued','running')`,[kind,input.revisionId,page])).rowCount) throw new ContentError(input.kind==='page_edit'?`Page ${input.page} is already being redrawn.`:'The lesson details are already being refreshed.',409);
   await client.query(`UPDATE generation_request SET resolution='dismissed' WHERE ${same}`,[kind,input.revisionId,page]);
@@ -85,10 +87,10 @@ export async function lessonTools(pool:Pool,actor:string,revisionId:string):Prom
       (SELECT jsonb_build_object('id',a.id,'filename',a.filename,'width',a.width,'height',a.height,'origin',a.origin,'rights',a.rights,'licence',a.licence) FROM media_asset a WHERE a.id::text=g.checkpoint->'pages'->0->>'assetId') AS asset
       FROM generation_request g WHERE g.kind IN ('page_edit','details_refresh') AND g.input->>'revisionId'=$1 AND g.resolution IS NULL AND g.created_at>now()-interval '7 days' ORDER BY g.created_at DESC LIMIT 10`,[revisionId])).rows;
     return rows.map(row=>{
-      const input=row.input as PageEditInput|DetailsRefreshInput,checkpoint=row.checkpoint as Checkpoint,state=checkpoint.pages?.[0],review=state?.reviews.at(-1),details=checkpoint.details;
+      const input=row.input as PageEditInput|DetailsRefreshInput,checkpoint=row.checkpoint as Checkpoint,details=checkpoint.details;
       const ready=row.status==='ready_for_review';
       return {id:row.id,kind:row.kind,status:row.status,outcome:row.outcome??'',createdAt:new Date(row.created_at).toISOString(),page:input.kind==='page_edit'?input.page:null,change:input.goal,source:input.kind==='page_edit'?input.assetId:null,
-        candidate:ready&&row.asset?row.asset:null,review:review?{verdict:review.verdict,summary:review.summary,issues:review.issues}:null,
+        candidate:ready&&row.asset?row.asset:null,
         details:ready&&details?{title:details.lesson.title,description:details.lesson.description,minutes:details.lesson.minutes,objectives:details.lesson.objectives,prerequisites:details.lesson.prerequisites,tags:details.lesson.tags,parentGuidance:details.lesson.parentGuidance,answers:details.lesson.answers,narration:details.lesson.narration,alts:details.alts,notes:details.notes}:null};
     });
   });

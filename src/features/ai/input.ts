@@ -19,19 +19,19 @@ export const pageTwoText=(page:PageTwo)=>`${pageTwoActivities[page.activity]}: $
 // goal holds the creator's prompt. Without a pageCount the lesson has one page; older requests have no difficulty.
 // pageOne says what page 1 covers; a two-page lesson has pageTwo, drawn from pageTwoBrief (the page 2 template).
 // detailsBrief is the lesson-details template merged at request time, like brief.
-export type GenerationInput={kind?:'lesson';topicId:string;ageMin:number;ageMax:number;pageCount?:1|2;goal:string;activityStyle:ActivityStyle;notes:string;difficulty?:Difficulty;brief?:string;detailsBrief?:string;pageTwoBrief?:string;pageOne?:string;pageTwo?:PageTwo;paperSize?:PaperSize;orientation?:Orientation};
+export type GenerationInput={kind?:'lesson';topicId:string;ageMin:number;ageMax:number;pageCount?:1|2;goal:string;activityStyle:ActivityStyle;notes:string;difficulty?:Difficulty;brief?:string;detailsBrief?:string;pageTwoBrief?:string;pageOne?:string;pageTwo?:PageTwo;paperSize?:PaperSize;orientation?:Orientation;safetyRules?:string};
 // A learning path request: one call plans lessonCount lessons, or as many as the topic needs when it is left out.
 // brief is the path template merged at request time.
-export type PathGenerationInput={kind:'path';topicId:string;ageMin:number;ageMax:number;lessonCount?:number;goal:string;notes:'';brief?:string};
+export type PathGenerationInput={kind:'path';topicId:string;ageMin:number;ageMax:number;lessonCount?:number;goal:string;notes:'';brief?:string;safetyRules?:string};
 // A lesson from page images the admin uploads: the AI chooses the subject, topic, ages, difficulty and type, and
 // writes every other field. The pipeline adds the chosen topicId and ages once the details are written.
-export type UploadGenerationInput={kind:'upload';assetIds:string[];goal:string;notes:'';brief?:string;topicId?:string;ageMin?:number;ageMax?:number};
+export type UploadGenerationInput={kind:'upload';assetIds:string[];goal:string;notes:'';brief?:string;topicId?:string;ageMin?:number;ageMax?:number;safetyRules?:string};
 // A redraw of one page of a lesson in Lesson Studio: goal is the admin's change request; assetId the page as it is now.
 // The lesson's topic, ages, paper size and orientation are added when the request is made.
-export type PageEditInput={kind:'page_edit';revisionId:string;page:number;assetId:string;goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;paperSize:PaperSize;orientation:Orientation};
+export type PageEditInput={kind:'page_edit';revisionId:string;page:number;assetId:string;goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;paperSize:PaperSize;orientation:Orientation;safetyRules?:string};
 // New lesson details from the lesson's current pages: goal holds the admin's optional notes. The lesson's own choices
 // (topic, ages, difficulty, type) are kept; detailsBrief is the lesson-details template merged at request time.
-export type DetailsRefreshInput={kind:'details_refresh';revisionId:string;assetIds:string[];goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;difficulty:Difficulty;activityStyle:ActivityStyle;pageCount:1|2;detailsBrief?:string};
+export type DetailsRefreshInput={kind:'details_refresh';revisionId:string;assetIds:string[];goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;difficulty:Difficulty;activityStyle:ActivityStyle;pageCount:1|2;detailsBrief?:string;safetyRules?:string};
 export const lessonCounts=[1,10] as const;
 export const lessonCountText=(count?:number)=>count?String(count):`you choose, from ${lessonCounts[0]} to ${lessonCounts[1]}, as many as the topic needs`;
 export const paperSizes=['A4','A3','A2','A1'] as const;export const orientations=['portrait','landscape'] as const;
@@ -52,6 +52,18 @@ export const pathFields={subject:'Subject',topic:'Topic',ageMin:'Youngest age',a
 export type PathValues=Record<keyof typeof pathFields,string>;
 // Stands in for {prompt} when the creator adds no details.
 export const noDetails='No extra details.';
+// The safety rules sent with every text and image call. An admin can edit them on the AI pilot page; safetyRules keeps
+// the text on each request. Rootnest always wraps them with a heading and the lines that keep request text as data.
+export const defaultSafetyRules=`- The audience is children aged 3 to 13 learning with a parent. Everything must be suitable for the youngest age requested.
+- Never include violence, weapons, blood, injury, frightening or horror imagery, sexual or romantic content, nudity, hate or stereotypes, self-harm, drugs, alcohol, tobacco, gambling, crime or dangerous stunts.
+- Never depict or name real or identifiable people, children's names, faces resembling real people, personal data, addresses, schools, brands, logos, trademarks, copyrighted or franchise characters, websites, QR codes or watermarks.
+- Never encourage a child to keep secrets from trusted adults, meet or message strangers, or share personal details.
+- Activities must be physically safe for a child supervised by a parent: no sharp tools, heat, chemicals, small swallowable objects for under-5s, climbing or water hazards.
+- Depict people inclusively and respectfully across cultures, abilities and family types, without political or commercial messaging.
+- Faith and religious content, such as Bible stories, is welcome when the request asks for it. Present it warmly and respectfully, as the request describes it.
+- Prefer accuracy to invention. Do not invent facts, statistics, quotations or sources. Keep claims simple and verifiable.
+- Real school topics such as history, conflict, the human body, puberty, illness, loss, food chains and personal safety are welcome when taught factually and gently for the youngest age. Mention them without graphic detail; do not refuse them.`;
+export function validateSafetyRules(value:unknown){return field(value,4000,'Safety rules',20);}
 export const defaultPromptTemplate=`Create a beautiful, highly detailed educational lesson infographic about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation. The lesson type must be {lessonType} and the difficulty {difficulty}
 
 Use a premium children's picture-book illustration style: vibrant colours, cute cartoon characters, bold clean outlines, soft pastel backgrounds, playful rounded typography, and charming, detailed illustrations.
@@ -73,10 +85,10 @@ Every question or task must be answerable from page 1. Do not repeat page 1's te
 export const uploadFields={pageCount:'Number of pages',prompt:"The creator's notes"} as const;
 export type UploadValues=Record<keyof typeof uploadFields,string>;
 // Shorter than the generated-lesson details: a parent reads these beside pages that already say a lot.
-export const uploadLengthGuide={title:{words:[4,12]},summary:{words:[30,60]},objectives:{items:[3,6],words:[8,20]},prerequisites:{items:[1,3],words:[6,18]},tags:{items:[4,8],words:[1,3]},pages:{words:[10,30]},parentGuidance:{words:[60,120]},answers:{items:[5,10],words:[8,30]},narration:{words:[300,450]}} as const;
+export const uploadLengthGuide={title:{words:[4,12]},summary:{words:[25,60]},objectives:{items:[3,6],words:[6,20]},prerequisites:{items:[1,3],words:[5,18]},tags:{items:[4,8],words:[1,3]},pages:{words:[8,25]},parentGuidance:{words:[40,110]},answers:{items:[4,6],words:[4,25]},narration:{words:[250,450]}} as const;
 export const defaultUploadTemplate=`Attached are the {pageCount} finished, printable page image(s) of a Rootnest lesson that an editor uploaded. Write every detail Rootnest needs to publish it. The editor's notes: {prompt}
 
-Look carefully at every page and describe only what is on them. Never invent activities, facts or answers that are not there.
+Read the pages to learn what the lesson teaches. Use only what the pages teach. Never invent facts that are not there.
 
 Choose from the lists you are given:
 - Subject and topic: the subject id that fits best, and the title of an existing topic in that subject. Only if none fits, give a short new topic title (2–4 words).
@@ -86,31 +98,31 @@ Choose from the lists you are given:
 
 Write in warm, plain English for a busy parent. Keep everything short.
 - Title: 4–12 words, clear and inviting.
-- Summary: 2–3 sentences, 30–60 words.
-- Learning goals: 3–6, 8–20 words each, each starting with a verb a parent can check.
+- Summary: 2–3 sentences, 25–60 words. Invite families to open the lesson: make the topic sound exciting and say what the child will discover and enjoy. Never describe the pages or how many there are.
+- Learning goals: 3–6, 6–20 words each, each starting with a verb a parent can check.
 - What to know first: 1–3 short points.
 - Tags: 4–8 lowercase search words, 1–3 words each.
-- Page descriptions: one simple sentence for each page, 10–30 words, saying what the page covers.
-- Parent guidance: 60–120 words in 3–4 short paragraphs: how long it takes, what you need, safety if there is any, and one tip.
-- Answers and discussion notes: 5–10 questions a parent can ask to check what the child learned, each followed by its short answer, such as "What is lava? Magma that has come out of the volcano."
+- Page descriptions: one sentence for each page, 8–25 words, giving the general idea of what it teaches.
+- Parent guidance: 40–110 words, laid out in short lines. First line: "Time: …. You need: …." Then 3–4 lines starting with "• ", each one simple step, including safety if there is any. Last line: "Tip: …".
+- Answers and discussion notes: 4–6 simple questions a parent can ask in conversation about what the child learned, not a quiz. Each is the question followed by a very short answer, such as "What is lava? Melted rock from inside a volcano."
 - Minutes: a realistic time for a parent and child together.
 - Facts to check: every factual claim printed on the pages, with how sure you are that it is correct.`;
 // How long each lesson detail should be. The model is asked for these; Rootnest counts afterwards.
-export const lengthGuide={title:{words:[6,14]},summary:{words:[40,80]},objectives:{items:[3,5],words:[12,25]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[4,8],words:[1,3]},pages:{words:[40,90]},parentGuidance:{words:[150,250]},answers:{items:[3,10],words:[20,50]},narration:{words:[300,450]}} as const;
+export const lengthGuide={title:{words:[6,14]},summary:{words:[25,60]},objectives:{items:[3,5],words:[6,20]},prerequisites:{items:[1,3],words:[5,20]},tags:{items:[4,8],words:[1,3]},pages:{words:[8,25]},parentGuidance:{words:[40,110]},answers:{items:[4,6],words:[4,25]},narration:{words:[250,450]}} as const;
 export const defaultDetailsTemplate=`You are writing the lesson details for a finished Rootnest lesson. Attached are the {pageCount} printable page image(s) of a {lessonType} lesson about {topic} ({subject}) for children aged {ageMin} to {ageMax}, at the {difficulty} level. The creator asked for: {prompt}
 
-Look carefully at every page. Describe only what is actually on the pages. Never invent activities, facts or answers that are not there.
+Read the pages to learn what the lesson teaches. Use only what the pages teach. Never invent facts that are not there.
 
-Write for a busy parent who will teach this lesson at home. Use warm, plain English with no jargon. Give enough detail to guide the parent, but no filler.
+Write for a busy parent. Use warm, plain English with no jargon. Keep every field short and easy to scan.
 
 - Title: 6–14 words. Clear and inviting, and it names what the child will learn.
-- Summary: 2–4 sentences, 40–80 words. What the lesson covers, what the child does, and why it matters.
-- Learning goals: 3–5 goals, 12–25 words each. Each starts with a verb a parent can check, such as "Name…", "Count…" or "Explain…".
-- What to know first: 1–4 points, 10–25 words each. Skills or ideas the child should already have.
+- Summary: 2–3 sentences, 25–60 words. Invite families to open the lesson: make the topic sound exciting and say what the child will discover and enjoy. Never describe the pages or how many there are.
+- Learning goals: 3–5 goals, 6–20 words each. Each starts with a verb a parent can check, such as "Name…", "Count…" or "Explain…".
+- What to know first: 1–3 points, 5–20 words each. Skills or ideas the child should already have.
 - Tags: 4–8 short lowercase search words, 1–3 words each.
-- Page descriptions: for each page, 2–4 sentences, 40–90 words. Say what is on the page, from top to bottom, for someone who cannot see it.
-- Parent guidance: 150–250 words, 6–10 sentences. Cover how to prepare, which safe household materials are needed, how to introduce the topic, how to talk through each part, how to help if the child gets stuck, and one simple way to extend the lesson.
-- Answers and discussion notes: one for each question, exercise or activity on the pages, in order, 20–50 words each. Give the correct answer and a short explanation a parent can share. For pages that only explain, write discussion questions with what a good answer sounds like.
+- Page descriptions: one sentence for each page, 8–25 words, giving the general idea of what it teaches, such as "The eight planets of our Solar System and how they travel around the Sun."
+- Parent guidance: 40–110 words, laid out in short lines. First line: "Time: …. You need: …." Then 3–4 lines starting with "• ", each one simple step for teaching the lesson. Last line: "Tip: …" with one way to enjoy the topic further.
+- Answers and discussion notes: 4–6 simple questions a parent can ask in conversation to talk about what the child learned. This is a friendly chat, not a quiz. Each item is the question followed by a very short answer, such as "What does the Sun give us? Light and warmth."
 - Minutes: a realistic estimate of the time a parent and child need together, including setup and talk.
 - Facts to check: every factual claim printed on the pages, each with how sure you are that it is correct.`;
 export const pathLengthGuide={title:{words:[4,10]},summary:{words:[40,80]},goal:{words:[15,30]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[3,6],words:[1,3]},lessonTitle:{words:[4,10]},lessonDescription:{words:[30,60]},pageOne:{items:[3,7],words:[3,20]},pageTwoIdea:{words:[8,40]}} as const;

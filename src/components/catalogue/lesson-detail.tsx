@@ -5,6 +5,7 @@ import { ShareButton } from "@/components/catalogue/share-button";
 import { LessonCard, SubjectChip } from "@/components/lesson-card";
 import { PathCard } from "@/components/paths/path-card";
 import { lessonTypes, type LessonType } from "@/features/authoring/document";
+import { splitAnswer } from "@/features/catalogue/answers";
 import { catalogueHref, difficulties, lessonPath, noFilters, type Difficulty } from "@/features/catalogue/filters";
 import { renderFilename } from "@/server/render/service";
 import { SheetImage } from "@/components/studio/lesson-preview";
@@ -20,6 +21,7 @@ import {RatingBadge} from '@/components/community/stars';
 type PublishedLesson=NonNullable<Awaited<ReturnType<typeof publishedLesson>>>;
 export function LessonDetail({lesson,pages,counts,community,paths,related}:{lesson:PublishedLesson['lesson'];pages:PublishedLesson['pages'];counts:PublishedLesson['counts'];community:Community;paths:PathView[];related:CatalogueLesson[]}){
   const base = `/api/lessons/${lesson.id}/download`, list = (items: string[]) => <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
+  const answers = (items: string[]) => <ul className="answer-list">{items.map((item, index) => { const { question, answer } = splitAnswer(item); return <li key={index}>{question && <strong>{question}</strong>}{question && answer ? " " : ""}{answer}</li>; })}</ul>;
   const reviewed = new Date(lesson.approved_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   return <div className="container detail-page lesson-page">
     <nav aria-label="Breadcrumb" className="breadcrumbs"><Link href="/explore#lessons" className="back-link"><ArrowLeft size={17} aria-hidden="true" /> Explore</Link><span aria-hidden="true">/</span><Link href={catalogueHref({ ...noFilters, subject: lesson.subject_id })}>{lesson.subject}</Link><span aria-hidden="true">/</span><Link href={catalogueHref({ ...noFilters, subject: lesson.subject_id, topic: lesson.topic_slug })}>{lesson.topic}</Link></nav>
@@ -39,7 +41,7 @@ export function LessonDetail({lesson,pages,counts,community,paths,related}:{less
         {lesson.objectives.length > 0 && <section className="guidance-block"><h2><Lightbulb size={20} aria-hidden="true" /> What you&apos;ll explore</h2>{list(lesson.objectives)}</section>}
         {lesson.prerequisites.length > 0 && <section className="guidance-block"><h2><Backpack size={20} aria-hidden="true" /> What to know first</h2>{list(lesson.prerequisites)}</section>}
         {lesson.parent_guidance.trim() && <section className="guidance-block"><h2><MessagesSquare size={20} aria-hidden="true" /> How to teach it</h2><p className="guidance-text">{lesson.parent_guidance}</p></section>}
-        {lesson.answers.length > 0 && <section className="guidance-block answers-box"><h2><CircleHelp size={20} aria-hidden="true" /> Answers and discussion notes</h2>{list(lesson.answers)}</section>}
+        {lesson.answers.length > 0 && <section className="guidance-block answers-box"><h2><CircleHelp size={20} aria-hidden="true" /> Answers and discussion notes</h2>{answers(lesson.answers)}</section>}
         <p className="trust-note"><BadgeCheck size={18} aria-hidden="true" /><span>{lesson.contributed ? <>Made by {lesson.creator_slug ? <Link href={`/creators/${lesson.creator_slug}`}>{lesson.creator_name}</Link> : "a Rootnest parent"} and checked by a Rootnest editor</> : lesson.origin === "ai" ? "Made with AI assistance and checked by a Rootnest editor" : "Checked by a Rootnest editor"} on {reviewed}. Age ranges are a guide; you know your child best.</span></p>
       </div>
     </div>

@@ -15,9 +15,9 @@ export type ImageQuality=keyof typeof IMAGE_OUTPUT_ESTIMATE;
 
 export type AiConfig={
   enabled:boolean;provider:'openai'|'fake';apiKey:string;baseUrl:string;
-  models:{text:string;review:string;image:string;moderation:string};
+  models:{text:string;image:string;moderation:string};
   imageQuality:ImageQuality;reasoningEffort:'minimal'|'low'|'medium'|'high';
-  monthlyBudgetUsd:number;requestMaxUsd:number;maxRegenerations:number;timeoutMs:number;
+  monthlyBudgetUsd:number;requestMaxUsd:number;timeoutMs:number;
   prices:Record<string,Price>;problem:string|null;
 };
 function amount(value:string|undefined,fallback:number,max:number){const n=value===undefined||value===''?fallback:Number(value);return Number.isFinite(n)&&n>=0&&n<=max?n:NaN;}
@@ -30,10 +30,10 @@ export function readAiConfig(env:Record<string,string|undefined>=process.env):Ai
   if(env.AI_PRICING_JSON){try{prices={...prices,...JSON.parse(env.AI_PRICING_JSON)};}catch{problem='AI_PRICING_JSON is not valid JSON.';}}
   const config:AiConfig={
     enabled:env.AI_PILOT_ENABLED==='true',provider,apiKey:env.OPENAI_API_KEY??'',baseUrl:(env.OPENAI_BASE_URL??'https://api.openai.com/v1').replace(/\/$/,''),
-    models:{text:env.AI_TEXT_MODEL||'gpt-5-mini',review:env.AI_REVIEW_MODEL||'gpt-5-mini',image:env.AI_IMAGE_MODEL||'gpt-image-2',moderation:env.AI_MODERATION_MODEL||'omni-moderation-latest'},
+    models:{text:env.AI_TEXT_MODEL||'gpt-5-mini',image:env.AI_IMAGE_MODEL||'gpt-image-2',moderation:env.AI_MODERATION_MODEL||'omni-moderation-latest'},
     imageQuality:quality,reasoningEffort:effort,
     monthlyBudgetUsd:amount(env.AI_PILOT_MONTHLY_BUDGET_USD,25,10000),requestMaxUsd:amount(env.AI_REQUEST_MAX_USD,1.5,100),
-    maxRegenerations:amount(env.AI_MAX_REGENERATIONS,1,3),timeoutMs:amount(env.AI_TIMEOUT_MS,240000,600000),prices,problem
+    timeoutMs:amount(env.AI_TIMEOUT_MS,240000,600000),prices,problem
   };
   // Report configuration problems instead of throwing, so admin pages can explain them.
   if(!problem&&provider==='fake'&&!development) problem='The fake AI provider is limited to development and tests.';
@@ -41,7 +41,7 @@ export function readAiConfig(env:Record<string,string|undefined>=process.env):Ai
   if(!problem&&!new URL(config.baseUrl).protocol.startsWith('https')&&!development) problem='OPENAI_BASE_URL must use HTTPS.';
   if(!problem&&!(quality in IMAGE_OUTPUT_ESTIMATE)) problem='AI_IMAGE_QUALITY must be low, medium or high.';
   if(!problem&&!['minimal','low','medium','high'].includes(effort)) problem='AI_REASONING_EFFORT must be minimal, low, medium or high.';
-  if(!problem&&[config.monthlyBudgetUsd,config.requestMaxUsd,config.maxRegenerations,config.timeoutMs].some(Number.isNaN)) problem='Check the AI budget, regeneration and timeout settings.';
+  if(!problem&&[config.monthlyBudgetUsd,config.requestMaxUsd,config.timeoutMs].some(Number.isNaN)) problem='Check the AI budget and timeout settings.';
   if(!problem){const missing=Object.values(config.models).find(model=>!prices[model]);if(missing) problem=`Add a price for ${missing} in AI_PRICING_JSON so its cost can be traced.`;}
   config.problem=problem;
   return config;

@@ -19,15 +19,14 @@ export function PilotFlow({config}:{config:AiConfig}){
     {title:'The request',icon:UserRound,steps:[
       {title:'The creator fills in the form',who:'Admin',text:'Subject, topic, ages, difficulty, lesson type, paper size, orientation and their own words. These are merged into both prompt templates below.'},
       {title:'Request safety check',who:m.moderation,text:'Checks the creator’s words before anything is drawn.',stop:'Flagged words stop the request as Blocked.'}]},
-    {title:'Each page, one or two',icon:ImageIcon,loop:`Needs changes: the page is drawn again with the reviewer’s fixes, up to ${config.maxRegenerations} ${config.maxRegenerations===1?'time':'times'}.`,steps:[
-      {title:'Draw the page',who:`${m.image}, ${config.imageQuality} quality`,text:'The page image prompt plus Rootnest’s safety rules, and what page 1 covers. Page 2 of a two-page lesson uses the page 2 activity prompt instead. Each page, text and pictures, is one image.'},
-      {title:'Image safety check',who:m.moderation,text:'Checks the finished picture.',stop:'A flagged image stops the request as Blocked.'},
-      {title:'Review the page',who:m.review,text:'A second model looks at the page: spelling, facts, counts, age fit, safety and printing. It passes the page, asks for changes, or rejects it.',stop:'Rejected for safety stops the request as Blocked.'}]},
+    {title:'Each page, one or two',icon:ImageIcon,steps:[
+      {title:'Draw the page',who:`${m.image}, ${config.imageQuality} quality`,text:'The page image prompt plus the safety rules, and what page 1 covers. Page 2 of a two-page lesson uses the page 2 activity prompt instead, with page 1 attached so it matches. Each page, text and pictures, is one image, drawn once.'},
+      {title:'Image safety check',who:m.moderation,text:'Checks the finished picture.',stop:'A flagged image stops the request as Blocked.'}]},
     {title:'Lesson details',icon:ScrollText,steps:[
       {title:'Write the details',who:m.text,text:'Reads every final page with the lesson details prompt and returns the title, summary, learning goals, what to know first, tags, page descriptions, parent guidance, answers, time and facts to check. Rootnest counts the words and notes any field outside its range.'},
       {title:'Details safety check',who:m.moderation,text:'Checks everything a parent or child will read.',stop:'Flagged text stops the request as Blocked.'}]},
     {title:'A person decides',icon:FileText,steps:[
-      {title:'Private draft',who:'Lesson Studio',text:'The draft opens for the creator, marked as AI-generated and not reviewed. It is never published on its own: an editor must review it first.'}]}
+      {title:'Private draft',who:'Lesson Studio',text:'The draft opens for the creator, marked as AI-generated and not reviewed. Check each page there, and redraw one with a change request if it needs fixing. It is never published on its own: an editor must review it first.'}]}
   ];
   return <section className="studio-section ai-flow" aria-labelledby="ai-flow-title"><h2 id="ai-flow-title">How an AI lesson is made</h2>
     <p className="studio-help">Every lesson follows these steps in order. Each step is saved as it finishes, so you can follow it on the request’s page.</p>

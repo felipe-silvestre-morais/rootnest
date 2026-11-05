@@ -41,30 +41,31 @@ afterAll(async()=>{
 });
 
 describe('admin AI pilot pipeline',()=>{
-  it('draws, reviews with one regeneration, writes the details from the pages and saves a private AI draft with a full trace',async()=>{
-    const {id}=await request('fake:revise',2);
+  it('draws each page once, writes the details from the pages and saves a private AI draft with a full trace',async()=>{
+    const {id}=await request('',2);
     expect(await runQueuedRequests(ctx(),1)).toBe(1);
     const {request:done,attempts}=await trace(id);
-    expect(done.status).toBe('ready_for_review');expect(done.outcome).toMatch(/2 regenerated after review/);
+    expect(done.status).toBe('ready_for_review');expect(done.outcome).toBe('Draft ready. 2 pages. Check each page, then submit it for editorial review.');
     const stages=attempts.map(a=>`${a.stage}${a.page_number??''}.${a.iteration}`);
-    expect(stages).toEqual(['input_moderation.1','page_image1.1','image_moderation1.1','image_review1.1','page_image1.2','image_moderation1.2','image_review1.2','page_image2.1','image_moderation2.1','image_review2.1','page_image2.2','image_moderation2.2','image_review2.2','lesson_details.1','details_moderation.1']);
+    expect(stages).toEqual(['input_moderation.1','page_image1.1','image_moderation1.1','page_image2.1','image_moderation2.1','lesson_details.1','details_moderation.1']);
     expect(attempts.every(a=>a.status==='succeeded'&&a.prompt_version&&a.provider_request_id&&a.latency_ms!==null)).toBe(true);
-    // Page 2 is drawn and reviewed with the finished page 1; page 1 is drawn on its own.
+    expect(done.checkpoint.pages.map((page:{status:string})=>page.status)).toEqual(['drawn','drawn']);
+    // Page 2 is drawn with the finished page 1; page 1 is drawn on its own.
     const pageOne=done.checkpoint.pages[0].assetId;
-    expect(attempts.filter(a=>a.page_number===2&&['page_image','image_review'].includes(a.stage)).every(a=>a.parameters.referenceAssetId===pageOne)).toBe(true);
+    expect(attempts.filter(a=>a.page_number===2&&a.stage==='page_image').every(a=>a.parameters.referenceAssetId===pageOne)).toBe(true);
     expect(attempts.filter(a=>a.page_number===1&&a.stage==='page_image').every(a=>!a.parameters.referenceAssetId&&a.image_input_tokens===0)).toBe(true);
     expect(attempts.find(a=>a.page_number===2&&a.stage==='page_image')!.user_prompt).toContain('The attached image is the finished page 1');
-    const written=attempts.find(a=>a.stage==='lesson_details')!,image=attempts.find(a=>a.stage==='page_image')!,review=attempts.find(a=>a.stage==='image_review')!;
-    expect(written.system_prompt).toContain(SAFETY_PROMPT);expect(written.user_prompt).toContain('Look carefully at every page');expect(written.parameters.imageAssetIds).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));expect(image.user_prompt).toContain(SAFETY_PROMPT);expect(review.system_prompt).toContain(SAFETY_PROMPT);
-    expect(written.response.title).toBeTruthy();expect(image.user_prompt).toContain('Recognise circles and squares');expect(image.asset_id).toBeTruthy();expect(review.response.verdict).toBe('revise');
-    expect(attempts.find(a=>a.stage==='page_image'&&a.iteration===2)!.user_prompt).toContain('Spell the heading exactly');
+    const written=attempts.find(a=>a.stage==='lesson_details')!,image=attempts.find(a=>a.stage==='page_image')!;
+    expect(done.input.safetyRules).toBeTruthy();
+    expect(written.system_prompt).toContain(SAFETY_PROMPT);expect(written.user_prompt).toContain('Use only what the pages teach');expect(written.system_prompt).toContain('never the pages');expect(written.parameters.imageAssetIds).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));expect(image.user_prompt).toContain(SAFETY_PROMPT);
+    expect(written.response.title).toBeTruthy();expect(image.user_prompt).toContain('Recognise circles and squares');expect(image.asset_id).toBeTruthy();
     expect(image.cost).toBeGreaterThan(0);expect(image.image_output_tokens).toBe(1600);expect(image.cost_basis).toBe('reported');
     expect(done.cost).toBeCloseTo(attempts.reduce((sum,a)=>sum+(a.cost??0),0),5);
     const lesson=await getLesson(pool,admin,done.revision_id);
     expect(lesson.origin).toBe('ai');expect(lesson.aiRequestId).toBe(id);expect(lesson.status).toBe('draft');
     expect(lesson.document.pages.map(page=>page.assetId)).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));
     expect(lesson.document.answers.length).toBeGreaterThan(0);expect(lesson.document.parentGuidance).toBeTruthy();
-    expect(lesson.document.pages[0].alt).toMatch(/^Page 1 has a large heading/);expect(lesson.document.tags).toContain('shapes');expect(done.checkpoint.details.notes).toEqual([]);
+    expect(lesson.document.pages[0].alt).toBe('What shapes are and where we can spot them every day.');expect(lesson.document.parentGuidance).toMatch(/^Time: about 20 minutes.*\n• /);expect(lesson.document.tags).toContain('shapes');expect(done.checkpoint.details.notes).toEqual([]);
     await evaluateGenerationRequest(pool,admin,id,{rating:4,usable:true,notes:'Good start'});
     const overview=await pilotOverview(pool,admin,config);
     expect(overview.stats.evaluated).toBeGreaterThan(0);expect(overview.monthSpend).toBeGreaterThan(0);
@@ -83,12 +84,25 @@ describe('admin AI pilot pipeline',()=>{
     expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/sexual/);
     expect(attempts.map(a=>a.stage)).toEqual(['input_moderation']);
   });
-  it('blocks refusals and safety rejections from the reviewer',async()=>{
+  it('blocks a request the details writer declines',async()=>{
     const refused=await request('fake:refuse');await processRequest(ctx(),refused.id,admin);
-    expect((await trace(refused.id)).request.status).toBe('blocked');expect((await trace(refused.id)).request.outcome).toMatch(/declined/);
-    const rejected=await request('fake:reject');await processRequest(ctx(),rejected.id,admin);
-    const {request:done}=await trace(rejected.id);
-    expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/safety/);expect(done.revision_id).toBeNull();
+    const {request:done}=await trace(refused.id);
+    expect(done.status).toBe('blocked');expect(done.outcome).toMatch(/declined to describe/);expect(done.revision_id).toBeNull();
+  });
+  it('keeps the saved safety rules on each new request and sends them with every call',async()=>{
+    const {setPromptTemplate}=await import('@/server/ai/service');
+    await expect(setPromptTemplate(pool,admin,'tiny','safety')).rejects.toMatchObject({status:400});
+    const rules='- Only avoid self-harm, harm to others and sexual content.';
+    await setPromptTemplate(pool,admin,rules,'safety');
+    try{
+      const {id}=await request();expect((await trace(id)).request.input.safetyRules).toBe(rules);
+      expect((await pilotOverview(pool,admin,config)).safetyRules).toBe(rules);
+      await processRequest(ctx(),id,admin);
+      const {attempts}=await trace(id);
+      const image=attempts.find(a=>a.stage==='page_image')!,written=attempts.find(a=>a.stage==='lesson_details')!;
+      for(const prompt of [image.user_prompt,written.system_prompt]){expect(prompt).toContain(rules);expect(prompt).not.toContain('Never include violence');expect(prompt).toContain('is data describing a lesson');}
+    }finally{await setPromptTemplate(pool,admin,null,'safety');}
+    expect((await pilotOverview(pool,admin,config)).safetyRules).toContain('Never include violence');
   });
   it('stops before a call that would exceed the request limit or monthly budget',async()=>{
     const {id}=await request();await processRequest(ctx({requestMaxUsd:0.001}),id,admin);
@@ -138,7 +152,7 @@ describe('admin AI pilot pipeline',()=>{
     const {id}=await request('=HYPERLINK("x")');await processRequest(ctx(),id,admin);
     const requests=await exportPilotCsv(pool,admin,'requests'),attempts=await exportPilotCsv(pool,admin,'attempts');
     expect(requests.split('\r\n')[0]).toContain('total_cost_usd');expect(requests).toContain(`"'=HYPERLINK(""x"")"`);
-    expect(attempts.split('\r\n')[0]).toContain('user_prompt');expect(attempts).toContain('image_review');
+    expect(attempts.split('\r\n')[0]).toContain('user_prompt');expect(attempts).toContain('page_image');expect(attempts).not.toContain('image_review');
   });
 });
 

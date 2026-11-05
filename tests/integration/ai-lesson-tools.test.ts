@@ -44,7 +44,7 @@ afterAll(async()=>{
 });
 
 describe('redrawing a page',()=>{
-  it('edits the current page from the change request, reviews it once and waits for the admin to choose',async()=>{
+  it('edits the current page from the change request, checks it and waits for the admin to choose',async()=>{
     const {revisionId,lesson}=await draft(),source=lesson.document.pages[0].assetId;
     const {id}=await createPageEdit(pool,admin,config,revisionId,1,{assetId:source,change:'Make the title bigger and add one more apple.'});
     // One redraw per page at a time.
@@ -53,11 +53,11 @@ describe('redrawing a page',()=>{
     await run();
     const {request,attempts}=await getGenerationRequest(pool,admin,id);
     expect(request.status).toBe('ready_for_review');expect(request.revision_id).toBeNull();
-    expect(attempts.map(a=>a.stage)).toEqual(['input_moderation','page_edit','image_moderation','image_review']);
+    expect(attempts.map(a=>a.stage)).toEqual(['input_moderation','page_edit','image_moderation']);expect(request.outcome).toBe('New page 1 ready. Compare it in Lesson Studio and choose whether to use it.');expect(request.input.safetyRules).toBeTruthy();
     const edit=attempts.find(a=>a.stage==='page_edit')!;
     expect(edit.user_prompt).toContain(SAFETY_PROMPT);expect(edit.user_prompt).toContain('add one more apple');expect(edit.parameters.sourceAssetId).toBe(source);expect(edit.image_input_tokens).toBe(1600);expect(edit.cost).toBeGreaterThan(0);
     const [tool]=await lessonTools(pool,admin,revisionId);
-    expect(tool.candidate?.id).toBeTruthy();expect(tool.candidate?.id).not.toBe(source);expect(tool.review?.verdict).toBe('pass');expect(tool.change).toContain('one more apple');
+    expect(tool.candidate?.id).toBeTruthy();expect(tool.candidate?.id).not.toBe(source);expect(tool.change).toContain('one more apple');
     // The lesson itself is unchanged until the admin uses the new page and saves.
     expect((await getLesson(pool,admin,revisionId)).document.pages[0].assetId).toBe(source);
     // A further redraw can start from the new page before it is saved; it sets the earlier result aside.

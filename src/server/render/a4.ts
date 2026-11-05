@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import {PDFDocument,PDFName,PDFString,StandardFonts,rgb,LineCapStyle,type PDFPage,type PDFFont} from 'pdf-lib';
+import {splitAnswer} from '@/features/catalogue/answers';
 import {watermark,slimWatermark,shapesToSvg,BRAND,FOOTER_HEIGHT,SLIM_HEIGHT,type Address,type Shape} from './watermark';
 
 // Bump when output changes so stored renders are regenerated.
@@ -123,7 +124,12 @@ export async function renderGuidePdf(guide:Guide,site:Address){
   list('Learning goals',guide.objectives);
   list('What to know first',guide.prerequisites);
   if(guide.parentGuidance.trim()){ensure(40);y-=8;write('How to teach it',bold,12,BRAND.blue,0,2);write(guide.parentGuidance.trim(),regular,10.5);}
-  list('Answers and discussion notes',guide.answers);
+  // Each question in bold, its short answer on the line below.
+  const answers=guide.answers.map(item=>item.trim()).filter(Boolean);
+  if(answers.length){ensure(40);y-=8;write('Answers and discussion notes',bold,12,BRAND.blue,0,2);
+    answers.forEach((item,index)=>{const {question,answer}=splitAnswer(item);
+      if(question){write(`${index+1}. ${question}`,bold,10.5,BRAND.ink,10,0);if(answer)write(answer,regular,10.5,BRAND.ink,22,3);}
+      else write(`${index+1}. ${answer}`,regular,10.5,BRAND.ink,10,2);});}
   pages.forEach((item,index)=>drawWatermark(doc,item,site,pageLabel(index,pages.length)));
   return Buffer.from(await doc.save());
 }

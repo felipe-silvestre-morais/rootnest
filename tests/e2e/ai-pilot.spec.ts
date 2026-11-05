@@ -23,7 +23,7 @@ test.afterEach(async()=>{
 // Local operator commands, never HTTP: role grants and one pass of the AI worker with the offline provider.
 const run=(script:string,...args:string[])=>execFileSync(process.execPath,['--env-file-if-exists=.env.local','--import','tsx',script,...args],{cwd:process.cwd(),stdio:'pipe',env:{...process.env,AI_PILOT_ENABLED:'true',AI_PROVIDER:'fake'}});
 
-test('admin queues an AI lesson, sees it planned, reviewed and traced, evaluates it and opens the draft',async({page,request},testInfo)=>{
+test('admin queues an AI lesson, sees it drawn and traced, evaluates it and opens the draft',async({page,request},testInfo)=>{
   test.setTimeout(90000);
   const email=`ai-browser-${randomUUID()}@example.test`,password='A creative parent password 123!';cleanupEmail=email;
   const registered=await request.post('/api/auth/sign-up/email',{headers:{origin:'http://127.0.0.1:3000'},data:{name:'Pilot Admin',email,password,parentConfirmed:true,callbackURL:'http://127.0.0.1:3000/sign-in?verified=1'}});expect(registered.status()).toBe(200);
@@ -41,7 +41,7 @@ test('admin queues an AI lesson, sees it planned, reviewed and traced, evaluates
   const imageTemplate=page.getByRole('region',{name:'Page image prompt'}),detailsTemplate=page.getByRole('region',{name:'Lesson details prompt'});
   await imageTemplate.getByLabel('Template',{exact:true}).fill('Make it for {grade}');await imageTemplate.getByRole('button',{name:'Save template'}).click();await expect(imageTemplate.getByRole('alert').filter({hasText:'{grade}'})).toBeVisible();
   await imageTemplate.getByLabel('Template',{exact:true}).fill('Keep it playful. Topic: {topic}.\n{prompt}');await imageTemplate.getByRole('button',{name:'Save template'}).click();await expect(imageTemplate.getByText('Template saved.')).toBeVisible();
-  await expect(detailsTemplate.getByLabel('Template',{exact:true})).toHaveValue(/Look carefully at every page/);
+  await expect(detailsTemplate.getByLabel('Template',{exact:true})).toHaveValue(/Use only what the pages teach/);
   await detailsTemplate.getByLabel('Template',{exact:true}).fill('Write the details for {topic}, ages {ageMin}–{ageMax}, {pageCount} page(s). Keep it warm.');await detailsTemplate.getByRole('button',{name:'Save template'}).click();await expect(detailsTemplate.getByText('Template saved.')).toBeVisible();
   await page.getByRole('link',{name:'Create a lesson with AI'}).click();await expect(page).toHaveURL(/\/admin\/lessons\/new$/);
   await expect(page.getByLabel('Subject',{exact:true}).locator('option:checked')).toHaveText('General');await page.getByLabel('Topic',{exact:true}).fill(`Shapes at home ${email.slice(11,19)}`);
@@ -53,7 +53,7 @@ test('admin queues an AI lesson, sees it planned, reviewed and traced, evaluates
   await page.getByRole('button',{name:'Create lesson'}).click();
   await expect(page.getByRole('alert').filter({hasText:'email address'})).toBeVisible();
   await expect(page.getByLabel('Paper size',{exact:true})).toHaveValue('A4');await expect(page.getByLabel('Orientation',{exact:true})).toHaveValue('portrait');await page.getByLabel('Orientation',{exact:true}).selectOption('landscape');
-  await page.getByLabel('Page 1 covers',{exact:true}).fill('Notice circles and squares in everyday objects. fake:revise');
+  await page.getByLabel('Page 1 covers',{exact:true}).fill('Notice circles and squares in everyday objects.');
   await page.getByRole('button',{name:'Create lesson'}).click();
   await expect(page).toHaveURL(/\/admin\/lessons\/creating\/[0-9a-f-]{36}$/);await expect(page.getByRole('heading',{name:'Creating your lesson'})).toBeVisible();
   const requestId=page.url().split('/').pop();await page.screenshot({path:`artifacts/spec-09/creating-${testInfo.project.name}.png`,fullPage:true});
@@ -63,13 +63,12 @@ test('admin queues an AI lesson, sees it planned, reviewed and traced, evaluates
   await expect(page.getByLabel('Learning goals',{exact:true})).not.toHaveValue('');await expect(page.getByLabel('Parent guidance',{exact:true})).not.toHaveValue('');await expect(page.getByLabel('Answers and discussion notes',{exact:true})).not.toHaveValue('');await expect(page.getByRole('button',{name:/Remove .*shapes at home/i})).toBeVisible();
   await page.goto(`/admin/ai/${requestId}`);
   await expect(page.getByText('Draft ready',{exact:true}).first()).toBeVisible();
-  await expect(page.getByRole('article',{name:'Page 1, version 2'})).toBeVisible();
-  await expect(page.getByRole('article',{name:'Page 1, version 1'})).toContainText('Revise');
+  await expect(page.getByRole('article',{name:'Page 1, version 1'})).toBeVisible();await expect(page.getByRole('article',{name:'Page 1, version 2'})).toHaveCount(0);
   const trace=page.getByRole('region',{name:'Trace'});
   const written=trace.locator('details').filter({has:page.locator('summary',{hasText:'Lesson details'})});await written.locator('summary').click();
   await expect(written.getByText(/SAFETY RULES/).first()).toBeVisible();await expect(written.getByText(/Keep it warm/).first()).toBeVisible();await expect(trace.getByText(/Keep it playful/).first()).toBeAttached();
   const written2=page.getByRole('region',{name:'Lesson details'});await expect(written2).toContainText('Page 1 description');await expect(written2).toContainText('What to know first');
-  await expect(trace.getByRole('row',{name:/Image review/})).toBeVisible();
+  await expect(trace.getByRole('row',{name:/Image safety check/})).toBeVisible();
   await page.getByRole('radio',{name:'4'}).check();await page.getByRole('radio',{name:'Yes'}).check();
   await page.getByLabel('Evaluation notes').fill('Clear pages; check the answers.');
   await page.getByRole('button',{name:'Save evaluation'}).click();await expect(page.getByText('Evaluation saved.')).toBeVisible();
@@ -78,7 +77,7 @@ test('admin queues an AI lesson, sees it planned, reviewed and traced, evaluates
   await mkdir('artifacts/spec-09',{recursive:true});
   await page.screenshot({path:`artifacts/spec-09/request-${testInfo.project.name}.png`,fullPage:true});
   const csv=await page.request.get('/api/admin/ai/export?kind=attempts',{maxRetries:2});
-  expect(csv.headers()['content-type']).toContain('text/csv');expect(await csv.text()).toContain('image_review');
+  expect(csv.headers()['content-type']).toContain('text/csv');expect(await csv.text()).toContain('page_image');
   await page.getByRole('link',{name:'Open draft in Lesson Studio'}).click();
   await expect(page.getByText('AI-generated draft, not yet reviewed.')).toBeVisible();
   await expect(page.getByLabel('Lesson title',{exact:true})).not.toHaveValue('');

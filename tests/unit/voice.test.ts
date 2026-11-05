@@ -2,7 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {readVoiceConfig} from '@/config/voice';
 import {createFakeVoiceProvider} from '@/server/voice/provider';
 import {readAloudCost} from '@/server/voice/service';
-import {DETAILS_SCHEMA,DETAILS_SYSTEM,UPLOAD_SCHEMA,UPLOAD_SYSTEM} from '@/server/ai/prompts';
+import {DETAILS_SCHEMA,UPLOAD_SCHEMA,detailsSystem,uploadSystem} from '@/server/ai/prompts';
 import {validateLesson,emptyLesson} from '@/features/authoring/document';
 
 describe('read-aloud voice',()=>{
@@ -20,7 +20,7 @@ describe('read-aloud voice',()=>{
     expect(readAloudCost('x'.repeat(2500),live)).toBe(0.2);expect(readAloudCost('x'.repeat(2500),readVoiceConfig({APP_ENV:'development'}))).toBe(0);
   });
   it('asks both AI flows for a script with audio tags, and keeps it on the lesson',()=>{
-    for(const system of [DETAILS_SYSTEM,UPLOAD_SYSTEM]){expect(system).toContain('read-aloud script');expect(system).toContain('[whispers]');expect(system).toMatch(/never two in a row/i);}
+    for(const system of [detailsSystem(),uploadSystem()]){expect(system).toContain('read-aloud script');expect(system).toContain('[whispers]');expect(system).toMatch(/never two in a row/i);}
     expect(DETAILS_SCHEMA.required).toContain('narration');expect(UPLOAD_SCHEMA.required).toContain('narration');
     const lesson={...emptyLesson('3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'),title:'Circles',pages:[{assetId:'4a3c9d2f-5e6b-4c7d-9e8f-0a1b2c3d4e5f',alt:''}]};
     expect(validateLesson({...lesson,narration:' [warmly] Hello! '}).narration).toBe('[warmly] Hello!');

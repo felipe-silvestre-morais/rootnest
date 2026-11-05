@@ -32,7 +32,7 @@ export function PageRedraw({number,page,tool,costs,disabled,onStart,onUse,onDism
   const id=`redraw-${number}`;
   async function send(){
     if(change.trim().length<3){setError('Say what should change on this page.');return;}
-    if(!(await confirmAction({title:`Redraw page ${number}?`,message:`The AI edits the current page as you asked and a reviewer checks it. ${costText(costs.redraw,costs.fake)} You choose whether to use the new page.`,confirmLabel:'Redraw page'})))return;
+    if(!(await confirmAction({title:`Redraw page ${number}?`,message:`The AI edits the current page as you asked, and a safety check looks at the result.${costText(costs.redraw,costs.fake)} You choose whether to use the new page.`,confirmLabel:'Redraw page'})))return;
     setSending(true);setError('');
     try{await onStart(change.trim());setChange('');setOpen(false);}catch(problem){setError(problem instanceof Error?problem.message:'The redraw could not start. Please try again.');}finally{setSending(false);}
   }
@@ -40,7 +40,6 @@ export function PageRedraw({number,page,tool,costs,disabled,onStart,onUse,onDism
   if(tool?.candidate)return <div className="page-redraw is-ready" aria-label={`New version of page ${number}`}>
     <div className="page-redraw-compare"><figure><div className="page-redraw-image"><AssetImage id={page.assetId} alt={`Page ${number} now`}/><PageViewer src={()=>assetUrl(page.assetId)} label={`Current page ${number}`}/></div><figcaption>Current page</figcaption></figure><figure><div className="page-redraw-image"><AssetImage id={tool.candidate.id} alt={`Page ${number} redrawn`}/><PageViewer src={()=>assetUrl(tool.candidate!.id)} label={`New page ${number}`}/></div><figcaption>New page</figcaption></figure></div>
     <p className="field-help">You asked: {tool.change}</p>
-    {tool.review&&<p className={`page-redraw-review${tool.review.verdict==='pass'?' is-pass':''}`}>{tool.review.verdict==='pass'?'The reviewer passed the new page.':`The reviewer found issues: ${tool.review.issues.map(issue=>issue.description).join(' ')||tool.review.summary}`}</p>}
     <div className="button-row"><Button type="button" disabled={disabled} onClick={()=>onUse(tool)}>Use new page</Button><Button type="button" variant="secondary" disabled={disabled} onClick={()=>onDismiss(tool)}>Keep current page</Button></div>
   </div>;
   return <div className="page-redraw">
