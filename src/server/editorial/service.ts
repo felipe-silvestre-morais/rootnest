@@ -120,7 +120,7 @@ export async function removeSource(pool:Pool,actor:string,id:string,sourceId:str
   });
 }
 
-export type ReviewItem={id:string;title:string;revisionNumber:number;status:string;visibility:string;ageMin:number;ageMax:number;origin:string;contributed:boolean;isAuthor:boolean;subject:string;changedAt:string|null;pages:number;image:string|null};
+export type ReviewItem={id:string;title:string;revisionNumber:number;status:string;visibility:string;ageMin:number;ageMax:number;origin:string;contributed:boolean;isAuthor:boolean;subject:string;changedAt:string|null;pages:number;image:string|null;editVersion:number;sources:number};
 export type ReviewDecision={id:string;revisionId:string|null;title:string;revisionNumber:number;action:string;reason:string;category:string;checklist:Record<string,boolean>;sources:{title:string;url?:string;note?:string}[];
   selfReview:boolean;toVisibility:string|null;createdAt:string;byMe:boolean;actorName:string|null};
 const viewStates:Record<Exclude<ReviewView,'decisions'>,string>={waiting:"r.status='pending'",published:"r.status='approved' AND r.visibility='public'",private:"r.status='approved' AND r.visibility='private'",withdrawn:"r.status='withdrawn'"};
@@ -128,8 +128,8 @@ const decisionList=decisionActions.map(action=>`'${action}'`).join(',');
 const like=(text:string)=>`%${text.replace(/[\\%_]/g,match=>`\\${match}`)}%`;
 // One list of lessons in a review state, with the search and filters; changedAt is when it was submitted or last decided.
 async function reviewLessons(client:PoolClient,actor:string,view:Exclude<ReviewView,'decisions'>,query:ReviewQuery,size:number,offset:number){
-  const rows=(await client.query(`SELECT r.id,r.title,r.revision_number,r.status,r.visibility,r.age_min,r.age_max,l.origin,l.contributed,l.owner_id=app_actor() AS is_author,s.name AS subject,c.changed_at,
-      (SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=r.id) AS pages,(SELECT p.asset_id FROM lesson_page p WHERE p.revision_id=r.id ORDER BY p.page_number LIMIT 1) AS page_asset,count(*) OVER()::int AS total
+  const rows=(await client.query(`SELECT r.id,r.title,r.revision_number,r.status,r.visibility,r.edit_version,r.age_min,r.age_max,l.origin,l.contributed,l.owner_id=app_actor() AS is_author,s.name AS subject,c.changed_at,
+      (SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=r.id) AS pages,(SELECT count(*)::int FROM revision_source rs WHERE rs.revision_id=r.id) AS sources,(SELECT p.asset_id FROM lesson_page p WHERE p.revision_id=r.id ORDER BY p.page_number LIMIT 1) AS page_asset,count(*) OVER()::int AS total
     FROM lesson_revision r JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id
       LEFT JOIN LATERAL (SELECT max(e.created_at) AS changed_at FROM editorial_event e WHERE e.revision_id=r.id) c ON true
     WHERE ${viewStates[view]} AND ($1='' OR r.title ILIKE $2 OR s.name ILIKE $2 OR t.title ILIKE $2 OR r.tags::text ILIKE $2)
@@ -139,7 +139,7 @@ async function reviewLessons(client:PoolClient,actor:string,view:Exclude<ReviewV
   // Page 1 as the small preview copy, through a signed link; the media route accepts links up to 60 seconds ahead.
   const secret=readAuthConfig(process.env).secret,expires=Math.floor(Date.now()/1000)+60;
   const items:ReviewItem[]=rows.map(row=>({id:row.id,title:row.title,revisionNumber:row.revision_number,status:row.status,visibility:row.visibility,ageMin:row.age_min,ageMax:row.age_max,origin:row.origin,contributed:row.contributed,
-    isAuthor:row.is_author,subject:row.subject,changedAt:row.changed_at?.toISOString?.()??row.changed_at,pages:row.pages,
+    isAuthor:row.is_author,subject:row.subject,changedAt:row.changed_at?.toISOString?.()??row.changed_at,pages:row.pages,editVersion:row.edit_version,sources:row.sources,
     image:row.page_asset?`/api/media/${row.page_asset}/file?variant=preview&expires=${expires}&signature=${signAssetLink(secret,row.page_asset,'preview',actor,expires)}`:null}));
   return {items,total:(rows[0]?.total as number|undefined)??0};
 }

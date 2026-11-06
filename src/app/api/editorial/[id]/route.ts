@@ -29,7 +29,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
   if(body.action==='approve'||body.action==='publish')try{await publishWaitingPaths(pool,actor.id);}catch{/* Shown on the path when it tries again. */}
   // Warm page previews after publishing so the first catalogue visitors don't wait for rendering.
   if((body.action==='approve'&&body.publish===true)||body.action==='publish') after(async()=>{
-    for(const kind of ['preview-1','preview-2'] as const){try{await renderLesson(pool,getObjectStore(),actor.id,id,kind,`actor:${actor.id}`);}catch{/* Page 2 may not exist; renders retry on request. */}}
+    for(const kind of ['card-1','preview-1','preview-2'] as const){try{await renderLesson(pool,getObjectStore(),actor.id,id,kind,`actor:${actor.id}`);}catch{/* Page 2 may not exist; renders retry on request. */}}
   });
   return new Response(null,{status:204});
 }catch(error){return apiError(error);}}

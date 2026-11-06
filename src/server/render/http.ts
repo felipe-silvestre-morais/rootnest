@@ -6,6 +6,9 @@ export function renderLimitKey(request:Request,actor:string|null){
   const header=process.env.AUTH_TRUSTED_IP_HEADER,ip=header?request.headers.get(header)?.split(',')[0]?.trim():'';
   return ip?`ip:${ip}`:'anonymous';
 }
-export function fileResponse(bytes:Buffer,mimeType:string,filename:string,disposition:'attachment'|'inline'){
-  return new Response(new Uint8Array(bytes),{headers:{'Content-Type':mimeType,'Content-Length':String(bytes.length),'Cache-Control':'private, no-store','Content-Disposition':`${disposition}; filename="${filename}"`,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
+export function fileResponse(bytes:Buffer,mimeType:string,filename:string,disposition:'attachment'|'inline',cache:Record<string,string>={'Cache-Control':'private, no-store'}){
+  return new Response(new Uint8Array(bytes),{headers:{'Content-Type':mimeType,'Content-Length':String(bytes.length),...cache,'Content-Disposition':`${disposition}; filename="${filename}"`,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
 }
+// Sheet images on cards and lesson pages: a published lesson's file is kept for a few minutes, then checked again
+// cheaply by its fingerprint; a draft is checked every time, so editors see their latest pages.
+export function sheetCache(fingerprint:string,published:boolean){return {'Cache-Control':published?'private, max-age=300':'private, no-cache',ETag:`"${fingerprint}"`};}

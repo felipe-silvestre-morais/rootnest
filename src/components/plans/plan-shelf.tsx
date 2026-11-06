@@ -13,7 +13,7 @@ type Tab='plan'|ShelfItem['source'];
 
 function Thumb({kind,revisionId}:{kind:ShelfItem['kind'];revisionId?:string}){
   const [failed,setFailed]=useState(false),Icon=kind==='path'?Route:BookOpen;
-  return <span className={`plan-card-art is-${kind}`} aria-hidden="true">{revisionId&&!failed?<img src={`/api/lessons/${revisionId}/preview?page=1`} alt="" loading="lazy" decoding="async" draggable={false} onError={()=>setFailed(true)}/>:<Icon size={24}/>}</span>;
+  return <span className={`plan-card-art is-${kind}`} aria-hidden="true">{revisionId&&!failed?<img src={`/api/lessons/${revisionId}/preview?page=1&size=card`} alt="" loading="lazy" decoding="async" draggable={false} onError={()=>setFailed(true)}/>:<Icon size={24}/>}</span>;
 }
 // The short version of a lesson or path card, used everywhere on My Plan. Drag it onto a day.
 export function PlanCard({kind,title,href,revisionId,lines,onDrag,children}:{kind:ShelfItem['kind'];title:string;href?:string;revisionId?:string;lines:ReactNode;onDrag?:(event:React.DragEvent)=>void;children:ReactNode}){

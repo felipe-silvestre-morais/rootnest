@@ -96,7 +96,7 @@ export function PathStory({ path }: { path: PathView | null }) {
       <svg className={styles.roadLine} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path className={styles.roadBase} d={d} /><path className={styles.roadDash} d={d} /></svg>
       <ol aria-label={`The ${n} lessons of ${path.title}, in order`}>{items.map((item, index) => <li key={item.revisionId} className={index % 2 ? styles.roadLow : styles.roadHigh}>
         <span className={`${styles.roadStone} ${styles[`tone${index % 4}`]}`} aria-hidden="true">{index + 1}</span>
-        <img src={`/api/lessons/${item.revisionId}/preview?page=1`} alt="" loading="lazy" decoding="async" width={794} height={1123} />
+        <img src={`/api/lessons/${item.revisionId}/preview?page=1&size=card`} alt="" loading="lazy" decoding="async" width={794} height={1123} />
         <span className={styles.roadTitle}><span className="sr-only">Lesson {index + 1}: </span>{item.title}</span>
       </li>)}</ol>
       <p className={`${styles.roadSign} ${styles.roadFinish}`}><PartyPopper size={17} aria-hidden="true" />You did it!</p>

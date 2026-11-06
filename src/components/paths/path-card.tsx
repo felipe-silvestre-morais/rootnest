@@ -25,7 +25,7 @@ export function PathCard({path,href,ribbon,children}:{path:PathView;href?:string
   return <article className={`path-card journey-card ${path.byParent?'is-community':'is-rootnest'}${favourite?' is-favourite':''}${path.coverAssetId?' has-cover':''}`}>
     <div className={`journey-card-art ${path.coverAssetId?'is-cover':'is-stack'}`} aria-hidden="true"><CardRibbons community={path.byParent} communityLabel={ribbon??`Shared by ${path.creator?.name??'a parent'}`}/>
       {path.coverAssetId?<img className="path-cover-image" src={pathCoverSrc(path.revisionId,path.coverAssetId)} alt="" loading="lazy" decoding="async" width={640} height={427}/>:
-        <div className={`path-stack-pages has-${pages.length}`}>{pages.map((item,index)=><img key={item.revisionId} className={`path-stack-page page-${index+1}`} src={`/api/lessons/${item.revisionId}/preview?page=1`} alt="" loading="lazy" decoding="async" width={794} height={1123}/>)}</div>}
+        <div className={`path-stack-pages has-${pages.length}`}>{pages.map((item,index)=><img key={item.revisionId} className={`path-stack-page page-${index+1}`} src={`/api/lessons/${item.revisionId}/preview?page=1&size=card`} alt="" loading="lazy" decoding="async" width={794} height={1123}/>)}</div>}
       <JourneyRoute count={path.items.length}/></div>
     <div className="journey-card-body">
       <p className="journey-card-kind"><Route size={16} aria-hidden="true"/>Learning path<span>{count}</span></p>

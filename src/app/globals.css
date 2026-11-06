@@ -917,6 +917,7 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
 .review-row-body h3 a:hover { text-decoration:underline; text-underline-offset:3px; }
 .studio-card-tags .review-mine { background:#fff1d6; color:#7a520f; }
 .review-row-side { display:flex; flex-direction:column; align-items:flex-end; gap:6px; text-align:right; font-size:14px; }
+.review-row-side .quick-approve { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }.quick-approve-button.button { min-height:36px; padding:6px 14px; font-size:14px; gap:6px; }.review-row-side .quick-approve > p { margin:0; max-width:260px; font-size:13px; }
 .review-wait { padding:3px 10px; border-radius:99px; background:#f2f1f7; color:#4a4c66; font-size:13px; font-weight:650; white-space:nowrap; }
 .review-wait.is-old { background:#fde5e1; color:#8a2c1d; }
 .review-when { color:var(--muted); font-size:13px; white-space:nowrap; }

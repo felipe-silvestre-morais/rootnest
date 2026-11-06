@@ -13,9 +13,13 @@ export function isRecent(publishedAt:Date|string|null|undefined,days:number,now=
 // "All" on Explore: lessons and paths in one list, still in the Explore order. Steps 1–4 take turns between their lessons
 // and their paths, each in its own order; the rest is ordered by rating, then newest, as each list is on its own.
 // A search keeps the best-matching lessons first, with a path after every three lessons.
+// Without a search, a path brings at most one of its lessons along: its other lessons move to the end, so a new path
+// does not fill the top of the list with itself and all its lessons.
 type Mixable={step?:number|null;ratingAverage:number|null;ratings:number;publishedAt:string|null};
+type MixLesson=Mixable&{lessonId:string};
+type MixPath=Mixable&{items:{lessonId:string}[]};
 export type Mixed<L,P>={kind:'lesson';item:L}|{kind:'path';item:P};
-export function mixForExplore<L extends Mixable,P extends Mixable>(lessons:L[],paths:P[],searching:boolean,ratingsNeeded:number):Mixed<L,P>[]{
+export function mixForExplore<L extends MixLesson,P extends MixPath>(lessons:L[],paths:P[],searching:boolean,ratingsNeeded:number):Mixed<L,P>[]{
   const lesson=(item:L):Mixed<L,P>=>({kind:'lesson',item}),path=(item:P):Mixed<L,P>=>({kind:'path',item});
   const turns=(a:Mixed<L,P>[],b:Mixed<L,P>[],every:number)=>{const out:Mixed<L,P>[]=[];let i=0,j=0;while(i<a.length||j<b.length){for(let n=0;n<every&&i<a.length;n++)out.push(a[i++]);if(j<b.length)out.push(b[j++]);if(i>=a.length)while(j<b.length)out.push(b[j++]);}return out;};
   if(searching)return turns(lessons.map(lesson),paths.map(path),3);
@@ -24,7 +28,18 @@ export function mixForExplore<L extends Mixable,P extends Mixable>(lessons:L[],p
   const rating=(item:Mixable)=>item.ratings>=ratingsNeeded&&item.ratingAverage!=null?item.ratingAverage:-1,time=(item:Mixable)=>item.publishedAt?new Date(item.publishedAt).getTime():0;
   const rest=[...lessons.filter(item=>stepOf(item)===5).map(lesson),...paths.filter(item=>stepOf(item)===5).map(path)];
   // A stable sort keeps each list's own order between equals.
-  return [...out,...rest.sort((a,b)=>rating(b.item)-rating(a.item)||time(b.item)-time(a.item))];
+  return onePerPath([...out,...rest.sort((a,b)=>rating(b.item)-rating(a.item)||time(b.item)-time(a.item))],paths);
+}
+function onePerPath<L extends MixLesson,P extends MixPath>(mixed:Mixed<L,P>[],paths:P[]):Mixed<L,P>[]{
+  const pathsOf=new Map<string,number[]>();
+  paths.forEach((path,index)=>{for(const {lessonId} of path.items)pathsOf.set(lessonId,[...pathsOf.get(lessonId)??[],index]);});
+  const shown=new Set<number>(),keep:Mixed<L,P>[]=[],later:Mixed<L,P>[]=[];
+  for(const entry of mixed){
+    const owners=entry.kind==='lesson'?pathsOf.get(entry.item.lessonId)??[]:[];
+    if(owners.some(index=>shown.has(index))){later.push(entry);continue;}
+    owners.forEach(index=>shown.add(index));keep.push(entry);
+  }
+  return [...keep,...later];
 }
 
 // The same steps as the lesson query in the catalogue service, for lists already in memory (paths).

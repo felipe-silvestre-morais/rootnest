@@ -35,7 +35,7 @@ export function LessonCard({ lesson, preview = true, href, ribbon, children }: {
   return <article className={`lesson-card ${lesson.contributed ? "is-community" : "is-rootnest"}${favourite ? " is-favourite" : ""}`}>
     <div className="lesson-art-wrap lesson-thumb"><span className="age-badge">Ages {lesson.ageMin}–{lesson.ageMax}</span>
       <CardRibbons community={!!lesson.contributed} communityLabel={ribbon} />
-      {preview ? <img src={`/api/lessons/${lesson.revisionId}/preview?page=1`} alt="" loading="lazy" decoding="async" width={794} height={1123} /> : <SubjectArt subject={artFor(lesson.subject, lesson.subjectIcon)} />}
+      {preview ? <img src={`/api/lessons/${lesson.revisionId}/preview?page=1&size=card`} alt="" loading="lazy" decoding="async" width={794} height={1123} /> : <SubjectArt subject={artFor(lesson.subject, lesson.subjectIcon)} />}
     </div>
     <div className="lesson-card-body">{!lesson.contributed && <RootnestSeal />}<div className="card-label-row"><SubjectChip name={lesson.subject} icon={lesson.subjectIcon}/><RatingBadge average={lesson.ratingAverage??null} total={lesson.ratings??0}/></div>
       <h3><Link href={href ?? lessonPath(lesson.title, lesson.lessonId)}>{lesson.title}<ArrowUpRight size={20} aria-hidden="true" /></Link></h3>

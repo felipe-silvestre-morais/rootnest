@@ -23,10 +23,17 @@ describe('Explore order',()=>{
     expect([1,2,3,4,5,null].map(stepTag)).toEqual(['new','hot',null,null,null,null]);
   });
   it('mixes lessons and paths for All: each step takes turns, the rest goes by rating then date, and a search lists paths between lessons',()=>{
-    const card=(id:string,step:number|null,rating:number|null=null,days=30,ratings=rating===null?0:5)=>({id,step,ratingAverage:rating,ratings,publishedAt:new Date(now-days*day).toISOString()});
+    const card=(id:string,step:number|null,rating:number|null=null,days=30,ratings=rating===null?0:5)=>({id,lessonId:id,items:[],step,ratingAverage:rating,ratings,publishedAt:new Date(now-days*day).toISOString()});
     const lessons=[card('L-new',1),card('L-new2',1),card('L-hot',2),card('L-rated',5,4.8),card('L-rest',null,null,2)],paths=[card('P-new',1),card('P-rated',5,4.9),card('P-few',5,5,1,1)];
     const ids=(searching:boolean)=>mixForExplore(lessons,paths,searching,3).map(entry=>`${entry.kind[0]}:${entry.item.id}`);
     expect(ids(false)).toEqual(['l:L-new','p:P-new','l:L-new2','l:L-hot','p:P-rated','l:L-rated','p:P-few','l:L-rest']);
     expect(ids(true)).toEqual(['l:L-new','l:L-new2','l:L-hot','p:P-new','l:L-rated','l:L-rest','p:P-rated','p:P-few']);
+  });
+  it('lets a path bring only one of its lessons along in All, moving its other lessons to the end',()=>{
+    const card=(id:string,step:number|null,lessons:string[]=[])=>({id,lessonId:id,items:lessons.map(lessonId=>({lessonId})),step,ratingAverage:null,ratings:0,publishedAt:new Date(now-day).toISOString()});
+    const lessons=[card('L1',1),card('L2',1),card('L3',1),card('L4',1),card('L-other',2)],paths=[card('P-new',1,['L1','L2','L3','L4'])];
+    const ids=(searching:boolean)=>mixForExplore(lessons,paths,searching,3).map(entry=>`${entry.kind[0]}:${entry.item.id}`);
+    expect(ids(false)).toEqual(['l:L1','p:P-new','l:L-other','l:L2','l:L3','l:L4']);
+    expect(ids(true)).toEqual(['l:L1','l:L2','l:L3','p:P-new','l:L4','l:L-other']);
   });
 });

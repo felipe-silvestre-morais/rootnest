@@ -21,17 +21,29 @@ export type PathFilters={age?:number|null;subject?:string|null;from?:PathSource|
 const base=`SELECT r.*,p.subject_id,p.kind,p.owner_id,s.name AS subject,s.icon AS subject_icon FROM path_revision r JOIN learning_path p ON p.id=r.path_id JOIN subject s ON s.id=p.subject_id`;
 // The current public revision of each path, for browsing and matching.
 const LATEST=`SELECT DISTINCT ON(r.path_id) r.*,p.subject_id,p.kind FROM path_revision r JOIN learning_path p ON p.id=r.path_id WHERE r.status='approved' AND r.visibility='public' ORDER BY r.path_id,r.revision_number DESC`;
-async function pathItems(client:PoolClient,id:string):Promise<PathItem[]>{return (await client.query(`SELECT i.lesson_id AS "lessonId",i.lesson_revision_id AS "revisionId",r.title,r.description,s.name AS subject,s.icon AS "subjectIcon",l.contributed,r.age_min AS "ageMin",r.age_max AS "ageMax",r.minutes,r.activity_type AS "activityType",(SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=r.id) AS pages,rs.average AS rating_average,coalesce(rs.total,0) AS ratings,i.position FROM path_item i JOIN lesson_revision r ON r.id=i.lesson_revision_id JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id LEFT JOIN LATERAL rating_summary('lesson',i.lesson_id) rs ON true WHERE i.path_revision_id=$1 ORDER BY i.position`,[id])).rows.map(({rating_average,...row})=>({...row,ratingAverage:rating_average==null?null:Number(rating_average)}));}
-async function view(client:PoolClient,id:string):Promise<PathView|null>{
-  const row=(await client.query(`${base} WHERE r.id=$1`,[id])).rows[0];if(!row)return null;
-  const items=await pathItems(client,id),count=(await client.query('SELECT count(*)::int AS n FROM path_item WHERE path_revision_id=$1',[id])).rows[0].n;
-  if(items.length!==count)return null;
-  const rating=(await client.query("SELECT average,total FROM rating_summary('path',$1)",[row.path_id])).rows[0];
+// Path revisions are read in batches: each row is checked by row security, so one query per path made Explore take seconds.
+async function views(client:PoolClient,ids:string[]):Promise<PathView[]>{
+  if(!ids.length)return [];
+  const rows=(await client.query(`${base} WHERE r.id=ANY($1::uuid[])`,[ids])).rows;
+  const items=new Map<string,PathItem[]>(),counts=new Map<string,number>();
+  for(const {path_revision_id,rating_average,...row} of (await client.query(`SELECT i.path_revision_id,i.lesson_id AS "lessonId",i.lesson_revision_id AS "revisionId",r.title,r.description,s.name AS subject,s.icon AS "subjectIcon",l.contributed,r.age_min AS "ageMin",r.age_max AS "ageMax",r.minutes,r.activity_type AS "activityType",(SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=r.id) AS pages,rs.average AS rating_average,coalesce(rs.total,0) AS ratings,i.position FROM path_item i JOIN lesson_revision r ON r.id=i.lesson_revision_id JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id LEFT JOIN LATERAL rating_summary('lesson',i.lesson_id) rs ON true WHERE i.path_revision_id=ANY($1::uuid[]) ORDER BY i.path_revision_id,i.position`,[ids])).rows)
+    items.set(path_revision_id,[...items.get(path_revision_id)??[],{...row,ratingAverage:rating_average==null?null:Number(rating_average)}]);
+  for(const row of (await client.query('SELECT path_revision_id,count(*)::int AS n FROM path_item WHERE path_revision_id=ANY($1::uuid[]) GROUP BY path_revision_id',[ids])).rows)counts.set(row.path_revision_id,row.n);
+  const ratings=new Map((await client.query("SELECT p.id,rs.average,rs.total FROM unnest($1::uuid[]) p(id) LEFT JOIN LATERAL rating_summary('path',p.id) rs ON true",[rows.map(row=>row.path_id)])).rows.map(row=>[row.id as string,row]));
   // Spec 20: credit a parent's public creator name, if they chose one.
-  const creator=row.kind==='parent'&&row.owner_id?(await client.query('SELECT name,slug FROM creator_profile WHERE user_id=$1 AND public AND hidden_at IS NULL',[row.owner_id])).rows[0]??null:null;
-  return {pathId:row.path_id,revisionId:row.id,title:row.title,description:row.description,subjectId:row.subject_id,subject:row.subject,subjectIcon:row.subject_icon??null,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,minutes:items.reduce((sum,item)=>sum+item.minutes,0),items,ratingAverage:rating?.average==null?null:Number(rating.average),ratings:rating?.total??0,byParent:row.kind==='parent',creator,publishedAt:row.approved_at??null,coverAssetId:row.cover_asset_id??null};
+  const owners=rows.filter(row=>row.kind==='parent'&&row.owner_id).map(row=>row.owner_id);
+  const creators=new Map(owners.length?(await client.query('SELECT user_id,name,slug FROM creator_profile WHERE user_id::text=ANY($1::text[]) AND public AND hidden_at IS NULL',[owners])).rows.map(({user_id,...creator})=>[user_id as string,creator as {name:string;slug:string}]):[]);
+  const byId=new Map(rows.map(row=>[row.id as string,row]));
+  return ids.flatMap(id=>{
+    const row=byId.get(id),list=items.get(id)??[];
+    // A path with a lesson the reader cannot see is left out.
+    if(!row||list.length!==(counts.get(id)??0))return [];
+    const rating=ratings.get(row.path_id),creator=row.kind==='parent'&&row.owner_id?creators.get(row.owner_id)??null:null;
+    return [{pathId:row.path_id,revisionId:row.id,title:row.title,description:row.description,subjectId:row.subject_id,subject:row.subject,subjectIcon:row.subject_icon??null,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,minutes:list.reduce((sum,item)=>sum+item.minutes,0),items:list,ratingAverage:rating?.average==null?null:Number(rating.average),ratings:rating?.total??0,byParent:row.kind==='parent',creator,publishedAt:row.approved_at??null,coverAssetId:row.cover_asset_id??null}];
+  });
 }
-export {view as pathView};
+async function view(client:PoolClient,id:string):Promise<PathView|null>{return (await views(client,[id]))[0]??null;}
+export {view as pathView,views as pathViews};
 export async function publicPath(pool:Pool,id:string){return withContentActor(pool,null,async client=>{const revision=(await client.query('SELECT id FROM path_revision WHERE path_id=$1 AND status=\'approved\' AND visibility=\'public\' ORDER BY revision_number DESC LIMIT 1',[id])).rows[0];return revision?view(client,revision.id):null;});}
 export async function readablePath(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{const row=(await client.query("SELECT status FROM path_revision WHERE id=$1 AND status='approved'",[id])).rows[0];return row?view(client,id):null;});}
 // Shared parent paths (Spec 16) appear alongside curated ones; `from` narrows by source.
@@ -49,7 +61,7 @@ export async function pathTaste(pool:Pool,parentId:string):Promise<PathTaste>{re
 // A search keeps Rootnest's paths first; plain browsing follows the Explore order (features/catalogue/explore-order).
 export async function browsePaths(pool:Pool,filters:PathFilters={},taste:PathTaste|null=null){return withContentActor(pool,null,async client=>{
   const match=pathMatches(filters),rows=(await client.query(`SELECT latest.id FROM (${LATEST}) latest WHERE ${match.sql} LIMIT 200`,match.values)).rows;
-  const result:PathView[]=[];for(const row of rows){const path=await view(client,row.id);if(path)result.push(path);}
+  const result=await views(client,rows.map(row=>row.id));
   const activity=new Map((await client.query("SELECT path_id,activity FROM recent_path_activity(now()-make_interval(days=>$1))",[exploreOrder.hotDays])).rows.map(row=>[row.path_id as string,Number(row.activity)]));
   const facts=(path:PathView)=>{const isNew=!path.byParent&&isRecent(path.publishedAt,exploreOrder.newDays),hot=activity.get(path.pathId)??0;
     const similarity=!taste||taste.pathIds.includes(path.pathId)?0:path.tags.filter(tag=>taste.tags.includes(tag)).length*3+Number(taste.subjectIds.includes(path.subjectId));
@@ -65,14 +77,14 @@ export async function countPaths(pool:Pool,filters:PathFilters={}){return withCo
 // The public paths whose current version includes a lesson, Rootnest's own first.
 export async function pathsWithLesson(pool:Pool,lessonId:string,limit=6){return withContentActor(pool,null,async client=>{
   const rows=(await client.query(`SELECT latest.id FROM (${LATEST}) latest WHERE EXISTS(SELECT 1 FROM path_item i WHERE i.path_revision_id=latest.id AND i.lesson_id=$1) ORDER BY latest.kind,latest.id LIMIT $2`,[lessonId,limit])).rows;
-  const result:PathView[]=[];for(const row of rows){const path=await view(client,row.id);if(path)result.push(path);}return result;
+  return views(client,rows.map(row=>row.id));
 });}
 // "You might also like": public paths sharing a tag or the subject, scored like related lessons.
 export async function relatedPaths(pool:Pool,path:Pick<PathView,'pathId'|'tags'|'subjectId'|'ageMin'|'ageMax'>,limit=3){return withContentActor(pool,null,async client=>{
   const shared='(SELECT count(*)::int FROM jsonb_array_elements_text(latest.tags) tag WHERE tag=ANY($2::text[]))';
   const rows=(await client.query(`SELECT latest.id FROM (${LATEST}) latest LEFT JOIN LATERAL rating_summary('path',latest.path_id) rs ON true WHERE latest.path_id<>$1 AND (${shared}>0 OR latest.subject_id=$3)
     ORDER BY ${shared}*3+(latest.subject_id=$3)::int*2+(latest.age_min<=$5 AND latest.age_max>=$4)::int*2 DESC,rs.average DESC NULLS LAST,latest.id LIMIT $6`,[path.pathId,path.tags,path.subjectId,path.ageMin,path.ageMax,limit])).rows;
-  const result:PathView[]=[];for(const row of rows){const item=await view(client,row.id);if(item)result.push(item);}return result;
+  return views(client,rows.map(row=>row.id));
 });}
 export const workshopStates=['all','draft','waiting','problem','published','private','withdrawn'] as const;
 export type WorkshopState=typeof workshopStates[number];

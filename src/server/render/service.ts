@@ -8,7 +8,7 @@ import {getAuthorisedAsset} from '../media/service';
 import type {ObjectStore} from '../media/store';
 import {RENDER_VERSION,renderLessonPdf,renderGuidePdf,renderSheetImage,printChecks,type SourcePage} from './a4';
 
-export type RenderKind='pdf'|'guide'|'page-1'|'page-2'|'preview-1'|'preview-2';
+export type RenderKind='pdf'|'guide'|'page-1'|'page-2'|'preview-1'|'preview-2'|'card-1';
 type Page={number:number;key:string;width:number;height:number;sha256:string};
 type Revision={id:string;published:boolean;title:string;ageMin:number;ageMax:number;objectives:string[];prerequisites:string[];parentGuidance:string;answers:string[];pages:Page[]};
 
@@ -40,13 +40,18 @@ export function renderFilename(title:string,kind:RenderKind){
 
 // Serve the stored render when its fingerprint still matches; otherwise render, store and record it.
 export async function renderLesson(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string){
+  const render=await renderLessonFile(pool,store,actor,id,kind,limitKey,null);return {...render,bytes:render.bytes!};
+}
+// The fingerprint names the exact file, so a browser that already has it (If-None-Match) gets no bytes back.
+export async function renderLessonFile(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null){
   const revision=await loadRevision(pool,actor,id),site=readSiteAddress();
   const pageNumber=kind.includes('-')?Number(kind.split('-')[1]):0;
   if(pageNumber&&!revision.pages.some(page=>page.number===pageNumber)) throw new ContentError('This page is not part of the lesson.',404);
   const source=pageNumber?revision.pages.filter(page=>page.number===pageNumber):revision.pages;
   const fingerprint=createHash('sha256').update(JSON.stringify([RENDER_VERSION,kind,site,revision.pages.length,source.map(page=>[page.number,page.sha256,page.width,page.height]),kind==='guide'?guideOf(revision):kind==='pdf'?revision.title:''])).digest('hex');
   const mimeType=kind==='pdf'||kind==='guide'?'application/pdf':kind.startsWith('page')?'image/png':'image/webp';
-  const result={mimeType,filename:renderFilename(revision.title,kind)};
+  const result={mimeType,filename:renderFilename(revision.title,kind),fingerprint,published:revision.published};
+  if(cached===fingerprint)return {...result,bytes:null};
   const stored=(await withContentActor(pool,actor,client=>client.query('SELECT object_key FROM lesson_render WHERE revision_id=$1 AND kind=$2 AND fingerprint=$3',[id,kind,fingerprint]))).rows[0];
   if(stored){try{return {...result,bytes:await store.get(stored.object_key)};}catch{/* A missing object is rendered again below. */}}
   // Published revisions are a fixed, cached set, so the catalogue never hits this limit; it bounds
@@ -59,7 +64,8 @@ export async function renderLesson(pool:Pool,store:ObjectStore,actor:string|null
     if(kind==='guide')return renderGuidePdf(guideOf(revision),site);
     const pages:SourcePage[]=await Promise.all(source.map(async page=>({image:await store.get(page.key),width:page.width,height:page.height})));
     if(kind==='pdf')return renderLessonPdf(pages,{title:revision.title},site);
-    return renderSheetImage(pages[0],site,{dpi:kind.startsWith('page')?200:96,format:kind.startsWith('page')?'png':'webp',index:pageNumber-1,count:revision.pages.length});
+    // Cards show a page about 300 pixels wide, so their copy is smaller than the preview and still sharp on dense screens.
+    return renderSheetImage(pages[0],site,{dpi:kind.startsWith('page')?200:kind.startsWith('card')?64:96,format:kind.startsWith('page')?'png':'webp',index:pageNumber-1,count:revision.pages.length});
   });
   const key=`renders/${id}/${randomUUID()}.${mimeType==='application/pdf'?'pdf':mimeType==='image/png'?'png':'webp'}`;
   try{

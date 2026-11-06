@@ -8,6 +8,7 @@ import {filtered,reviewHref,reviewPageSize,reviewQuery,type ReviewQuery,type Rev
 import {aiChecklistItem,checklistItems,withdrawalCategories,type WithdrawalCategory} from '@/features/editorial/checklist';
 import {actionLabels} from '@/components/editorial/history';
 import {ReviewFilters} from '@/components/editorial/review-filters';
+import {QuickApprove} from '@/components/editorial/quick-approve';
 export const metadata={title:'Review queue'};
 export const dynamic='force-dynamic';
 
@@ -35,7 +36,7 @@ export default async function ReviewQueuePage({searchParams}:{searchParams:Promi
   return <div className="container studio-page review-page"><header className="studio-title"><div><Link className="text-link" href={actor.role==='admin'?'/admin/lessons':'/account'}>← {actor.role==='admin'?'Lesson Studio':'Your account'}</Link><h1>Review queue</h1><p>Check each lesson carefully before families see it. Only reviewed lessons are published.</p></div><span className="studio-book"><ClipboardCheck size={42} aria-hidden="true"/></span></header>
     <nav className="review-tiles" aria-label="Review lists"><ul>{tiles.map(([view,n])=><li key={view}><Link href={reviewHref(query,{view,q:null,subject:null,age:null,made:null,sort:null,action:null,by:null})} aria-current={query.view===view?'page':undefined} className={`review-tile tile-${view}`}>
       <strong>{count(n)}</strong><span>{views[view].tile}</span></Link></li>)}</ul></nav>
-    {query.view==='waiting'?<Overview query={query} queue={queue}/>:<>
+    {query.view==='waiting'?<Overview query={query} queue={queue} admin={actor.role==='admin'}/>:<>
       <section className="studio-section" aria-labelledby="list-title"><div className="review-heading"><h2 id="list-title">{views[query.view].title}</h2><Link className="text-link" href="/admin/review">Back to the waiting queue</Link></div>
         <ReviewFilters query={query} subjects={queue.subjects}/>
         {queue.decisions?<><Result query={query} total={queue.decisions.total} noun={['decision','decisions']}/><Decisions items={queue.decisions.items} empty={filtered(query)?'No decisions match. Try fewer words or clear a filter.':views.decisions.empty}/><Pager query={query} total={queue.decisions.total}/></>
@@ -44,13 +45,13 @@ export default async function ReviewQueuePage({searchParams}:{searchParams:Promi
   </div>;
 }
 type Queue=Awaited<ReturnType<typeof reviewQueue>>;
-function Overview({query,queue}:{query:ReviewQuery;queue:Queue}){
+function Overview({query,queue,admin}:{query:ReviewQuery;queue:Queue;admin:boolean}){
   const list=queue.list!,panels=queue.panels!;
   return <>
     <section className="studio-section" aria-labelledby="pending-title"><h2 id="pending-title">Waiting for review</h2><p className="studio-help">Families only see a lesson once someone has checked it. Start with the ones that have waited longest.</p>
       <ReviewFilters query={query} subjects={queue.subjects}/>
       <Result query={query} total={list.total} noun={['lesson','lessons']}/>
-      <Rows items={list.items} empty={filtered(query)?'No waiting lessons match. Try fewer words or clear a filter.':views.waiting.empty}/>
+      <Rows admin={admin} items={list.items} empty={filtered(query)?'No waiting lessons match. Try fewer words or clear a filter.':views.waiting.empty}/>
       <Pager query={query} total={list.total}/></section>
     <div className="review-panels">{(['published','private','withdrawn'] as const).map(view=><section key={view} className="studio-section review-panel" aria-labelledby={`${view}-title`}>
       <div className="review-heading"><h2 id={`${view}-title`}>{views[view].title}</h2><span className="studio-state-count">{count(queue.counts[view])}</span></div>
@@ -71,7 +72,8 @@ function Maker({item}:{item:ReviewItem}){
   if(item.origin==='ai') return <span className="studio-maker is-ai"><Sparkles size={13} aria-hidden="true"/>Made with AI</span>;
   return <span className="studio-maker">Rootnest team</span>;
 }
-function Rows({items,empty}:{items:ReviewItem[];empty:string}){
+// Admins can approve a waiting lesson from the queue; everyone else opens it to review.
+function Rows({items,empty,admin=false}:{items:ReviewItem[];empty:string;admin?:boolean}){
   if(!items.length) return <p className="studio-help review-empty">{empty}</p>;
   return <ul className="review-rows">{items.map(item=>{
     const waiting=item.status==='pending',old=waiting&&daysSince(item.changedAt)>=7;
@@ -85,6 +87,7 @@ function Rows({items,empty}:{items:ReviewItem[];empty:string}){
       <div className="review-row-side">
         {waiting?<span className={`review-wait${old?' is-old':''}`}>{waited(item.changedAt)}</span>:item.changedAt&&<span className="review-when">Decided {day(item.changedAt)}</span>}
         <Link className="text-link" href={`/admin/review/${item.id}`}>{waiting?'Review it':'Open'}<span className="sr-only">: {item.title}</span></Link>
+        {waiting&&admin&&<QuickApprove id={item.id} title={item.title} editVersion={item.editVersion} ai={item.origin==='ai'} sources={item.sources} isAuthor={item.isAuthor}/>}
       </div>
     </li>;})}</ul>;
 }

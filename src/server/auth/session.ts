@@ -1,11 +1,14 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "./index";
 import { getPool } from "../db/client";
 
-export async function currentParent(requestHeaders?: Headers) {
-  const incoming=requestHeaders ?? await headers();
+// Pages and their layouts both ask; one lookup per request is enough (API routes pass their own headers).
+const pageParent=cache(async()=>parentFrom(await headers()));
+export async function currentParent(requestHeaders?: Headers) { return requestHeaders ? parentFrom(requestHeaders) : pageParent(); }
+async function parentFrom(incoming: Headers) {
   if (!incoming.get("cookie")?.includes("better-auth")) return null;
   const session=await getAuth().api.getSession({headers:incoming});
   if (!session || !session.user.emailVerified) return null;
