@@ -3,6 +3,7 @@
 export const illustrations={
   all:'Stars and shapes (general)',Maths:'Counting beads',Geography:'Globe',History:'Hourglass',Art:'Paint palette',Bible:'Open book',Music:'Music notes',Science:'Flask',
   Astronomy:'Planet and stars',Nature:'Leaf and flower',Languages:'Speech bubbles',Computing:'Laptop',Sport:'Ball',Cooking:'Cooking pot',Building:'Building blocks',Wellbeing:'Heart',
+  Letters:'Letter tiles',Writing:'Pencil and paper',Health:'Apple',Cultures:'Bunting and home',Skills:'Toolbox',
 } as const;
 export type ArtKey=keyof typeof illustrations;
 export const artKeys=Object.keys(illustrations) as ArtKey[];

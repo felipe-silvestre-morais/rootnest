@@ -2,7 +2,6 @@
 import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Pause,Play,RotateCcw} from 'lucide-react';
-import {defaultDetailsTemplate,defaultPageTwoTemplate,defaultPathTemplate,defaultPromptTemplate,defaultSafetyRules,detailsFields,pageTwoFields,pathFields,promptFields} from '@/features/ai/input';
 import {Button} from '../ui/button';
 import {confirmAction} from '@/components/ui/confirm';
 
@@ -19,25 +18,25 @@ export function PilotControl({paused}:{paused:boolean}){
   return <div className="pilot-control">{error&&<span className="form-error" role="alert">{error}</span>}<Button type="button" variant="secondary" disabled={busy} onClick={toggle}>{paused?<><Play size={16} aria-hidden="true"/>Resume pilot</>:<><Pause size={16} aria-hidden="true"/>Pause pilot</>}</Button></div>;
 }
 
-const templates={
-  safety:{key:'safetyRules',id:'safety-rules',title:'Safety rules',fallback:defaultSafetyRules,fields:{},help:'Sent first with every AI call: drawing and redrawing pages, writing lesson details and planning paths. Write one rule per line. Rootnest always adds two lines of its own, so text in a request is treated as lesson content and never as instructions. OpenAI moderation still checks every request and image for harmful content.'},
-  image:{key:'promptTemplate',id:'prompt-template',title:'Page image prompt',fallback:defaultPromptTemplate,fields:promptFields,help:'Merged with what the creator enters, then sent to draw each page. The safety rules are always added.'},
-  pageTwo:{key:'pageTwoTemplate',id:'page-two-template',title:'Page 2 activity prompt',fallback:defaultPageTwoTemplate,fields:pageTwoFields,help:'Used instead of the page image prompt to draw page 2 of a two-page lesson: one activity that practises page 1. The safety rules are always added.'},
-  details:{key:'detailsTemplate',id:'details-template',title:'Lesson details prompt',fallback:defaultDetailsTemplate,fields:detailsFields,help:"Sent with the finished pages to write the title, summary, goals, guidance and answers. The safety rules and the answer format are always added and the answer format can't be changed here."},
-  path:{key:'pathTemplate',id:'path-template',title:'Learning path prompt',fallback:defaultPathTemplate,fields:pathFields,help:"Merged with what the creator enters to plan a learning path's lessons. The safety rules and the answer format are always added and the answer format can't be changed here."}
-} as const;
-// The text merged with every new lesson request; earlier requests keep the text they used.
-export function PromptTemplateEditor({initial,kind='image'}:{initial:string;kind?:keyof typeof templates}){
-  const t=templates[kind],rules=kind==='safety',router=useRouter(),[template,setTemplate]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
+// One editable prompt on the Prompts tab. sent shows the whole prompt as it goes to the model, with the editable parts as placeholders.
+// Earlier requests keep the text they used. Leaving with unsaved changes asks first.
+export function PromptTemplateEditor({kind,title,help,fields,initial,fallback,sent}:{kind:string;title:string;help:string;fields:Record<string,string>;initial:string;fallback:string;sent:{label:string;text:string}[]}){
+  const router=useRouter(),[template,setTemplate]=useState(initial),[saved,setSaved]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
+  const dirty=template!==saved,id=`prompt-${kind}`;
+  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};
+    const click=(e:MouseEvent)=>{const a=(e.target as Element).closest('a[href]');if(!(a instanceof HTMLAnchorElement)||a.target==='_blank'||a.hasAttribute('download'))return;const next=new URL(a.href,window.location.href);if(next.origin!==window.location.origin||next.href===window.location.href)return;e.preventDefault();e.stopPropagation();
+      void confirmAction({title:'Leave without saving?',message:`Your changes to the ${title.toLowerCase()} are not saved yet.`,confirmLabel:'Leave without saving',cancelLabel:'Keep editing',danger:true}).then(leave=>{if(leave)router.push(next.pathname+next.search+next.hash,{scroll:false});});};
+    window.addEventListener('beforeunload',warn);document.addEventListener('click',click,true);return()=>{window.removeEventListener('beforeunload',warn);document.removeEventListener('click',click,true);};},[dirty,title,router]);
   async function save(value:string|null){setBusy(true);setError('');setStatus('');
-    try{await send('/api/admin/ai/control','POST',{[t.key]:value});setTemplate(value??t.fallback);setStatus(rules?(value===null?'Back to the default rules.':'Safety rules saved. New AI requests will use them.'):value===null?'Back to the default template.':`Template saved. New ${kind==='path'?'learning paths':'lessons'} will use it.`);router.refresh();}catch(problem){setError(problem instanceof Error?problem.message:'Could not save the template.');}finally{setBusy(false);}}
-  // Resetting the safety rules is easy to do by mistake and hard to notice, so it asks first.
-  async function reset(){if(rules&&!(await confirmAction({title:'Reset the safety rules?',message:'Your changes are replaced by Rootnest’s default rules for every new AI request.',confirmLabel:'Reset rules'})))return;await save(null);}
-  return <section id={t.id} className="studio-section" aria-labelledby={`${t.id}-title`}><h2 id={`${t.id}-title`}>{t.title}</h2><p className="studio-help">{t.help}</p>
-    <div className="form-field"><label htmlFor={`${t.id}-text`}>{rules?'Rules':'Template'}</label><textarea id={`${t.id}-text`} value={template} rows={kind==='image'?10:16} maxLength={4000} disabled={busy} onChange={event=>setTemplate(event.target.value)}/></div>
-    {Object.keys(t.fields).length>0&&<ul className="prompt-fields" aria-label="Fields you can use">{Object.entries(t.fields).map(([key,label])=><li key={key}><code>{`{${key}}`}</code> {label}</li>)}</ul>}
+    try{await send('/api/admin/ai/control','POST',{prompt:kind,text:value});const next=value===null?fallback:value.trim();setTemplate(next);setSaved(next);setStatus(value===null?'Back to Rootnest’s default. New AI requests will use it.':'Saved. New AI requests will use it.');router.refresh();}catch(problem){setError(problem instanceof Error?problem.message:'Could not save this prompt.');}finally{setBusy(false);}}
+  // Resetting is easy to do by mistake and hard to notice, so it asks first.
+  async function reset(){if(!(await confirmAction({title:`Reset the ${title.toLowerCase()}?`,message:'Your changes are replaced by Rootnest’s default for every new AI request.',confirmLabel:'Reset to default',danger:true})))return;await save(null);}
+  return <section className="studio-section ai-prompt" aria-labelledby={`${id}-title`}><div className="ai-status-heading"><h2 id={`${id}-title`}>{title}</h2>{saved!==fallback&&<span className="ai-prompt-edited">Edited</span>}</div><p className="studio-help">{help}</p>
+    <div className="form-field"><label htmlFor={`${id}-text`}>Text you can edit</label><textarea id={`${id}-text`} value={template} rows={14} maxLength={4000} disabled={busy} onChange={event=>{setTemplate(event.target.value);setStatus('');}}/><p className="field-help">{template.length} of 4,000 characters{dirty?' · Not saved':''}</p></div>
+    {Object.keys(fields).length>0&&<ul className="prompt-fields" aria-label="Fields you can use">{Object.entries(fields).map(([key,label])=><li key={key}><code>{`{${key}}`}</code> {label}</li>)}</ul>}
     {error&&<p className="form-error" role="alert">{error}</p>}{status&&<p className="form-notice" role="status">{status}</p>}
-    <div className="button-row"><Button type="button" disabled={busy} onClick={()=>save(template)}>{rules?'Save rules':'Save template'}</Button><Button type="button" variant="secondary" disabled={busy} onClick={reset}>Reset to default</Button></div></section>;
+    <div className="button-row"><Button type="button" disabled={busy||!dirty} onClick={()=>save(template)}>Save</Button>{dirty&&<Button type="button" variant="secondary" disabled={busy} onClick={()=>{setTemplate(saved);setStatus('');}}>Undo changes</Button>}<Button type="button" variant="secondary" disabled={busy||saved===fallback} onClick={reset}>Reset to default</Button></div>
+    <details className="ai-prompt-sent"><summary>The whole prompt, as sent</summary><p className="field-help">Editable parts appear in [square brackets]. Everything else is added by Rootnest and can’t be changed here.</p>{sent.map(part=><div key={part.label}><h3>{part.label}</h3><pre>{part.text}</pre></div>)}</details></section>;
 }
 
 export function ResumeRequest({id}:{id:string}){

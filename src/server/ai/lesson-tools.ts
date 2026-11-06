@@ -1,12 +1,13 @@
 import type {Pool,PoolClient} from 'pg';
 import type {AiConfig} from '@/config/ai';
 import {ContentError} from '@/features/authoring/document';
-import {activityStyles,defaultDetailsTemplate,defaultSafetyRules,fillPrompt,noDetails,validateDetailsRefreshInput,validatePageEditInput,type DetailsRefreshInput,type PageEditInput} from '@/features/ai/input';
+import {activityStyles,fillPrompt,noDetails,validateDetailsRefreshInput,validatePageEditInput,type DetailsRefreshInput,type PageEditInput} from '@/features/ai/input';
 import {withContentActor} from '../db/content-context';
 import {assertAdmin,getLesson} from '../authoring/service';
 import {consumeLimit} from '../auth/rate-limit';
 import {estimateEdit,estimateText} from './pricing';
-import {PROMPT_VERSION,detailsSystem} from './prompts';
+import {PROMPT_VERSION,detailsSystem,editBrief} from './prompts';
+import {currentPrompts} from './service';
 import type {Checkpoint} from './pipeline';
 import type {Details} from './details';
 
@@ -40,9 +41,12 @@ async function usableImages(client:PoolClient,actor:string,ids:string[],saved:st
 // One at a time per page (or for the details): a new request sets aside an earlier result that was not used.
 async function queue(client:PoolClient,actor:string,config:AiConfig,kind:'page_edit'|'details_refresh',input:PageEditInput|DetailsRefreshInput){
   await assertAdmin(client);
-  const control=(await client.query('SELECT paused,safety_rules FROM ai_pilot_control')).rows[0];
-  if(control?.paused) throw new ContentError('The AI pilot is paused. Resume it on the AI pilot page first.',409);
-  input.safetyRules=control?.safety_rules??defaultSafetyRules;
+  if((await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused) throw new ContentError('The AI pilot is paused. Resume it on the AI pilot page first.',409);
+  // Each request keeps the prompts it used, as new lessons do.
+  const prompts=await currentPrompts(client);
+  input.safetyRules=prompts.safety;
+  if(input.kind==='page_edit'){input.brief=editBrief(input,prompts.edit);input.rules={page:prompts.pageRules};}
+  else input.rules={writing:prompts.writing,narration:prompts.narration};
   const same="kind=$1 AND input->>'revisionId'=$2 AND coalesce(input->>'page','')=$3 AND resolution IS NULL",page=input.kind==='page_edit'?String(input.page):'';
   if((await client.query(`SELECT FROM generation_request WHERE ${same} AND status IN ('queued','running')`,[kind,input.revisionId,page])).rowCount) throw new ContentError(input.kind==='page_edit'?`Page ${input.page} is already being redrawn.`:'The lesson details are already being refreshed.',409);
   await client.query(`UPDATE generation_request SET resolution='dismissed' WHERE ${same}`,[kind,input.revisionId,page]);
@@ -72,7 +76,7 @@ export async function createDetailsRefresh(pool:Pool,actor:string,config:AiConfi
     if(!limit.allowed) throw new ContentError('Too many AI requests were made. Please try again later.',429);
     const topic=(await client.query('SELECT t.title,s.name AS subject FROM topic t JOIN subject s ON s.id=t.subject_id WHERE t.id=$1',[doc.topicId])).rows[0];
     if(!topic) throw new ContentError('Choose a topic and save the lesson first.');
-    const template=(await client.query('SELECT details_template FROM ai_pilot_control')).rows[0]?.details_template??defaultDetailsTemplate;
+    const template=(await currentPrompts(client)).details;
     const pageCount=assetIds.length as 1|2;
     const detailsBrief=fillPrompt(template,{subject:topic.subject,topic:topic.title,ageMin:String(doc.ageMin),ageMax:String(doc.ageMax),difficulty:doc.difficulty,lessonType:activityStyles[doc.activityType],paperSize:'A4',orientation:images[0].width>images[0].height?'landscape':'portrait',prompt:notes||noDetails,pageCount:String(pageCount)});
     return queue(client,actor,config,'details_refresh',{kind:'details_refresh',revisionId,assetIds,goal:notes,notes:'',topicId:doc.topicId,ageMin:doc.ageMin,ageMax:doc.ageMax,difficulty:doc.difficulty,activityStyle:doc.activityType,pageCount,detailsBrief});

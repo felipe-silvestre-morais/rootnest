@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("visitors understand Rootnest and can start exploring", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Their next big discovery starts with you.");
-  await expect(page.getByRole("heading", { name: "A little guidance. A world of possibility." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /One printed page/ })).toBeVisible();
   const content = page.getByRole("main");
   await expect(content.getByText("Illustrative parent perspectives, not collected customer reviews.")).toBeVisible();
   const question = content.locator("summary").filter({ hasText: "Do I need teaching experience?" });

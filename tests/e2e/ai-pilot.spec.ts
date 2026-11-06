@@ -36,14 +36,18 @@ test('admin queues an AI lesson, sees it drawn and traced, evaluates it and open
   run('scripts/set-account-role.ts',email,'admin');
   await page.goto('/admin/lessons');await page.getByRole('link',{name:'AI pilot'}).click();await expect(page).toHaveURL(/\/admin\/ai$/);
   await expect(page.getByRole('heading',{name:'AI pilot',level:1})).toBeVisible();
-  // New admins see the whole flow before they start.
-  const flow=page.getByRole('region',{name:'How an AI lesson is made'});await expect(flow.getByText('Write the details',{exact:true})).toBeVisible();await expect(flow).toContainText('up to 1 time');
-  const imageTemplate=page.getByRole('region',{name:'Page image prompt'}),detailsTemplate=page.getByRole('region',{name:'Lesson details prompt'});
-  await imageTemplate.getByLabel('Template',{exact:true}).fill('Make it for {grade}');await imageTemplate.getByRole('button',{name:'Save template'}).click();await expect(imageTemplate.getByRole('alert').filter({hasText:'{grade}'})).toBeVisible();
-  await imageTemplate.getByLabel('Template',{exact:true}).fill('Keep it playful. Topic: {topic}.\n{prompt}');await imageTemplate.getByRole('button',{name:'Save template'}).click();await expect(imageTemplate.getByText('Template saved.')).toBeVisible();
-  await expect(detailsTemplate.getByLabel('Template',{exact:true})).toHaveValue(/Use only what the pages teach/);
-  await detailsTemplate.getByLabel('Template',{exact:true}).fill('Write the details for {topic}, ages {ageMin}–{ageMax}, {pageCount} page(s). Keep it warm.');await detailsTemplate.getByRole('button',{name:'Save template'}).click();await expect(detailsTemplate.getByText('Template saved.')).toBeVisible();
-  await page.getByRole('link',{name:'Create a lesson with AI'}).click();await expect(page).toHaveURL(/\/admin\/lessons\/new$/);
+  // New admins can see the whole flow before they start.
+  await page.getByRole('link',{name:'How it works'}).click();
+  const flow=page.getByRole('region',{name:'How an AI lesson is made'});await expect(flow.getByText('Write the details',{exact:true})).toBeVisible();
+  // Each prompt has its own page on the Prompts tab.
+  await page.getByRole('link',{name:'Prompts',exact:true}).click();await page.getByRole('link',{name:'Page 1 image prompt'}).click();
+  const imageTemplate=page.getByRole('region',{name:'Page 1 image prompt'});
+  await imageTemplate.getByLabel('Text you can edit',{exact:true}).fill('Make it for {grade}');await imageTemplate.getByRole('button',{name:'Save',exact:true}).click();await expect(imageTemplate.getByRole('alert').filter({hasText:'{grade}'})).toBeVisible();
+  await imageTemplate.getByLabel('Text you can edit',{exact:true}).fill('Keep it playful. Topic: {topic}.\n{prompt}');await imageTemplate.getByRole('button',{name:'Save',exact:true}).click();await expect(imageTemplate.getByText('Saved. New AI requests will use it.')).toBeVisible();
+  await page.getByRole('link',{name:'Lesson details prompt'}).click();const detailsTemplate=page.getByRole('region',{name:'Lesson details prompt'});
+  await expect(detailsTemplate.getByLabel('Text you can edit',{exact:true})).toHaveValue(/Use only what the pages teach/);
+  await detailsTemplate.getByLabel('Text you can edit',{exact:true}).fill('Write the details for {topic}, ages {ageMin}–{ageMax}, {pageCount} page(s). Keep it warm.');await detailsTemplate.getByRole('button',{name:'Save',exact:true}).click();await expect(detailsTemplate.getByText('Saved. New AI requests will use it.')).toBeVisible();
+  await page.getByRole('link',{name:'Overview'}).click();await page.getByRole('link',{name:'Create a lesson with AI'}).click();await expect(page).toHaveURL(/\/admin\/lessons\/new$/);
   await expect(page.getByLabel('Subject',{exact:true}).locator('option:checked')).toHaveText('General');await page.getByLabel('Topic',{exact:true}).fill(`Shapes at home ${email.slice(11,19)}`);
   await page.getByLabel('Age',{exact:true}).selectOption({label:'All ages (3–13)'});await page.getByLabel('Difficulty',{exact:true}).selectOption('developing');await page.getByLabel('Lesson type',{exact:true}).selectOption({label:'Explain'});
   await expect(page.getByLabel('More details',{exact:true})).toHaveCount(0);

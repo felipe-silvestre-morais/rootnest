@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {exploreOrder,orderForExplore,stepTag,type OrderFacts} from '@/features/catalogue/explore-order';
+import {exploreOrder,mixForExplore,orderForExplore,stepTag,type OrderFacts} from '@/features/catalogue/explore-order';
 
 const day=86_400_000,now=Date.now();
 const item=(id:string,facts:Partial<OrderFacts>={}):OrderFacts=>({id,isNew:false,activity:0,communityPick:false,similarity:0,rating:null,publishedAt:now-30*day,...facts});
@@ -21,5 +21,12 @@ describe('Explore order',()=>{
   });
   it('tags only the cards lifted by the first two steps',()=>{
     expect([1,2,3,4,5,null].map(stepTag)).toEqual(['new','hot',null,null,null,null]);
+  });
+  it('mixes lessons and paths for All: each step takes turns, the rest goes by rating then date, and a search lists paths between lessons',()=>{
+    const card=(id:string,step:number|null,rating:number|null=null,days=30,ratings=rating===null?0:5)=>({id,step,ratingAverage:rating,ratings,publishedAt:new Date(now-days*day).toISOString()});
+    const lessons=[card('L-new',1),card('L-new2',1),card('L-hot',2),card('L-rated',5,4.8),card('L-rest',null,null,2)],paths=[card('P-new',1),card('P-rated',5,4.9),card('P-few',5,5,1,1)];
+    const ids=(searching:boolean)=>mixForExplore(lessons,paths,searching,3).map(entry=>`${entry.kind[0]}:${entry.item.id}`);
+    expect(ids(false)).toEqual(['l:L-new','p:P-new','l:L-new2','l:L-hot','p:P-rated','l:L-rated','p:P-few','l:L-rest']);
+    expect(ids(true)).toEqual(['l:L-new','l:L-new2','l:L-hot','p:P-new','l:L-rated','l:L-rest','p:P-rated','p:P-few']);
   });
 });

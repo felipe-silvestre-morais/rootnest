@@ -9,7 +9,7 @@ describe('subject illustrations',()=>{
     expect(artFor('Knitting','knitting')).toBe('all');expect(artFor('Cooking')).toBe('Cooking');
   });
   it('accepts only illustrations from the library',()=>{
-    expect(artKeys).toHaveLength(16);expect(illustrationKey('wellbeing')).toBe('Wellbeing');
+    expect(artKeys).toHaveLength(21);expect(artFor("Writing")).toBe("Writing");expect(illustrationKey('wellbeing')).toBe('Wellbeing');
     expect(()=>illustrationKey('rocket')).toThrow();expect(()=>illustrationKey(3)).toThrow();
   });
 });

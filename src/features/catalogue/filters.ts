@@ -8,9 +8,13 @@ export type Difficulty=keyof typeof difficulties;
 // Who made it: Rootnest's editors, or a parent from the community.
 export type MadeBy='rootnest'|'parents';
 export const madeBy=(value:unknown):MadeBy|null=>value==='rootnest'||value==='parents'?value:null;
-export type ExploreView='lessons'|'paths';
+// all: lessons and learning paths together, in the Explore order.
+export type ExploreView='lessons'|'all'|'paths';
 export type CatalogueFilters={age:number|null;subject:string|null;topic:string|null;time:TimeBand|null;type:LessonType|null;difficulty:Difficulty|null;from:MadeBy|null;tag:string|null;q:string;page:number;view:ExploreView};
-export const noFilters:CatalogueFilters={age:null,subject:null,topic:null,time:null,type:null,difficulty:null,from:null,tag:null,q:'',page:1,view:'lessons'};
+export const noFilters:CatalogueFilters={age:null,subject:null,topic:null,time:null,type:null,difficulty:null,from:null,tag:null,q:'',page:1,view:'all'};
+// All is the default view. A link with a lesson-only choice (topic, time, type or difficulty) opens Lessons, where those
+// choices show, unless it names a view.
+const defaultView=(f:Pick<CatalogueFilters,'topic'|'time'|'type'|'difficulty'>):ExploreView=>f.topic||f.time||f.type||f.difficulty?'lessons':'all';
 export const PAGE_SIZE=24;
 
 const slugPattern=/^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -21,10 +25,11 @@ export function parseCatalogueFilters(params:Record<string,string|string[]|undef
   const time=first(params.time),type=first(params.type),difficulty=first(params.difficulty),page=Number(first(params.page));
   const q=first(params.q).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,100);
   const subjectValue=slugPattern.test(subject)?subject:null;
+  const lessonOnly={topic:subjectValue&&slugPattern.test(topic)?topic:null,time:time in timeBands?time as TimeBand:null,type:type in lessonTypes?type as LessonType:null,difficulty:difficulty in difficulties?difficulty as Difficulty:null};
+  const view=first(params.view);
   return {
-    age:(ages as readonly number[]).includes(age)?age:null,subject:subjectValue,topic:subjectValue&&slugPattern.test(topic)?topic:null,
-    time:time in timeBands?time as TimeBand:null,type:type in lessonTypes?type as LessonType:null,difficulty:difficulty in difficulties?difficulty as Difficulty:null,from:madeBy(first(params.from)),tag:tagPattern.test(normalizeTag(first(params.tag)))?normalizeTag(first(params.tag)):null,
-    q,page:Number.isInteger(page)&&page>=1&&page<=20?page:1,view:first(params.view)==='paths'?'paths':'lessons'
+    age:(ages as readonly number[]).includes(age)?age:null,subject:subjectValue,...lessonOnly,from:madeBy(first(params.from)),tag:tagPattern.test(normalizeTag(first(params.tag)))?normalizeTag(first(params.tag)):null,
+    q,page:Number.isInteger(page)&&page>=1&&page<=20?page:1,view:view==='paths'||view==='all'||view==='lessons'?view:defaultView(lessonOnly)
   };
 }
 export const hasFilters=(f:CatalogueFilters)=>!!(f.age||f.subject||f.time||f.type||f.difficulty||f.from||f.tag||f.q);
@@ -33,7 +38,7 @@ export function catalogueHref(filters:CatalogueFilters,changes:Partial<Catalogue
   const next={...filters,page:1,...changes};
   if('subject' in changes&&changes.subject!==filters.subject&&!('topic' in changes)) next.topic=null;
   const params=new URLSearchParams();
-  if(next.view==='paths') params.set('view','paths');
+  if(next.view!==defaultView(next)) params.set('view',next.view);
   if(next.q) params.set('q',next.q);
   if(next.age) params.set('age',String(next.age));
   if(next.subject) params.set('subject',next.subject);

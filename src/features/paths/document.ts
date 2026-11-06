@@ -34,8 +34,9 @@ export function plannedDetails(v:Record<string,unknown>):PlannedOptions&PlannedP
   return {...options,...(two&&options.activityStyle==='explain'?{activityStyle:'explain-practise' as const}:{}),pageCount:two?2:1,pageOne:text(v.pageOne,1200,'page 1 covers'),
     pageTwoActivity:two?(String(v.pageTwoActivity) in pageTwoActivities?v.pageTwoActivity as PageTwoActivity:'hands-on'):null,pageTwoIdea:two?text(v.pageTwoIdea,600,'the page 2 activity idea'):''};
 }
-// The More details sent when a planned lesson is generated: what it teaches and where it sits in the path.
-export const plannedPrompt=(p:{title:string;description:string;number:number;total:number;pathTitle:string;earlier:string[]})=>`${p.title}\n\n${p.description}\n\nThis is lesson ${p.number} of ${p.total} in the learning path "${p.pathTitle}".${p.earlier.length?` Earlier lessons cover: ${p.earlier.join('; ')}.`:''}`.slice(0,2000);
+// The More details sent when a planned lesson is generated: only what it teaches. Its number and the path's name are left
+// out, so they are never drawn on the page; the earlier lessons are named only so it does not teach them again.
+export const plannedPrompt=(p:{title:string;description:string;earlier:string[]})=>`${p.title}\n\n${p.description}${p.earlier.length?`\n\nDo not teach again what other lessons already teach: ${p.earlier.join('; ')}.`:''}`.slice(0,2000);
 export function validatePlanned(input:unknown,lessons:number):PlannedInput[]{
   if(input===undefined)return [];
   if(!Array.isArray(input)||input.length+lessons>30)throw new ContentError('Use up to 30 lessons in a path, planned ones included.');

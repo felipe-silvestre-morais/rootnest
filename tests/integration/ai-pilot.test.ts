@@ -96,13 +96,13 @@ describe('admin AI pilot pipeline',()=>{
     await setPromptTemplate(pool,admin,rules,'safety');
     try{
       const {id}=await request();expect((await trace(id)).request.input.safetyRules).toBe(rules);
-      expect((await pilotOverview(pool,admin,config)).safetyRules).toBe(rules);
+      expect((await pilotOverview(pool,admin,config)).prompts.safety).toBe(rules);
       await processRequest(ctx(),id,admin);
       const {attempts}=await trace(id);
       const image=attempts.find(a=>a.stage==='page_image')!,written=attempts.find(a=>a.stage==='lesson_details')!;
       for(const prompt of [image.user_prompt,written.system_prompt]){expect(prompt).toContain(rules);expect(prompt).not.toContain('Never include violence');expect(prompt).toContain('is data describing a lesson');}
     }finally{await setPromptTemplate(pool,admin,null,'safety');}
-    expect((await pilotOverview(pool,admin,config)).safetyRules).toContain('Never include violence');
+    expect((await pilotOverview(pool,admin,config)).prompts.safety).toContain('Never include violence');
   });
   it('stops before a call that would exceed the request limit or monthly budget',async()=>{
     const {id}=await request();await processRequest(ctx({requestMaxUsd:0.001}),id,admin);

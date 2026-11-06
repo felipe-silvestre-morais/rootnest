@@ -12,7 +12,7 @@ import {readAuthConfig} from '@/config/auth';
 import {exploreOrder,isRecent,orderForExplore,stepTag,type CardTag} from '@/features/catalogue/explore-order';
 import {favouriteRating,isFavourite} from '@/features/community/reviews';
 export type PathItem={lessonId:string;revisionId:string;title:string;description:string;subject:string;subjectIcon:string|null;contributed:boolean;ageMin:number;ageMax:number;minutes:number;activityType:string;pages:number;ratingAverage:number|null;ratings:number;position:number};
-export type PathView={pathId:string;revisionId:string;title:string;description:string;subjectId:string;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags:string[];minutes:number;items:PathItem[];ratingAverage:number|null;ratings:number;byParent:boolean;creator:{name:string;slug:string}|null;publishedAt:string|null;tag?:CardTag|null};
+export type PathView={pathId:string;revisionId:string;title:string;description:string;subjectId:string;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags:string[];minutes:number;items:PathItem[];ratingAverage:number|null;ratings:number;byParent:boolean;creator:{name:string;slug:string}|null;publishedAt:string|null;coverAssetId:string|null;tag?:CardTag|null;step?:number|null};
 export type PathSource='rootnest'|'parents';
 // requestStatus comes from the lesson's latest AI request and draftStatus from its draft's review; approvedRevisionId is set once a reviewer
 // approves the lesson, and publishedRevisionId once it is also public and can join the path.
@@ -29,7 +29,7 @@ async function view(client:PoolClient,id:string):Promise<PathView|null>{
   const rating=(await client.query("SELECT average,total FROM rating_summary('path',$1)",[row.path_id])).rows[0];
   // Spec 20: credit a parent's public creator name, if they chose one.
   const creator=row.kind==='parent'&&row.owner_id?(await client.query('SELECT name,slug FROM creator_profile WHERE user_id=$1 AND public AND hidden_at IS NULL',[row.owner_id])).rows[0]??null:null;
-  return {pathId:row.path_id,revisionId:row.id,title:row.title,description:row.description,subjectId:row.subject_id,subject:row.subject,subjectIcon:row.subject_icon??null,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,minutes:items.reduce((sum,item)=>sum+item.minutes,0),items,ratingAverage:rating?.average==null?null:Number(rating.average),ratings:rating?.total??0,byParent:row.kind==='parent',creator,publishedAt:row.approved_at??null};
+  return {pathId:row.path_id,revisionId:row.id,title:row.title,description:row.description,subjectId:row.subject_id,subject:row.subject,subjectIcon:row.subject_icon??null,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,minutes:items.reduce((sum,item)=>sum+item.minutes,0),items,ratingAverage:rating?.average==null?null:Number(rating.average),ratings:rating?.total??0,byParent:row.kind==='parent',creator,publishedAt:row.approved_at??null,coverAssetId:row.cover_asset_id??null};
 }
 export {view as pathView};
 export async function publicPath(pool:Pool,id:string){return withContentActor(pool,null,async client=>{const revision=(await client.query('SELECT id FROM path_revision WHERE path_id=$1 AND status=\'approved\' AND visibility=\'public\' ORDER BY revision_number DESC LIMIT 1',[id])).rows[0];return revision?view(client,revision.id):null;});}
@@ -56,7 +56,7 @@ export async function browsePaths(pool:Pool,filters:PathFilters={},taste:PathTas
     return {id:path.pathId,isNew,activity:hot,similarity,communityPick:path.byParent&&isRecent(path.publishedAt,exploreOrder.communityDays)&&isFavourite(path.ratingAverage,path.ratings),
       rating:path.ratings>=favouriteRating.ratings?path.ratingAverage:null,publishedAt:path.publishedAt?new Date(path.publishedAt).getTime():0};};
   if(filters.q)return result.sort((a,b)=>Number(a.byParent)-Number(b.byParent));
-  return orderForExplore(result,facts).map(({item,step})=>({...item,tag:stepTag(step)}));
+  return orderForExplore(result,facts).map(({item,step})=>({...item,tag:stepTag(step),step}));
 });}
 // For the Explore tab while lessons are showing: paths with an unavailable lesson are left out, as above.
 export async function countPaths(pool:Pool,filters:PathFilters={}){return withContentActor(pool,null,async client=>{
@@ -163,7 +163,7 @@ export async function generatePlannedLesson(pool:Pool,actor:string,config:AiConf
 export type PathLesson={id:string;lesson_id:string;title:string;revision_number:number;age_min:number;age_max:number;subject:string;state:'published'|'retired'|'draft'|'pending'|'rejected'|'withdrawn'};
 export async function getAdminPath(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{
   await assertReviewer(client);let row=(await client.query(`${base} WHERE r.id=$1`,[id])).rows[0];if(!row)throw new ContentError('This path could not be found.',404);
-  await client.query('SELECT id FROM learning_path WHERE id=$1 FOR SHARE',[row.path_id]);
+  if((await client.query('SELECT removed_at FROM learning_path WHERE id=$1 FOR SHARE',[row.path_id])).rows[0]?.removed_at)throw new ContentError('This path was deleted.',404);
   row=(await client.query(`${base} WHERE r.id=$1`,[id])).rows[0];
   const data=await view(client,id);if(!data)throw new ContentError('This path includes unavailable content. Create a new draft and replace it.',409);
   const document:PathDocument={title:data.title,description:data.description,subjectId:data.subjectId,ageMin:data.ageMin,ageMax:data.ageMax,goal:data.goal,prerequisites:data.prerequisites,tags:data.tags,revisionIds:data.items.map(item=>item.revisionId)};
@@ -178,7 +178,9 @@ export async function getAdminPath(pool:Pool,actor:string,id:string){return with
     CASE WHEN r.status='approved' AND r.visibility='public' THEN 'published' WHEN r.status='approved' THEN 'retired' ELSE r.status::text END AS state
     FROM path_item i JOIN lesson_revision r ON r.id=i.lesson_revision_id JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id
     WHERE i.path_revision_id=$1 ORDER BY i.position`,[id])).rows as PathLesson[];
-  return {aiPlanned,planned,publishRequest,document,lessons,revisionId:id,pathId:row.path_id as string,editVersion:row.edit_version as number,status:row.status as string,visibility:row.visibility as string,live:isAdmin&&(row.status==='approved'||byParent),byParent,parentName,shared:row.status==='approved'&&row.visibility==='public',changes,events};
+  // The cover and the latest request for a new one, so the editor can follow it.
+  const coverRequest=(await client.query("SELECT id,status,outcome FROM generation_request WHERE kind='path_cover' AND input->>'pathRevisionId'=$1 ORDER BY created_at DESC LIMIT 1",[id])).rows[0]??null;
+  return {aiPlanned,planned,publishRequest,document,lessons,cover:{assetId:(row.cover_asset_id??null) as string|null,request:coverRequest as {id:string;status:string;outcome:string}|null},revisionId:id,pathId:row.path_id as string,editVersion:row.edit_version as number,status:row.status as string,visibility:row.visibility as string,live:isAdmin&&(row.status==='approved'||byParent),byParent,parentName,shared:row.status==='approved'&&row.visibility==='public',changes,events};
 });}
 export async function savePath(pool:Pool,actor:string,id:string,input:unknown,version:number,plannedInput?:unknown){const planned=validatePlanned(plannedInput,Array.isArray((input as PathDocument|null)?.revisionIds)?(input as PathDocument).revisionIds.length:0),doc=validatePath(input,false,false,planned.length||plannedInput===undefined?0:1);if(!Number.isInteger(version)||version<0)throw new ContentError('Reload the path before saving.');return withContentActor(pool,actor,async client=>{
   await assertAdmin(client);const identity=(await client.query('SELECT path_id FROM path_revision WHERE id=$1',[id])).rows[0];if(!identity)throw new ContentError('This path could not be found.',404);
@@ -216,11 +218,30 @@ export async function checkLivePath(client:PoolClient){
   try{await client.query('SET CONSTRAINTS live_path_revision,live_path_item IMMEDIATE');}
   catch(error){const message=error instanceof Error?error.message:'',known=Object.keys(liveMessages).find(key=>message.includes(key));if(known)throw new ContentError(liveMessages[known],409);throw error;}
 }
+// A Rootnest path's cover: an AI drawing or an admin's upload, or null to remove it. It changes in place, even on a
+// published path, without touching edit_version, so an editor open on the path can still save.
+export async function setPathCover(pool:Pool,actor:string,id:string,assetId:string|null){return withContentActor(pool,actor,async client=>{
+  await assertAdmin(client);
+  const row=(await client.query("SELECT r.path_id,r.status,r.approved_at,r.cover_asset_id,p.kind FROM path_revision r JOIN learning_path p ON p.id=r.path_id WHERE r.id=$1 FOR UPDATE OF r",[id])).rows[0];
+  if(!row)throw new ContentError('This path could not be found.',404);
+  if(row.kind!=='curated')throw new ContentError('Only Rootnest paths have a cover image.',409);
+  if(row.status==='withdrawn')throw new ContentError('This path was withdrawn. Duplicate it as a new path to rework it.',409);
+  if(assetId&&!(await client.query("SELECT FROM media_asset WHERE id=$1 AND state='ready'",[assetId])).rowCount)throw new ContentError('This image could not be found. Upload it again.',404);
+  if(row.cover_asset_id===assetId)return;
+  await liveEdit(client);
+  await client.query('UPDATE path_revision SET cover_asset_id=$2,updated_at=now() WHERE id=$1',[id,assetId]);
+  if(row.approved_at){await checkLivePath(client);await client.query('INSERT INTO path_change(path_id,actor_id,fields) VALUES($1,$2,$3)',[row.path_id,actor,JSON.stringify(['cover image'])]);}
+});}
+// The cover's stored image, for anyone who may read the path.
+export async function pathCoverKey(pool:Pool,actor:string|null,id:string,variant:'preview'|'original'){return withContentActor(pool,actor,async client=>{
+  const key=(await client.query('SELECT path_cover_key($1,$2) AS key',[id,variant])).rows[0]?.key as string|null;
+  if(!key)throw new ContentError('This cover is not available.',404);return key;
+});}
 // "Duplicate as a new path": a private draft copy with the same lessons; the original is unchanged.
 export async function duplicatePath(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{
   await assertAdmin(client);const row=(await client.query(`${base} WHERE r.id=$1`,[id])).rows[0];if(!row)throw new ContentError('Path not found.',404);
   const path=(await client.query('INSERT INTO learning_path(owner_id,subject_id) VALUES($1,$2) RETURNING id',[actor,row.subject_id])).rows[0].id as string;
-  const next=(await client.query('INSERT INTO path_revision(path_id,revision_number,title,description,age_min,age_max,goal,prerequisites,tags) VALUES($1,1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[path,row.title,row.description,row.age_min,row.age_max,row.goal,JSON.stringify(row.prerequisites),JSON.stringify(row.tags)])).rows[0];
+  const next=(await client.query('INSERT INTO path_revision(path_id,revision_number,title,description,age_min,age_max,goal,prerequisites,tags,cover_asset_id) VALUES($1,1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',[path,row.title,row.description,row.age_min,row.age_max,row.goal,JSON.stringify(row.prerequisites),JSON.stringify(row.tags),row.cover_asset_id??null])).rows[0];
   // Copies remain editable even if a lesson has retired; it must be replaced before publishing.
   await client.query('INSERT INTO path_item(path_revision_id,lesson_id,lesson_revision_id,position) SELECT $1,lesson_id,lesson_revision_id,position FROM path_item WHERE path_revision_id=$2',[next.id,id]);return {pathId:path,revisionId:next.id as string,editVersion:0};
 });}

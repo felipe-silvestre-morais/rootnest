@@ -8,7 +8,7 @@ import { Brand } from "./brand";
 import { authClient } from "@/lib/auth-client";
 
 const destinations = [{ href: "/explore", label: "Explore", icon: Compass }, { href: "/library", label: "My Library", icon: BookHeart }, { href: "/plan", label: "My Plan", icon: Route }];
-const welcomeDestinations = [{ href: "/#why-rootnest", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }];
+const welcomeDestinations = [{ href: "/#a-real-lesson", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }];
 
 export function SiteHeader() {
   const pathname = usePathname();

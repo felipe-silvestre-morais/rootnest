@@ -1,12 +1,37 @@
-import type {Pool} from 'pg';
+import type {Pool,PoolClient} from 'pg';
 import type {AiConfig} from '@/config/ai';
 import {ContentError} from '@/features/authoring/document';
-import {activityStyles,lessonCountText,defaultDetailsTemplate,defaultPageTwoTemplate,defaultPathTemplate,defaultPromptTemplate,defaultSafetyRules,defaultUploadTemplate,fillPageTemplate,fillPrompt,noDetails,pageTwoText,validateDetailsTemplate,validatePageTwoTemplate,validateGenerationInput,validatePathGenerationInput,validatePathTemplate,validatePromptTemplate,validateUploadGenerationInput,validateSafetyRules} from '@/features/ai/input';
+import {activityStyles,lessonCountText,defaultCoverTemplate,defaultDetailsTemplate,defaultEditTemplate,defaultNarrationRules,defaultPageRules,defaultPageTwoTemplate,defaultPathRules,defaultPathTemplate,defaultPromptTemplate,defaultSafetyRules,defaultUploadTemplate,defaultWritingRules,fillPageTemplate,fillPrompt,noDetails,pageTwoText,validateCoverNotes,validateCoverTemplate,validateDetailsTemplate,validateEditTemplate,validateNarrationRules,validatePageRules,validatePageTwoTemplate,validateGenerationInput,validatePathGenerationInput,validatePathRules,validatePathTemplate,validatePromptTemplate,validateUploadGenerationInput,validateUploadTemplate,validateSafetyRules,validateWritingRules,type PathCoverInput,type PromptRules} from '@/features/ai/input';
+import {uuidPattern} from '@/features/authoring/document';
 import {withContentActor} from '../db/content-context';
 import {assertAdmin} from '../authoring/service';
 import {consumeLimit} from '../auth/rate-limit';
 import {ensureTopic} from '../subjects/service';
 import {PROMPT_VERSION} from './prompts';
+
+// Every prompt an admin can edit on the AI pilot page: its column, validator and Rootnest's default. A null column uses the default.
+export const promptSettings={
+  safety:{column:'safety_rules',validate:validateSafetyRules,fallback:defaultSafetyRules},
+  image:{column:'prompt_template',validate:validatePromptTemplate,fallback:defaultPromptTemplate},
+  pageTwo:{column:'page_two_template',validate:validatePageTwoTemplate,fallback:defaultPageTwoTemplate},
+  pageRules:{column:'page_rules',validate:validatePageRules,fallback:defaultPageRules},
+  details:{column:'details_template',validate:validateDetailsTemplate,fallback:defaultDetailsTemplate},
+  writing:{column:'writing_rules',validate:validateWritingRules,fallback:defaultWritingRules},
+  narration:{column:'narration_rules',validate:validateNarrationRules,fallback:defaultNarrationRules},
+  upload:{column:'upload_template',validate:validateUploadTemplate,fallback:defaultUploadTemplate},
+  edit:{column:'edit_template',validate:validateEditTemplate,fallback:defaultEditTemplate},
+  path:{column:'path_template',validate:validatePathTemplate,fallback:defaultPathTemplate},
+  pathRules:{column:'path_rules',validate:validatePathRules,fallback:defaultPathRules},
+  cover:{column:'cover_template',validate:validateCoverTemplate,fallback:defaultCoverTemplate}
+} as const;
+export type PromptKind=keyof typeof promptSettings;
+export type PromptTexts=Record<PromptKind,string>;
+// The prompts as they are now, with the defaults filled in. Each request keeps a copy of the ones it uses.
+export async function currentPrompts(client:PoolClient):Promise<PromptTexts>{
+  const row=(await client.query('SELECT * FROM ai_pilot_control')).rows[0]??{};
+  return Object.fromEntries(Object.entries(promptSettings).map(([kind,setting])=>[kind,(row[setting.column]??setting.fallback) as string])) as PromptTexts;
+}
+export const lessonRules=(prompts:PromptTexts):PromptRules=>({page:prompts.pageRules,writing:prompts.writing,narration:prompts.narration});
 
 // Both kinds share the queue, budget and trace. A path request plans lessons; a lesson request may fill one planned lesson.
 export async function createGenerationRequest(pool:Pool,actor:string,config:AiConfig,body:unknown){
@@ -25,17 +50,19 @@ export async function createGenerationRequest(pool:Pool,actor:string,config:AiCo
     if(!limit.allowed) throw new ContentError('Too many AI requests were made. Please try again later.',429);
     if(newTopic) input.topicId=await ensureTopic(client,subjectId!,newTopic);
     const topic=(await client.query('SELECT t.title,s.name AS subject FROM topic t JOIN subject s ON s.id=t.subject_id WHERE t.id=$1',[input.topicId])).rows[0];
-    const control=(await client.query('SELECT prompt_template,details_template,path_template,page_two_template,safety_rules FROM ai_pilot_control')).rows[0];
-    input.safetyRules=control?.safety_rules??defaultSafetyRules;
+    const prompts=await currentPrompts(client);
+    input.safetyRules=prompts.safety;
     if(input.kind==='path'){
-      input.brief=fillPrompt(control?.path_template??defaultPathTemplate,{subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),lessonCount:lessonCountText(input.lessonCount),prompt:input.goal||noDetails});
+      input.rules={path:prompts.pathRules};input.coverTemplate=prompts.cover;
+      input.brief=fillPrompt(prompts.path,{subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),lessonCount:lessonCountText(input.lessonCount),prompt:input.goal||noDetails});
       return (await client.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind) VALUES($1,$2,$3,$4,'path') RETURNING id",[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
     }
     delete input.plannedLessonId;
     const values={subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),difficulty:input.difficulty??'',lessonType:activityStyles[input.activityStyle],paperSize:input.paperSize??'A4',orientation:input.orientation??'portrait',prompt:input.goal||noDetails};
-    input.brief=fillPageTemplate(control?.prompt_template??defaultPromptTemplate,values);
-    input.detailsBrief=fillPrompt(control?.details_template??defaultDetailsTemplate,{...values,pageCount:String(input.pageCount??1)});
-    if(input.pageTwo) input.pageTwoBrief=fillPageTemplate(control?.page_two_template??defaultPageTwoTemplate,{...values,activity:pageTwoText(input.pageTwo)});
+    input.rules=lessonRules(prompts);
+    input.brief=fillPageTemplate(prompts.image,values);
+    input.detailsBrief=fillPrompt(prompts.details,{...values,pageCount:String(input.pageCount??1)});
+    if(input.pageTwo) input.pageTwoBrief=fillPageTemplate(prompts.pageTwo,{...values,activity:pageTwoText(input.pageTwo)});
     const created=(await client.query('INSERT INTO generation_request(owner_id,input,provider,prompt_version) VALUES($1,$2,$3,$4) RETURNING id',[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
     if(planned) await client.query('UPDATE path_planned_lesson SET request_id=$2 WHERE id=$1',[planned,created.id]);
     return created;
@@ -54,9 +81,38 @@ async function createUploadRequest(pool:Pool,actor:string,config:AiConfig,body:u
     if(found!==input.assetIds.length) throw new ContentError('Upload the lesson pages again. One of them could not be found.');
     const limit=await consumeLimit(pool,`ai-request:${actor}`,30,3600);
     if(!limit.allowed) throw new ContentError('Too many AI requests were made. Please try again later.',429);
-    input.safetyRules=(await client.query('SELECT safety_rules FROM ai_pilot_control')).rows[0]?.safety_rules??defaultSafetyRules;
-    input.brief=fillPrompt(defaultUploadTemplate,{pageCount:String(input.assetIds.length),prompt:input.goal||noDetails});
+    const prompts=await currentPrompts(client);
+    input.safetyRules=prompts.safety;input.rules={writing:prompts.writing,narration:prompts.narration};
+    input.brief=fillPrompt(prompts.upload,{pageCount:String(input.assetIds.length),prompt:input.goal||noDetails});
     return (await client.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind) VALUES($1,$2,$3,$4,'upload') RETURNING id",[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
+  });
+}
+
+// A new cover for a Rootnest path, drawn from the path as it is now. The cover replaces the old one when it is ready.
+export async function createCoverRequest(pool:Pool,actor:string,config:AiConfig,pathRevisionId:string,body:unknown){
+  if(!uuidPattern.test(pathRevisionId)) throw new ContentError('This path could not be found.',404);
+  const v=(body&&typeof body==='object'&&!Array.isArray(body)?body:{}) as Record<string,unknown>;
+  if(Object.keys(v).some(key=>key!=='notes')) throw new ContentError('Check the request and try again.');
+  const notes=validateCoverNotes(v.notes??'');
+  if(config.problem) throw new ContentError(config.problem,503);
+  if(!config.enabled) throw new ContentError('The AI pilot is switched off. Set AI_PILOT_ENABLED=true to use it.',503);
+  return withContentActor(pool,actor,async client=>{
+    await assertAdmin(client);
+    if((await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused) throw new ContentError('The AI pilot is paused. Resume it on the AI pilot page first.',409);
+    const path=(await client.query(`SELECT r.title,r.description,r.goal,r.age_min,r.age_max,r.status,p.kind,s.name AS subject,
+      (SELECT t.title FROM path_planned_lesson pl JOIN topic t ON t.id=pl.topic_id WHERE pl.path_id=p.id ORDER BY pl.position LIMIT 1) AS topic,
+      array(SELECT title FROM (SELECT l.title,i.position FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id UNION ALL SELECT pl.title,1000+pl.position FROM path_planned_lesson pl WHERE pl.path_id=p.id) t ORDER BY position) AS lessons
+      FROM path_revision r JOIN learning_path p ON p.id=r.path_id JOIN subject s ON s.id=p.subject_id WHERE r.id=$1`,[pathRevisionId])).rows[0];
+    if(!path) throw new ContentError('This path could not be found.',404);
+    if(path.kind!=='curated') throw new ContentError('Only Rootnest paths have a cover image.',409);
+    if(path.status==='withdrawn') throw new ContentError('This path was withdrawn. Duplicate it as a new path to rework it.',409);
+    if((await client.query("SELECT FROM generation_request WHERE kind='path_cover' AND input->>'pathRevisionId'=$1 AND status IN ('queued','running')",[pathRevisionId])).rowCount) throw new ContentError('A new cover is already being drawn.',409);
+    const limit=await consumeLimit(pool,`ai-request:${actor}`,30,3600);
+    if(!limit.allowed) throw new ContentError('Too many AI requests were made. Please try again later.',429);
+    const prompts=await currentPrompts(client);
+    const brief=fillPrompt(prompts.cover,{title:path.title,subject:path.subject,topic:path.topic??path.subject,ageMin:String(path.age_min),ageMax:String(path.age_max),summary:path.description||path.goal,goal:path.goal||path.description,lessons:(path.lessons as string[]).join('; ')||'Not planned yet.',prompt:notes||noDetails});
+    const input:PathCoverInput={kind:'path_cover',pathRevisionId,goal:notes,notes:'',brief,safetyRules:prompts.safety};
+    return (await client.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind) VALUES($1,$2,$3,$4,'path_cover') RETURNING id",[actor,JSON.stringify(input),config.provider,PROMPT_VERSION])).rows[0] as {id:string};
   });
 }
 
@@ -67,27 +123,26 @@ export async function aiActivity(pool:Pool,actor:string):Promise<AiActivityItem[
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
     const rows=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.revision_id,g.path_revision_id,g.completed_at,(SELECT t.title FROM topic t WHERE t.id::text=g.input->>'topicId') AS topic,
-      coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id),(SELECT r.title FROM lesson_revision r WHERE r.id::text=g.input->>'revisionId')) AS title
+      coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id),(SELECT r.title FROM lesson_revision r WHERE r.id::text=g.input->>'revisionId'),(SELECT r.title FROM path_revision r WHERE r.id::text=g.input->>'pathRevisionId')) AS title
       FROM generation_request g WHERE g.owner_id=$1 AND (g.status IN ('queued','running') OR g.completed_at>now()-interval '15 minutes') ORDER BY g.created_at DESC LIMIT 10`,[actor])).rows;
     return rows.map(row=>{
       const active=['queued','running'].includes(row.status),ok=row.status==='ready_for_review',name=row.title??row.topic??'your lesson';
-      const label=row.kind==='path'?`learning path “${name}”`:row.kind==='page_edit'?`page ${row.input.page} of “${name}”`:row.kind==='details_refresh'?`details of “${name}”`:`lesson “${name}”`;
-      const href=!ok&&!active?`/admin/ai/${row.id}`:row.kind==='path'?(row.path_revision_id?`/admin/paths/${row.path_revision_id}`:`/admin/paths/creating/${row.id}`)
+      const label=row.kind==='path'?`learning path “${name}”`:row.kind==='path_cover'?`cover for “${name}”`:row.kind==='page_edit'?`page ${row.input.page} of “${name}”`:row.kind==='details_refresh'?`details of “${name}”`:`lesson “${name}”`;
+      const href=!ok&&!active?`/admin/ai/${row.id}`:row.kind==='path_cover'?`/admin/paths/${row.input.pathRevisionId}`:row.kind==='path'?(row.path_revision_id?`/admin/paths/${row.path_revision_id}`:`/admin/paths/creating/${row.id}`)
         :row.kind==='page_edit'||row.kind==='details_refresh'?`/admin/lessons/${row.input.revisionId}`:row.revision_id?`/admin/lessons/${row.revision_id}`:`/admin/lessons/creating/${row.id}`;
       return {id:row.id,kind:row.kind,status:row.status,label,active,href,finishedAt:row.completed_at?new Date(row.completed_at).toISOString():null};
     });
   });
 }
 
-export async function pilotSettings(pool:Pool,actor:string){return withContentActor(pool,actor,async client=>{await assertAdmin(client);const row=(await client.query('SELECT paused,prompt_template,path_template,page_two_template FROM ai_pilot_control')).rows[0];return {paused:!!row?.paused,promptTemplate:(row?.prompt_template??defaultPromptTemplate) as string,pathTemplate:(row?.path_template??defaultPathTemplate) as string,pageTwoTemplate:(row?.page_two_template??defaultPageTwoTemplate) as string};});}
-// A null value returns to the built-in template. 'image' draws the pages; 'details' writes the lesson details from them; 'path' plans a learning path.
-const templateColumns={image:['prompt_template',validatePromptTemplate],details:['details_template',validateDetailsTemplate],path:['path_template',validatePathTemplate],pageTwo:['page_two_template',validatePageTwoTemplate],safety:['safety_rules',validateSafetyRules]} as const;
-export async function setPromptTemplate(pool:Pool,actor:string,value:unknown,kind:keyof typeof templateColumns='image'){const [column,validate]=templateColumns[kind],template=value===null?null:validate(value);return withContentActor(pool,actor,async client=>{await assertAdmin(client);await client.query(`UPDATE ai_pilot_control SET ${column}=$1,updated_by=$2,updated_at=now()`,[template,actor]);});}
+export async function pilotSettings(pool:Pool,actor:string){return withContentActor(pool,actor,async client=>{await assertAdmin(client);const paused=!!(await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused,prompts=await currentPrompts(client);return {paused,promptTemplate:prompts.image,pathTemplate:prompts.path,pageTwoTemplate:prompts.pageTwo};});}
+// A null value returns to Rootnest's default.
+export async function setPromptTemplate(pool:Pool,actor:string,value:unknown,kind:PromptKind='image'){const setting=promptSettings[kind],template=value===null?null:setting.validate(value);return withContentActor(pool,actor,async client=>{await assertAdmin(client);await client.query(`UPDATE ai_pilot_control SET ${setting.column}=$1,updated_by=$2,updated_at=now()`,[template,actor]);});}
 
 export async function pilotOverview(pool:Pool,actor:string,config:AiConfig){
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
-    const control=(await client.query('SELECT paused,prompt_template,details_template,path_template,page_two_template,safety_rules,updated_at FROM ai_pilot_control')).rows[0];
+    const control=(await client.query('SELECT paused FROM ai_pilot_control')).rows[0],prompts=await currentPrompts(client);
     const spend=(await client.query(`SELECT coalesce(sum(coalesce(cost_usd,estimated_usd)),0)::float AS month FROM generation_attempt WHERE provider=$1 AND created_at>=date_trunc('month',now())`,[config.provider])).rows[0];
     const stats=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE status='ready_for_review')::int AS ready,count(*) FILTER (WHERE status='blocked')::int AS blocked,
       count(*) FILTER (WHERE status IN ('failed','budget_stopped'))::int AS failed,
@@ -98,7 +153,7 @@ export async function pilotOverview(pool:Pool,actor:string,config:AiConfig){
     const requests=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.total_cost_usd::float AS cost,g.created_at,g.completed_at,g.revision_id,g.path_revision_id,g.outcome,g.evaluation_rating,
       coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id)) AS title,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic
       FROM generation_request g ORDER BY g.created_at DESC LIMIT 50`)).rows;
-    return {paused:!!control?.paused,promptTemplate:(control?.prompt_template??defaultPromptTemplate) as string,detailsTemplate:(control?.details_template??defaultDetailsTemplate) as string,pathTemplate:(control?.path_template??defaultPathTemplate) as string,pageTwoTemplate:(control?.page_two_template??defaultPageTwoTemplate) as string,safetyRules:(control?.safety_rules??defaultSafetyRules) as string,monthSpend:Number(spend.month),stats,requests};
+    return {paused:!!control?.paused,prompts,monthSpend:Number(spend.month),stats,requests};
   });
 }
 

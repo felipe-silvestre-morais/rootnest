@@ -1,9 +1,10 @@
 import {refusedTopic,requestBlocked,sanitizePrompt} from '@/features/ai/sanitize';
 import {describe,expect,it} from 'vitest';
 import {readAiConfig,DEFAULT_PRICES} from '@/config/ai';
-import {validateGenerationInput,personalDataIn,defaultPromptTemplate,defaultDetailsTemplate,fillPrompt,fillPageTemplate,noDetails,validatePromptTemplate,validateDetailsTemplate,validatePathGenerationInput,validatePathTemplate,defaultPathTemplate,defaultPageTwoTemplate,validatePageTwoTemplate,validateUploadGenerationInput,validateSafetyRules} from '@/features/ai/input';
+import {validateGenerationInput,personalDataIn,defaultPromptTemplate,defaultDetailsTemplate,fillPrompt,fillPageTemplate,noDetails,validatePromptTemplate,validateDetailsTemplate,validatePathGenerationInput,validatePathTemplate,defaultPathTemplate,defaultPageTwoTemplate,validatePageTwoTemplate,validateUploadGenerationInput,validateSafetyRules,defaultCoverTemplate,defaultPageRules} from '@/features/ai/input';
+import {plannedPrompt} from '@/features/paths/document';
 import {costUsd,estimateImage,estimateText,noUsage} from '@/server/ai/pricing';
-import {DETAILS_SCHEMA,SAFETY_PROMPT,detailsSystem,detailsUser,imagePrompt,PATH_SCHEMA,pathSystem,pathUser,uploadSystem,type DetailsOutput,type PathOutput,type UploadOutput} from '@/server/ai/prompts';
+import {COVER_RULE,DETAILS_SCHEMA,SAFETY_PROMPT,coverPrompt,detailsSystem,detailsUser,editPrompt,imagePrompt,PATH_SCHEMA,pathSystem,pathUser,uploadSystem,type DetailsOutput,type PathOutput,type UploadOutput} from '@/server/ai/prompts';
 import {splitAnswer} from '@/features/catalogue/answers';
 import {normaliseOutline,outlineText,OutlineError} from '@/server/ai/outline';
 import {normaliseDetails,normaliseUpload,DetailsError,lengthNotes} from '@/server/ai/details';
@@ -80,7 +81,7 @@ describe('prompts and schemas',()=>{
   });
   it('draws each page from the creator’s request and tells two pages apart',()=>{
     const first=imagePrompt({...input,brief:'A rainbow map of the world'},1),second=imagePrompt({...input,brief:'A rainbow map of the world'},2);
-    expect(first).toContain('A rainbow map of the world');expect(first).toContain('page 1 of 2');expect(first).toMatch(/introduce and teach/);expect(first).toMatch(/No logos, website addresses/);
+    expect(first).toContain('A rainbow map of the world');expect(first).not.toMatch(/page \d of \d/);expect(first).toMatch(/Never write a page number/);expect(first).toMatch(/introduce and teach/);expect(first).toMatch(/No logos, website addresses/);
     expect(second).toMatch(/practise or extend/);expect(second).not.toMatch(/reviewer/i);
   });
   it('sends the details template with the lesson facts fenced as data',()=>{
@@ -177,7 +178,7 @@ describe('new lesson requests',()=>{
   });
   it('draws an explain lesson without exercises, and one page when none is chosen',()=>{
     const page=imagePrompt({...open,activityStyle:'explain',ageMin:3,ageMax:13},1);
-    expect(page).toMatch(/only explains/);expect(page).toContain('aged 3–13');expect(page).toContain('page 1 of 1');
+    expect(page).toMatch(/only explains/);expect(page).toContain('aged 3–13');expect(page).toContain('never to write on the page');expect(page).not.toContain('page 1 of 1');
   });
 });
 
@@ -185,7 +186,7 @@ describe('prompt template',()=>{
   const values={subject:'Geography',topic:'Rivers',ageMin:'6',ageMax:'9',difficulty:'developing',lessonType:'Explain',paperSize:'A4',orientation:'portrait',prompt:'Why is {topic} wet?'};
   it('merges the choices once, leaving braces in the prompt alone',()=>{
     const merged=fillPrompt(`${defaultPromptTemplate} {prompt}`,values);
-    expect(merged).toContain('about Rivers, Geography, for children aged 6 to 9 in A4 portrait');expect(merged).toContain('Why is {topic} wet?');
+    expect(merged).toContain('about Rivers (Geography), in A4 portrait orientation, for children aged 6 to 9');expect(merged).toContain('Why is {topic} wet?');
   });
   it('adds a lesson description at the end when the page template has no {prompt}, and nothing when there is none',()=>{
     expect(fillPageTemplate(defaultPromptTemplate,values).endsWith('\n\nAbout this lesson:\nWhy is {topic} wet?')).toBe(true);
@@ -302,7 +303,7 @@ describe('AI learning path planning',()=>{
     expect(PATH_SCHEMA.required).toEqual(['safety','title','summary','goal','prerequisites','tags','lessons']);
     expect((PATH_SCHEMA.properties.lessons as {items:{required:string[]}}).items.required).toEqual(['title','description','lessonType','difficulty','paperSize','orientation','pages','pageOneCovers','pageTwoActivity','pageTwoIdea']);
     expect(pathSystem()).toContain('For page 2, prefer hands-on');expect(pathSystem()).toContain('If hands-on does not suit the topic, use quiz');
-    expect(pathSystem()).toContain('the last lesson is a quiz: a short recap of the whole path');
+    expect(pathSystem()).toContain('the last lesson is a quiz: a short recap of the whole path');expect(pathSystem()).toContain('one main idea through 5–7 points');
   });
   it('trims the plan to path limits and notes lengths outside the guide',()=>{
     const ten='one two three four five six seven eight nine ten';
@@ -318,7 +319,7 @@ describe('AI learning path planning',()=>{
     expect(outline.lessons[0]).toMatchObject({pageCount:2,pageOne:'Counting one to five on fingers\nFive ducks in a row to count\nThe number five written large',pageTwoActivity:'hands-on',pageTwoIdea:ten});
     expect(outline.lessons[1]).toMatchObject({pageCount:1,pageOne:'',pageTwoActivity:null,pageTwoIdea:''});
     expect(outline.path.tags).toEqual(['numbers','counting']);
-    expect(outline.notes).toEqual(['Path title is 1 words (aim for 4–10).','Before you begin: 0 (aim for 1–4).','Tags: 2 (aim for 3–6).','Lessons: 2 (asked for 4).','Lesson 2 description is 2 words (aim for 30–60).','Lesson 2 page 1 covers 0 ideas (aim for 3–7).','Last lesson is Hands-on play, not a recap quiz.']);
+    expect(outline.notes).toEqual(['Path title is 1 words (aim for 4–10).','Before you begin: 0 (aim for 1–4).','Tags: 2 (aim for 3–6).','Lessons: 2 (asked for 4).','Lesson 1 page 1 covers 3 ideas (aim for 5–7).','Lesson 2 description is 2 words (aim for 30–60).','Lesson 2 page 1 covers 0 ideas (aim for 5–7).','Last lesson is Hands-on play, not a recap quiz.']);
     expect(outlineText(outline)).toContain('Counting to ten with toys');
     expect(()=>normaliseOutline({...output,lessons:[]},pathInput)).toThrow(OutlineError);
     expect(()=>normaliseOutline({...output,title:' '},pathInput)).toThrow('The learning path had no title.');
@@ -345,5 +346,35 @@ describe('lesson from uploaded pages',()=>{
     expect(normaliseUpload(output({subjectId:'Science',topic:'Earthquakes'}),input,subjects)).toMatchObject({subjectId:'science',newTopic:'Earthquakes'});
     expect(normaliseUpload(output({ageMin:1,ageMax:40,difficulty:'hard',lessonType:'dance'}),input,subjects).details.lesson).toMatchObject({ageMin:3,ageMax:13,difficulty:'introductory',activityType:'explain-practise'});
     expect(()=>normaliseUpload(output({subjectId:'history'}),input,subjects)).toThrow(DetailsError);
+  });
+});
+
+describe('editable prompt rules',()=>{
+  it('uses the rules each request kept, and the defaults for older requests',()=>{
+    const lesson={topicId:'',ageMin:6,ageMax:9,goal:'Seeds',activityStyle:'explain-practise' as const,notes:''};
+    expect(imagePrompt(lesson,1)).toContain('Never write a page number');
+    const own=imagePrompt({...lesson,rules:{page:'- Draw big and bold.'}},1);expect(own).toContain('- Draw big and bold.');expect(own).not.toContain('Never write a page number');
+    expect(detailsSystem(undefined,{writing:'- Write like a poet.',narration:'- Hum a tune.'})).toMatch(/Write like a poet[\s\S]*Hum a tune/);
+    expect(uploadSystem()).toContain('Choose the subject id and lesson type only from the lists given');
+    expect(pathSystem(undefined,{path:'- Plan three steps.'})).toContain('- Plan three steps.');
+    const edit={kind:'page_edit' as const,revisionId:'',page:2,assetId:'',goal:'Make the sun yellow',notes:'' as const,topicId:'',ageMin:5,ageMax:7,paperSize:'A4' as const,orientation:'portrait' as const};
+    expect(editPrompt(edit)).toContain('page 2 of a printable A4 portrait');
+    const custom=editPrompt({...edit,brief:'Change only what is asked.',rules:{page:'- Keep it tidy.'}});
+    expect(custom).toContain('Change only what is asked.');expect(custom).toContain('<<CHANGE>>\nMake the sun yellow\n<<END CHANGE>>\n- Keep it tidy.');
+  });
+  it('draws a path cover with no words, whatever the cover prompt says',()=>{
+    const prompt=coverPrompt('A cosy forest scene.');
+    expect(prompt.startsWith(SAFETY_PROMPT)).toBe(true);expect(prompt).toContain('A cosy forest scene.');expect(prompt.endsWith(COVER_RULE)).toBe(true);
+  });
+  it('asks for a compact header and a grid of teaching panels, with no lesson number or path name',()=>{
+    expect(validatePromptTemplate(defaultPromptTemplate)).toBe(defaultPromptTemplate);
+    expect(defaultPromptTemplate).toContain('no more than one tenth of the page');expect(defaultPromptTemplate).toContain('5–7 panels');expect(defaultPromptTemplate).toContain('labels and arrows pointing at the picture');
+    expect(defaultPageRules).toContain('("Lesson 3", "3 of 8")');
+    const prompt=plannedPrompt({title:'Dinosaur shapes',description:'How dinosaurs are grouped.',earlier:['What is a dinosaur?']});
+    expect(prompt).not.toMatch(/lesson \d|learning path/i);expect(prompt).toContain('What is a dinosaur?');
+  });
+  it('keeps the cover about the topic, not a parent and child learning',()=>{
+    expect(defaultCoverTemplate).not.toMatch(/with a parent|the child can|friendly characters/);
+    expect(defaultCoverTemplate).toContain('Do not show a parent, a child');expect(COVER_RULE).toContain('not what it shows');
   });
 });

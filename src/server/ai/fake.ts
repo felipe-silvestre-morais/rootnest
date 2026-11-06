@@ -8,7 +8,7 @@ const fakeNarration=(about:string)=>[`[warmly] Hello there! Today we are going t
   ...Array.from({length:6},(_,i)=>`[curious] Here is idea number ${i+1}. ${about[0].toUpperCase()}${about.slice(1)} are all around us, at home, at school and outside. Can you think of one you saw today? [pause] Well done, that is a great example. Every time you spot one, say its name out loud and tell your grown-up why it fits.`),
   `[excited] Now let's go on a hunt for one more example of ${about} around you. [softly] Take your time, there is no rush at all. [cheerfully] You did a WONDERFUL job today. Goodbye for now!`].join(' ');
 // Deterministic offline provider for development and tests. Markers in request notes drive
-// each pipeline path: fake:unsafe, fake:refuse, fake:error, fake:edit-error.
+// each pipeline path: fake:unsafe, fake:refuse, fake:error, fake:edit-error, fake:cover-error.
 export function createFakeProvider():AiProvider{
   let failures=0;
   const trace=(prompt:string,out=0)=>({requestId:`fake-${Math.random().toString(36).slice(2,10)}`,latencyMs:5,usageReported:true,usage:{...noUsage(),textIn:tokensFor(prompt),textOut:out}});
@@ -63,7 +63,7 @@ Tip: ask your child to teach the idea back to you tomorrow.`,
           prerequisites:[`Sit with a parent for ten minutes to look at a picture and talk about ${about}`,'Have crayons or pencils, paper and a few safe objects from around the home ready'],
           tags:[about,String(path.subject).toLowerCase(),'step by step','learning together'],
           lessons:Array.from({length:Number(path.lessonCount)||5},(_,i)=>{const n=Number(path.lessonCount)||5,last=n>1&&i===n-1,two=!last&&i%3!==1;
-          const pages={pages:two?2:1,pageOneCovers:[`What ${about} is, with a big labelled picture`,`Where we see ${about} at home and outside`,`Three simple examples to point at and name`],pageTwoActivity:two?(i===0?'hands-on':'quiz'):'none',pageTwoIdea:two?(i===0?`Build a small model of ${about} with blocks or paper and talk about each part you made.`:`Answer four picture questions about ${about} by circling the right picture for each one.`):''};
+          const pages={pages:two?2:1,pageOneCovers:[`What ${about} is, with a big labelled picture`,`Where we see ${about} at home and outside`,`Three simple examples to point at and name`,`One surprising fact about ${about}`,`A friendly question to talk about together`],pageTwoActivity:two?(i===0?'hands-on':'quiz'):'none',pageTwoIdea:two?(i===0?`Build a small model of ${about} with blocks or paper and talk about each part you made.`:`Answer four picture questions about ${about} by circling the right picture for each one.`):''};
           return last?{...pages,title:`${about[0].toUpperCase()}${about.slice(1)}: what we learned quiz`,lessonType:'quiz',difficulty:'developing',paperSize:'A4',orientation:'portrait',
             description:`A short recap of everything your child learned about ${about} on this path, with a friendly picture of each idea. Then your child answers a few quick questions and points to the right pictures, so you can see what they remember and what to revisit together.`}:{...pages,title:`${about[0].toUpperCase()}${about.slice(1)}: ${steps[i%steps.length]} together`,lessonType:i%3===1?'explain':i%3===2?'hands-on':'explain-practise',difficulty:i<n/2?'introductory':'developing',paperSize:'A4',orientation:i%3===2?'landscape':'portrait',
             description:`Your child explores ${about} through ${steps[i%steps.length]}. The page shows a large friendly picture with clear labels and one short activity. Together you talk about what you see, try the activity with safe things from home, and say one thing your child learned today.`};})};
@@ -73,6 +73,7 @@ Tip: ask your child to teach the idea back to you tomorrow.`,
     },
     async image(call){
       if(call.prompt.includes('fake:error')&&failures++<1) throw new ProviderError('Rate limited.',true,false,'fake-error',429);
+      if(call.prompt.includes('fake:cover-error')) throw new ProviderError('The provider could not draw this picture.',false,false,'fake-error',400);
       const [width,height]=call.size==='1536x1024'?[768,512]:[512,768];
       const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#fffaf0"/><rect x="40" y="40" width="${width-80}" height="70" rx="16" fill="#4057d6"/><circle cx="${width/2}" cy="${height/2}" r="${Math.min(width,height)/5}" fill="none" stroke="#e99c68" stroke-width="14"/><rect x="60" y="${height-170}" width="${width-120}" height="110" rx="12" fill="none" stroke="#2b304b" stroke-width="4" stroke-dasharray="12 10"/></svg>`;
       const bytes=await sharp(Buffer.from(svg)).png().toBuffer();

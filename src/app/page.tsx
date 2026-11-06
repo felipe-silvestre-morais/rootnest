@@ -5,14 +5,17 @@ import { myPlan } from "@/server/plans/service";
 import { dayKey } from "@/features/plans/calendar";
 import { getPool } from "@/server/db/client";
 import { ContinueCard } from "@/components/plans/continue-card";
-import { searchCatalogue } from "@/server/catalogue/service";
-import { browsePaths } from "@/server/paths/service";
-import { noFilters } from "@/features/catalogue/filters";
+import { publishedLesson } from "@/server/catalogue/service";
+import { browsePaths, publicPath } from "@/server/paths/service";
+import { lessonPath } from "@/features/catalogue/filters";
+import { landingLessonId, landingPathId } from "@/config/landing";
 
-// The first cards Explore would show anyone, so the landing page matches what parents find next.
+// The real lesson in the landing photos and a real learning path; any path Explore would show stands in if that one is gone.
 async function Landing() {
-  const pool = getPool(), [results, paths] = await Promise.all([searchCatalogue(pool, noFilters), browsePaths(pool, {})]);
-  return <LandingPage lessons={results.lessons.slice(0, 3)} path={paths[0] ?? null} />;
+  const pool = getPool(), [found, chosenPath] = await Promise.all([publishedLesson(pool, landingLessonId), publicPath(pool, landingPathId)]);
+  const path = chosenPath ?? (await browsePaths(pool, {}))[0] ?? null, l = found?.lesson;
+  const lesson = l ? { revisionId: l.id, href: lessonPath(l.title, l.lesson_id), title: l.title, description: l.description, subject: l.subject, ageMin: l.age_min, ageMax: l.age_max, minutes: l.minutes, pages: found.pages.length, guidance: l.parent_guidance ?? "", answers: l.answers ?? [] } : null;
+  return <LandingPage lesson={lesson} path={path} />;
 }
 
 export const dynamic = "force-dynamic";

@@ -968,7 +968,9 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
   .review-chevron { grid-column:2; grid-row:1; }
   .review-decision-body dl > div { grid-template-columns:1fr; gap:2px; }
 }
-.confirm-dialog { width:min(100% - 32px,460px); }.confirm-message { color:var(--muted); line-height:1.6; }.confirm-actions { justify-content:flex-end; margin-top:4px; }
+.confirm-dialog { width:min(100% - 32px,460px); }.confirm-dialog:has(.confirm-actions > :nth-child(3)) { width:min(100% - 32px,640px); }
+.confirm-details-title { margin-bottom:4px; color:var(--ink); font-weight:600; }.confirm-details { margin:0 0 12px; padding-left:22px; list-style:disc; color:var(--muted); line-height:1.55; }.confirm-details li+li { margin-top:4px; }
+.studio-shelf > .form-notice { margin-bottom:18px; }.confirm-message { color:var(--muted); line-height:1.6; }.confirm-actions { justify-content:flex-end; margin-top:4px; }
 @media(max-width:560px){.confirm-actions { flex-direction:column-reverse; }.confirm-actions .button { width:100%; }}
 /* A reset elsewhere drops the browser's centring of modal dialogs; put it back for every Rootnest dialog. */
 dialog.plan-dialog:modal { margin:auto; inset:0; }
@@ -1086,3 +1088,86 @@ dialog.plan-dialog:modal { margin:auto; inset:0; }
 @media (prefers-reduced-motion:no-preference){ .ai-activity-spark { animation:creating-twinkle 1.6s ease-in-out infinite; }.ai-activity-notice { animation:ai-notice-in .25s ease-out; } }
 @keyframes ai-notice-in { from { transform:translateY(8px); opacity:0; } to { transform:none; opacity:1; } }
 @media (max-width:640px){ .ai-activity { right:16px; left:16px; bottom:16px; width:auto; justify-items:stretch; } .ai-activity-chip { justify-content:center; } }
+
+/* Explore: Lessons, All and Learning paths. Path cards carry a "Learning path" badge so they read apart from lessons. */
+.resource-switch:has(> :nth-child(3)) { grid-template-columns:.7fr 1fr 1fr; width:min(100%,860px); }
+@media (max-width:560px){ .resource-switch:has(> :nth-child(3)) a { flex-direction:column; gap:4px; min-height:76px; padding-inline:6px; font-size:15px; }.resource-switch:has(> :nth-child(3)) svg { width:20px; height:20px; } }
+.path-stack-count { display:inline-flex; align-items:center; gap:6px; }
+.path-cover-art { position:relative; padding:0; min-height:220px; background:#eae4ff; overflow:hidden; }
+.path-cover-image { display:block; width:100%; height:220px; object-fit:cover; }
+.path-card.has-cover .card-ribbons { z-index:1; }
+.path-cover-art .card-ribbons span,.path-cover-art .card-ribbon { font-family:"DM Sans Variable","Trebuchet MS",sans-serif; font-size:12px; max-width:none; line-height:1.3; }
+.path-cover-art .path-stack-count { z-index:1; font-size:14px; line-height:1.4; max-width:none; white-space:nowrap; }
+/* The path page with a cover: the title and actions on the left; the whole cover, then where the path leads, on the right.
+   On a phone the cover comes first. */
+.path-hero.has-cover { grid-template-areas:"copy cover" "copy goal"; grid-template-rows:auto 1fr; row-gap:22px; }
+.path-hero.has-cover .path-hero-copy { grid-area:copy; }.path-hero.has-cover .path-detail-cover { grid-area:cover; }.path-hero.has-cover .path-goal { grid-area:goal; }
+.path-detail-cover { border-radius:26px; overflow:hidden; background:#eae4ff; box-shadow:0 14px 30px -18px rgba(43,48,75,.45); }
+.path-detail-cover img { display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
+@media(max-width:600px){ .path-hero.has-cover { grid-template-areas:"cover" "copy" "goal"; grid-template-rows:auto; } .path-detail-cover { border-radius:20px; } }
+/* The path editor's cover picture. */
+.path-cover-layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:28px; align-items:start; margin-top:12px; }
+.path-cover-editor .path-cover-frame { position:relative; display:grid; place-items:center; width:100%; aspect-ratio:3/2; border-radius:18px; background:#f4f1fc; border:1px dashed #c9c0e3; overflow:hidden; }
+.path-cover-side { display:flex; flex-direction:column; gap:14px; min-width:0; }.path-cover-side > .field-help { margin:0; }
+.path-cover-side > .button-row { flex-direction:column; align-items:stretch; gap:10px; }.path-cover-side > .button-row .button { justify-content:flex-start; }
+.path-cover-side .path-cover-ask .button-row { flex-direction:row; flex-wrap:wrap; }
+/* The same crop as a path card: its picture area is about 380 by 220. */
+.path-cover-card-preview { position:relative; width:min(100%,300px); aspect-ratio:380/220; border-radius:16px; overflow:hidden; background:#eae4ff; }
+.path-cover-card-preview img { width:100%; height:100%; object-fit:cover; display:block; }
+.path-cover-card-preview span { position:absolute; left:10px; bottom:10px; padding:3px 10px; border-radius:99px; background:#fff; color:#25338f; font-size:12px; font-weight:600; }
+@media(max-width:760px){ .path-cover-layout { grid-template-columns:1fr; gap:18px; } .path-cover-card-preview { display:none; } .path-cover-side > .button-row { flex-direction:row; flex-wrap:wrap; } }
+.path-cover-frame img { width:100%; height:100%; object-fit:cover; }.path-cover-frame p { max-width:30ch; padding:20px; color:var(--muted); text-align:center; font-size:14px; }
+.path-cover-working { position:absolute; left:12px; bottom:12px; display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:99px; background:#2b304b; color:#fff; font-size:13px; }
+.path-cover-ask { max-width:560px; }
+/* The AI pilot: tabs, and the prompts with their list beside them. */
+.ai-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-block:8px 24px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+.ai-tabs a { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:10px 16px; border:1px solid #d7d1e5; border-radius:13px; background:#fff; color:var(--ink); font-size:14px; font-weight:600; }
+.ai-tabs a[aria-current] { background:#eae4ff; border-color:#9d8fc2; color:#584581; }
+.ai-pilot > .ai-create-actions { justify-content:flex-start; margin:0 0 22px; }
+.ai-prompts { display:grid; grid-template-columns:250px minmax(0,1fr); gap:24px; align-items:start; }
+.ai-prompt-nav { position:sticky; top:90px; display:grid; gap:18px; padding:16px; border:1px solid var(--line); border-radius:18px; background:#fff; }
+.ai-prompt-nav h2 { margin:0 0 6px; font-size:13px; color:var(--muted); font-family:inherit; font-weight:700; }
+.ai-prompt-nav ul { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.ai-prompt-nav a { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; padding:8px 10px; border-radius:10px; color:var(--ink); font-size:14px; }
+.ai-prompt-nav a:hover { background:#f4f1fc; }.ai-prompt-nav a[aria-current] { background:#eae4ff; color:#584581; font-weight:650; }
+.ai-prompt-edited { padding:1px 8px; border-radius:99px; background:#fff1c7; color:#7a5a00; font-size:11px; font-weight:650; white-space:nowrap; }
+.ai-prompt .ai-status-heading h2 { margin:0; }
+.ai-prompt textarea { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:13px; line-height:1.55; }
+.ai-prompt-sent { margin-top:22px; border-top:1px solid var(--line); padding-top:14px; }
+.ai-prompt-sent summary { cursor:pointer; font-weight:650; min-height:32px; }
+.ai-prompt-sent h3 { margin:16px 0 6px; font-size:14px; }
+.ai-prompt-sent pre { max-height:340px; overflow:auto; margin:0; padding:12px 14px; border-radius:12px; background:#f7f6fb; border:1px solid var(--line); font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:860px){ .ai-prompts { grid-template-columns:1fr; }.ai-prompt-nav { position:static; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); } }
+
+/* Learning path cards (6 November 2026): a dark card, the size of a lesson card, whose picture ends in a dotted route with
+   one stop per lesson and a flag, so a path never reads as one more lesson. */
+.path-card.journey-card { --trail-bg:#262b4a; --trail-art:#343a68; --trail-ink:#f4f3ff; --trail-soft:#c4c7e6; --trail-accent:#ffd166; }
+.path-card.journey-card.is-community { --trail-bg:#1d4a3d; --trail-art:#28604f; --trail-soft:#bfe3d3; }
+.path-card.journey-card:is(.is-rootnest,.is-community,.is-favourite) { border:0; border-radius:22px; color:var(--trail-ink); background:var(--trail-bg); box-shadow:0 18px 32px -22px #1b1f3a; }
+.path-card.journey-card.is-favourite { box-shadow:0 0 0 3px #f2c14e,0 18px 32px -20px #c99a1f; }
+.path-card.journey-card:is(.is-rootnest,.is-community):hover,.path-card.journey-card:is(.is-rootnest,.is-community):focus-within { box-shadow:0 24px 42px -20px #1b1f3a; }
+.journey-card-art { position:relative; flex:none; height:226px; display:flex; align-items:flex-start; justify-content:center; background:var(--trail-art); overflow:hidden; }
+.journey-card-art.is-cover .path-cover-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.journey-card-art.is-stack .path-stack-pages { height:100%; }
+.journey-card-art.is-stack .path-stack-page { top:30px; width:104px; border-color:#fff; box-shadow:0 16px 28px -12px #0b0e26; }
+.journey-card-art .card-ribbons span,.journey-card-art .card-ribbon { font-family:"DM Sans Variable","Trebuchet MS",sans-serif; font-size:12px; max-width:none; line-height:1.3; }
+/* The route sits on a band that fades from the picture into the card. */
+.journey-route { position:absolute; z-index:2; left:0; right:0; bottom:0; width:100%; height:auto; padding:22px 6px 4px; background:linear-gradient(180deg,transparent,var(--trail-bg) 58%); overflow:visible; }
+.journey-route > path { fill:none; stroke:var(--trail-accent); stroke-width:2.5; stroke-dasharray:5 5; stroke-linecap:round; }
+.journey-route circle { fill:var(--trail-accent); stroke:var(--trail-bg); stroke-width:2.5; }
+.journey-route text { fill:#262b4a; font-family:var(--font-display); font-size:10.5px; font-weight:800; text-anchor:middle; }
+.journey-route .journey-goal { fill:#fff; }
+.journey-route > svg { color:#262b4a; }
+.journey-card-body { position:relative; flex:1; display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px 22px 20px; }
+.journey-card-kind { display:flex; align-items:center; gap:8px; margin:0; color:var(--trail-accent); font-size:14px; font-weight:750; }
+.journey-card-kind span { padding:1px 9px; border-radius:99px; background:#ffffff1f; color:var(--trail-ink); font-weight:650; font-size:13px; }
+.path-card.journey-card h2 { margin:0; font-size:22px; line-height:1.2; }
+.path-card.journey-card h2 a { display:flex; justify-content:space-between; gap:12px; color:var(--trail-ink); text-decoration:none; }
+.path-card.journey-card h2 a:hover { color:#fff; text-decoration:underline; text-underline-offset:4px; }
+.path-card.journey-card h2 svg { flex:none; margin-top:3px; color:var(--trail-accent); }
+.path-card.journey-card:has(a:focus-visible) { outline:3px solid var(--trail-accent); outline-offset:4px; }
+.journey-card-summary { margin:0; color:var(--trail-soft); font-size:15px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.journey-card-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:auto; padding-top:12px; border-top:1px solid #ffffff22; color:var(--trail-soft); font-size:13px; font-weight:600; }
+.path-card.journey-card:has(.card-corner) .journey-card-foot { padding-right:56px; }
+@media (max-width:600px){ .journey-card-art { height:200px; } }
+@media (prefers-reduced-motion: reduce) { .path-card.journey-card:hover { transform:none; } }

@@ -2,14 +2,14 @@ import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createPool} from '@/server/db/connection';
 import {createObjectStore} from '@/server/media/store';
-import {cleanupMedia} from '@/server/media/service';
+import {cleanupMedia,deleteAsset} from '@/server/media/service';
 import {withContentActor} from '@/server/db/content-context';
 import {readAiConfig} from '@/config/ai';
 import {createFakeProvider} from '@/server/ai/fake';
 import {runQueuedRequests} from '@/server/ai/worker';
-import {SAFETY_PROMPT} from '@/server/ai/prompts';
-import {createGenerationRequest,getGenerationRequest,pilotOverview,setPromptTemplate} from '@/server/ai/service';
-import {decidePath,generatePlannedLesson,getAdminPath,getPlannedLesson,publishPath,publishWaitingPaths,savePath,stopWaitingPath} from '@/server/paths/service';
+import {COVER_RULE,SAFETY_PROMPT} from '@/server/ai/prompts';
+import {createCoverRequest,createGenerationRequest,getGenerationRequest,pilotOverview,setPromptTemplate} from '@/server/ai/service';
+import {decidePath,duplicatePath,generatePlannedLesson,getAdminPath,getPlannedLesson,pathCoverKey,publishPath,publishWaitingPaths,savePath,setPathCover,stopWaitingPath} from '@/server/paths/service';
 import {approveForTest} from './editorial-helpers';
 
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
@@ -51,7 +51,7 @@ describe('AI-first learning paths',()=>{
     expect(await runQueuedRequests(ctx(),1)).toBe(1);
     const {request:done,attempts}=await trace(id);
     expect(done.kind).toBe('path');expect(done.status).toBe('ready_for_review');expect(done.outcome).toMatch(/4 planned lessons/);
-    expect(attempts.map(a=>a.stage)).toEqual(['input_moderation','path_outline','outline_moderation']);
+    expect(attempts.map(a=>a.stage)).toEqual(['input_moderation','path_outline','outline_moderation','cover_image','image_moderation']);
     const outline=attempts[1];
     expect(outline.system_prompt).toContain(SAFETY_PROMPT);expect(outline.user_prompt).toContain('Plan 4 lessons on Shapes for ages 5–8. Keep it cosy.');expect(outline.user_prompt).toContain('From spotting circles');expect(outline.user_prompt).toContain('Return exactly 4 lessons');
     const path=await getAdminPath(pool,admin,done.path_revision_id);
@@ -63,12 +63,50 @@ describe('AI-first learning paths',()=>{
     expect(path.planned.map(item=>item.activityStyle)).toEqual(['explain-practise','explain','hands-on','quiz']);
     // It also plans the pages: page 2 activities prefer hands-on, then a quiz; explain lessons and the recap quiz have one page.
     expect(path.planned.map(item=>[item.pageCount,item.pageTwoActivity])).toEqual([[2,'hands-on'],[1,null],[2,'quiz'],[1,null]]);
-    expect(path.planned[0].pageOne.split('\n')).toHaveLength(3);expect(path.planned[0].pageTwoIdea).toMatch(/^Build a small model/);
+    expect(path.planned[0].pageOne.split('\n')).toHaveLength(5);expect(path.planned[0].pageTwoIdea).toMatch(/^Build a small model/);
     expect(outline.system_prompt).toContain('For page 2, prefer hands-on');
     expect(path.planned[2]).toMatchObject({orientation:'landscape',paperSize:'A4'});expect(path.planned[3]).toMatchObject({difficulty:'developing',description:expect.stringMatching(/recap/)});
     expect(done.checkpoint.outline.notes).toEqual([]);
+    // Each lesson is planned to teach one idea through 5–7 points.
+    expect(outline.system_prompt).toContain('one main idea through 5–7 points');
+    // The cover is drawn last, from the cover prompt and the plan, with no words in it, and set on the path.
+    const cover=attempts[3];
+    expect(path.cover.assetId).toBe(done.checkpoint.coverAssetId);expect(cover.user_prompt).toContain(path.document.title);expect(cover.user_prompt).toContain(COVER_RULE);expect(cover.parameters.size).toBe('1536x1024');expect(cover.asset_id).toBe(path.cover.assetId);
     const overview=await pilotOverview(pool,admin,config);
-    expect(overview.requests.find(item=>item.id===id)).toMatchObject({kind:'path',title:path.document.title});expect(overview.pathTemplate).toContain('Keep it cosy');
+    expect(overview.requests.find(item=>item.id===id)).toMatchObject({kind:'path',title:path.document.title});expect(overview.prompts.path).toContain('Keep it cosy');
+  });
+
+  it('keeps a path whose cover could not be drawn, and says so',async()=>{
+    const {id}=await pathRequest('Shapes fake:cover-error',2);await runQueuedRequests(ctx(),1);
+    const {request}=await trace(id);
+    expect(request.status).toBe('ready_for_review');expect(request.outcome).toMatch(/cover could not be drawn/);
+    expect((await getAdminPath(pool,admin,request.path_revision_id)).cover.assetId).toBeNull();
+  });
+
+  it('makes a new cover on request, lets an admin remove or reuse one, and keeps covers private to readers of the path',async()=>{
+    const {id}=await pathRequest('Shapes on a walk',2);await runQueuedRequests(ctx(),1);
+    const revisionId=(await trace(id)).request.path_revision_id as string,first=(await getAdminPath(pool,admin,revisionId)).cover.assetId!;
+    await expect(createCoverRequest(pool,parent,config,revisionId,{})).rejects.toMatchObject({status:403});
+    const {id:coverId}=await createCoverRequest(pool,admin,config,revisionId,{notes:'A sunny park'});
+    await expect(createCoverRequest(pool,admin,config,revisionId,{})).rejects.toMatchObject({status:409});
+    expect(await runQueuedRequests(ctx(),1)).toBe(1);
+    const {request,attempts}=await trace(coverId);
+    expect(request).toMatchObject({kind:'path_cover',status:'ready_for_review',path_revision_id:revisionId});
+    expect(attempts.map(a=>a.stage)).toEqual(['input_moderation','cover_image','image_moderation']);expect(attempts[1].user_prompt).toContain('A sunny park');
+    const path=await getAdminPath(pool,admin,revisionId);
+    expect(path.cover.assetId).not.toBe(first);expect(path.cover.request).toMatchObject({id:coverId,status:'ready_for_review'});
+    // A draft's cover is only for those who may read the draft.
+    expect(await pathCoverKey(pool,admin,revisionId,'preview')).toMatch(/preview/);
+    await expect(pathCoverKey(pool,parent,revisionId,'preview')).rejects.toMatchObject({status:404});
+    await expect(pathCoverKey(pool,null,revisionId,'original')).rejects.toMatchObject({status:404});
+    // A cover in use stays in the media library; removing it from the path keeps the picture.
+    await expect(deleteAsset(pool,admin,path.cover.assetId!)).rejects.toMatchObject({status:409});
+    await setPathCover(pool,admin,revisionId,null);expect((await getAdminPath(pool,admin,revisionId)).cover.assetId).toBeNull();
+    await setPathCover(pool,admin,revisionId,first);
+    // The cover does not change the editor's version, so an editor open on the path can still save.
+    expect((await getAdminPath(pool,admin,revisionId)).editVersion).toBe(0);
+    await expect(setPathCover(pool,parent,revisionId,null)).rejects.toMatchObject({status:403});
+    const copy=await duplicatePath(pool,admin,revisionId);expect((await getAdminPath(pool,admin,copy.revisionId)).cover.assetId).toBe(first);
   });
 
   it('generates a planned lesson with the lesson flow; publishing adds published lessons and stops on the rest',async()=>{
@@ -83,8 +121,8 @@ describe('AI-first learning paths',()=>{
     const lesson=await generatePlannedLesson(pool,admin,config,first.id);
     const queued=(await trace(lesson.id)).request.input;
     expect(queued).toMatchObject({topicId,ageMin:5,ageMax:8,activityStyle:'explain-practise',difficulty:'introductory',paperSize:'A4',orientation:'portrait',pageCount:2,pageOne:first.pageOne,pageTwo:{activity:'hands-on',idea:first.pageTwoIdea}});
-    expect(queued.pageTwoBrief).toContain(`Activity: Hands-on: ${first.pageTwoIdea}`);expect(queued.pageTwoBrief).toContain('This is lesson 1 of 3 in the learning path');
-    expect(queued.plannedLessonId).toBeUndefined();expect(queued.goal).toContain(first.description);expect(queued.goal).toContain('This is lesson 1 of 3 in the learning path');
+    expect(queued.pageTwoBrief).toContain(`Activity: Hands-on: ${first.pageTwoIdea}`);expect(queued.pageTwoBrief).not.toMatch(/lesson 1 of|learning path/i);
+    expect(queued.plannedLessonId).toBeUndefined();expect(queued.goal).toContain(first.description);expect(queued.goal).not.toMatch(/lesson 1 of|learning path/i);
     await expect(generatePlannedLesson(pool,admin,config,first.id)).rejects.toMatchObject({status:409,message:'This lesson is already being created.'});
     path=await getAdminPath(pool,admin,revisionId);expect(path.planned[0]).toMatchObject({requestId:lesson.id,requestStatus:'queued',draftRevisionId:null});
     await runQueuedRequests(ctx(),1);
@@ -118,6 +156,11 @@ describe('AI-first learning paths',()=>{
     path=await getAdminPath(pool,admin,revisionId);
     expect(path).toMatchObject({status:'approved',visibility:'public',planned:[],document:{revisionIds:[draft]}});
     expect(path.events[0]).toMatchObject({action:'publish'});
+    // A published path's cover is public and changes in place, noted with the other changes.
+    const cover=path.cover.assetId!;expect(await pathCoverKey(pool,null,revisionId,'preview')).toMatch(/preview/);
+    await setPathCover(pool,admin,revisionId,null);path=await getAdminPath(pool,admin,revisionId);
+    expect(path.cover.assetId).toBeNull();expect(path.changes?.[0]?.fields).toEqual(['cover image']);
+    await setPathCover(pool,admin,revisionId,cover);
     await decidePath(pool,admin,revisionId,{action:'unpublish'});
     expect((await getAdminPath(pool,admin,revisionId))).toMatchObject({status:'approved',visibility:'private'});
   });

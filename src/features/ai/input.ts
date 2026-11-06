@@ -19,19 +19,23 @@ export const pageTwoText=(page:PageTwo)=>`${pageTwoActivities[page.activity]}: $
 // goal holds the creator's prompt. Without a pageCount the lesson has one page; older requests have no difficulty.
 // pageOne says what page 1 covers; a two-page lesson has pageTwo, drawn from pageTwoBrief (the page 2 template).
 // detailsBrief is the lesson-details template merged at request time, like brief.
-export type GenerationInput={kind?:'lesson';topicId:string;ageMin:number;ageMax:number;pageCount?:1|2;goal:string;activityStyle:ActivityStyle;notes:string;difficulty?:Difficulty;brief?:string;detailsBrief?:string;pageTwoBrief?:string;pageOne?:string;pageTwo?:PageTwo;paperSize?:PaperSize;orientation?:Orientation;safetyRules?:string};
+export type GenerationInput={kind?:'lesson';topicId:string;ageMin:number;ageMax:number;pageCount?:1|2;goal:string;activityStyle:ActivityStyle;notes:string;difficulty?:Difficulty;brief?:string;detailsBrief?:string;pageTwoBrief?:string;pageOne?:string;pageTwo?:PageTwo;paperSize?:PaperSize;orientation?:Orientation;safetyRules?:string;rules?:PromptRules};
 // A learning path request: one call plans lessonCount lessons, or as many as the topic needs when it is left out.
 // brief is the path template merged at request time.
-export type PathGenerationInput={kind:'path';topicId:string;ageMin:number;ageMax:number;lessonCount?:number;goal:string;notes:'';brief?:string;safetyRules?:string};
+export type PathGenerationInput={kind:'path';topicId:string;ageMin:number;ageMax:number;lessonCount?:number;goal:string;notes:'';brief?:string;safetyRules?:string;rules?:PromptRules;coverTemplate?:string};
 // A lesson from page images the admin uploads: the AI chooses the subject, topic, ages, difficulty and type, and
 // writes every other field. The pipeline adds the chosen topicId and ages once the details are written.
-export type UploadGenerationInput={kind:'upload';assetIds:string[];goal:string;notes:'';brief?:string;topicId?:string;ageMin?:number;ageMax?:number;safetyRules?:string};
+export type UploadGenerationInput={kind:'upload';assetIds:string[];goal:string;notes:'';brief?:string;topicId?:string;ageMin?:number;ageMax?:number;safetyRules?:string;rules?:PromptRules};
 // A redraw of one page of a lesson in Lesson Studio: goal is the admin's change request; assetId the page as it is now.
 // The lesson's topic, ages, paper size and orientation are added when the request is made.
-export type PageEditInput={kind:'page_edit';revisionId:string;page:number;assetId:string;goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;paperSize:PaperSize;orientation:Orientation;safetyRules?:string};
+export type PageEditInput={kind:'page_edit';revisionId:string;page:number;assetId:string;goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;paperSize:PaperSize;orientation:Orientation;safetyRules?:string;brief?:string;rules?:PromptRules};
 // New lesson details from the lesson's current pages: goal holds the admin's optional notes. The lesson's own choices
 // (topic, ages, difficulty, type) are kept; detailsBrief is the lesson-details template merged at request time.
-export type DetailsRefreshInput={kind:'details_refresh';revisionId:string;assetIds:string[];goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;difficulty:Difficulty;activityStyle:ActivityStyle;pageCount:1|2;detailsBrief?:string;safetyRules?:string};
+export type DetailsRefreshInput={kind:'details_refresh';revisionId:string;assetIds:string[];goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;difficulty:Difficulty;activityStyle:ActivityStyle;pageCount:1|2;detailsBrief?:string;safetyRules?:string;rules?:PromptRules};
+// A new cover for a learning path: brief is the cover template merged with the path as it is when the request is made.
+export type PathCoverInput={kind:'path_cover';pathRevisionId:string;goal:string;notes:'';brief?:string;safetyRules?:string};
+// The rules Rootnest adds around the editable templates. Each request keeps the ones it used; older requests use the defaults.
+export type PromptRules={page?:string;writing?:string;narration?:string;path?:string};
 export const lessonCounts=[1,10] as const;
 export const lessonCountText=(count?:number)=>count?String(count):`you choose, from ${lessonCounts[0]} to ${lessonCounts[1]}, as many as the topic needs`;
 export const paperSizes=['A4','A3','A2','A1'] as const;export const orientations=['portrait','landscape'] as const;
@@ -64,22 +68,31 @@ export const defaultSafetyRules=`- The audience is children aged 3 to 13 learnin
 - Prefer accuracy to invention. Do not invent facts, statistics, quotations or sources. Keep claims simple and verifiable.
 - Real school topics such as history, conflict, the human body, puberty, illness, loss, food chains and personal safety are welcome when taught factually and gently for the youngest age. Mention them without graphic detail; do not refuse them.`;
 export function validateSafetyRules(value:unknown){return field(value,4000,'Safety rules',20);}
-export const defaultPromptTemplate=`Create a beautiful, highly detailed educational lesson infographic about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation. The lesson type must be {lessonType} and the difficulty {difficulty}
+export const defaultPromptTemplate=`Create a richly illustrated lesson page about {topic} ({subject}), in {paperSize} {orientation} orientation, for children aged {ageMin} to {ageMax}. The lesson type is {lessonType} and the difficulty {difficulty}.
 
-Use a premium children's picture-book illustration style: vibrant colours, cute cartoon characters, bold clean outlines, soft pastel backgrounds, playful rounded typography, and charming, detailed illustrations.
+Layout:
+- A compact header across the top, no more than one tenth of the page: the lesson's title in big, playful letters and one short line saying what the child will learn. Nothing else goes in the header.
+- Below it, a grid of 5–7 panels (6 is ideal) in two columns on a portrait page or three on a landscape page. The panels are of similar size, each with its own colour and a numbered heading that asks a short question, such as "1. What is a volcano?". A narrow strip of 3–4 fun facts, each a small picture and one line, may close the page.
+- Each panel teaches one point. Together they go from the basic definition to the most interesting ideas. If the request lists what the page covers, give each point its own panel, in that order.
 
-Organise the poster into 5–7 colourful, rounded sections with engaging headings, simple explanations, labelled diagrams, visual examples, and interesting facts.
+How each panel teaches. Use a different way in each panel, whichever suits its point best:
+- a short definition beside a clear picture;
+- a labelled diagram, with labels and arrows pointing at its parts;
+- numbered steps that show how something happens;
+- 2–4 kinds side by side, each with a picture and one line;
+- 2–3 key words, each with a small picture and a one-line meaning;
+- a map, or a picture of where or when.
 
-Teach the most important concepts in a logical progression, from basic definitions to practical examples. Keep the content educationally rich, accurate, age-appropriate, and easy to understand.
+Text is short lines, 3–15 words each, never paragraphs. It sits right beside what it describes, with labels and arrows pointing at the picture. A friendly guide character may point things out in a panel or two, but only when it helps.
 
-Make illustrations the dominant feature while maintaining substantial educational content. Fill the entire page with a polished, balanced layout, minimal empty space, and clear, correctly spelled text.
+Fill every panel with teaching: pictures that explain, labels and facts. Leave no large decorative areas, empty banners or pictures that teach nothing. The page should teach a lot at a glance, like a page from an illustrated children's encyclopedia, not a plain worksheet.
 
-The result should resemble a professionally illustrated children's encyclopedia page, not a plain worksheet.`;
+Use a premium children's picture-book illustration style: vibrant colours, bold clean outlines, soft pastel backgrounds, playful rounded headings and clear, correctly spelled text. Keep every fact accurate and suitable for the youngest age.`;
 export const defaultPageTwoTemplate=`Create page 2 of a {lessonType} lesson about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation, at the {difficulty} level.
 
 This page is one activity that helps the child practise and remember what page 1 taught. Activity: {activity}.
 
-Use the same premium children's picture-book illustration style, colours and characters as page 1. Give the activity a short, friendly heading and a few clear numbered steps or prompts that a parent can read aloud. Keep words few and large, and leave big, clear spaces to draw, write, tick, circle or build.
+Use the same premium children's picture-book illustration style, colours and characters as page 1. Keep the header compact, no more than one tenth of the page: a short, friendly heading for the activity. Then give a few clear numbered steps or prompts that a parent can read aloud. Keep words few and large, and leave big, clear spaces to draw, write, tick, circle or build.
 
 Every question or task must be answerable from page 1. Do not repeat page 1's teaching sections.`;
 export const uploadFields={pageCount:'Number of pages',prompt:"The creator's notes"} as const;
@@ -125,10 +138,12 @@ Write for a busy parent. Use warm, plain English with no jargon. Keep every fiel
 - Answers and discussion notes: 4–6 simple questions a parent can ask in conversation to talk about what the child learned. This is a friendly chat, not a quiz. Each item is the question followed by a very short answer, such as "What does the Sun give us? Light and warmth."
 - Minutes: a realistic estimate of the time a parent and child need together, including setup and talk.
 - Facts to check: every factual claim printed on the pages, each with how sure you are that it is correct.`;
-export const pathLengthGuide={title:{words:[4,10]},summary:{words:[40,80]},goal:{words:[15,30]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[3,6],words:[1,3]},lessonTitle:{words:[4,10]},lessonDescription:{words:[30,60]},pageOne:{items:[3,7],words:[3,20]},pageTwoIdea:{words:[8,40]}} as const;
+export const pathLengthGuide={title:{words:[4,10]},summary:{words:[40,80]},goal:{words:[15,30]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[3,6],words:[1,3]},lessonTitle:{words:[4,10]},lessonDescription:{words:[30,60]},pageOne:{items:[5,7],words:[3,20]},pageTwoIdea:{words:[8,40]}} as const;
 export const defaultPathTemplate=`Plan a learning path about {topic} ({subject}) for children aged {ageMin} to {ageMax}, learning at home with a parent. Number of lessons: {lessonCount}.
 
 Each lesson will become one or two illustrated printable pages that a parent and child use together in about 15–30 minutes. Order the lessons so each one builds on the last: start with the simplest idea and finish with the most challenging. Cover the most important ideas of the topic, with no two lessons teaching the same thing. Every lesson must suit the youngest age in the range.
+
+Give every lesson the same, right amount to teach: one main idea, explained through 5–7 points. If an idea needs more than 7 points, split it into two lessons; if it has fewer than 5, join it with the next idea or add examples.
 
 Write in warm, plain English with no jargon.
 
@@ -142,10 +157,61 @@ Write in warm, plain English with no jargon.
   - Description: 2–3 sentences, 30–60 words. What the child learns, what the pages could show, and what the child does with the parent. The lesson is created from this description, so be specific.
   - Lesson type: mostly Explain or Explain and practise, with Hands-on, Puzzle or Colour, draw and talk now and then. With two or more lessons, the last one is a Quick quiz: a short recap of the path, then questions that check what the child learned.
   - Difficulty: rising gently from the first lesson to the last.
-  - Pages: 1 or 2. Page 1 covers: 3–7 short points, 3–20 words each, naming the ideas page 1 teaches and what shows each one. Add page 2 when an activity helps the child practise page 1: prefer hands-on (building or making something with safe things from home), then a quiz, then whichever activity fits best. Describe it in one or two sentences, 8–40 words.
+  - Pages: 1 or 2. Page 1 covers: 5–7 short points, 3–20 words each, naming the ideas page 1 teaches and what shows each one. Add page 2 when an activity helps the child practise page 1: prefer hands-on (building or making something with safe things from home), then a quiz, then whichever activity fits best. Describe it in one or two sentences, 8–40 words.
 
 More details:
 {prompt}`;
+// The rules added to every page image and redraw, after the template. Pages are never labelled with their number or ages.
+export const defaultPageRules=`- Spell every word correctly and keep it large enough to read when printed.
+- Keep important content inside the page.
+- Never write a page number, "Page 1", "Page 2", "1 of 2", the children's ages, an age range, a grade or a level anywhere on the page. The ages only guide the style and difficulty.
+- Never write the lesson's number or place in a series ("Lesson 3", "3 of 8"), the name of a learning path or course, or a badge naming the subject, lesson type or difficulty. The page shows only the lesson's title and what it teaches.
+- Keep the header compact, no more than one tenth of the page, and give the rest to teaching.
+- No logos, website addresses, QR codes, signatures or watermarks.`;
+// How the lesson details read, whatever the details template says: families see the summary first, and parents scan the rest.
+export const defaultWritingRules=`- Use only what the pages teach. If the pages are unsuitable for children, set safety.appropriate=false and explain in safety.concerns.
+- The summary invites families to open the lesson. Never write "page", "this two-page lesson", "the first page" or describe the layout in the summary or the page descriptions.
+- Each page description is one sentence with the general idea of what that page teaches, without its layout, colours or a list of everything on it, and without "Page 1" or "Page 2".
+- parentGuidance is short lines separated by line breaks: "Time: … You need: …", then 3–4 lines starting with "• ", then "Tip: …". No long paragraphs.
+- Each answer is one simple conversation question followed by its very short answer, such as "Which planet do we live on? Earth." Never write answer keys, letters, numbering or instructions for exercises.
+- Tags are lowercase letters, numbers and spaces only.`;
+// The read-aloud script is spoken by ElevenLabs (Eleven v3), which reads audio tags in square brackets as delivery cues.
+export const defaultNarrationRules=`- narration is a read-aloud script: a warm, friendly teacher talking straight to the child ("you") and teaching the topic, while a parent listens along. Teach the ideas and facts the pages teach, in a natural order, as if telling a story or chatting: explain, give a simple example from everyday life, ask the child one or two simple questions and leave a moment to answer, and end with a cheerful goodbye. About 250 to 450 words (two to three minutes aloud).
+- The script teaches the content, never the pages. Never mention pages, pictures, boxes, sections, captions, headings, the layout, the worksheet or its activities, and never say "look at", "on the page", "turn the page" or "the quiz". The child should be able to learn from it with their eyes closed.
+- Write it to be spoken: short sentences and plain words for the ages. No lists, headings, emoji, markdown or links.
+- Shape the delivery with ElevenLabs audio tags in square brackets, placed just before the words they change. Use tags for emotion and delivery, such as [warmly], [excited], [curious], [playful], [softly], [whispers], [cheerfully], [calm], and for small human sounds, such as [laughs], [giggles], [chuckles], [sighs], [gasps], [hums], [clears throat]. Use [pause] or an ellipsis (...) for a breath or a moment to think, and CAPITALS on a single word for emphasis.
+- Use tags with care: about one every two or three sentences, never two in a row, and only tags for voices and sounds. Never use tags for actions or scenery, such as [smiles], [points], [music] or [standing], because they would be read aloud. No sound effects, accents, shouting, crying, sarcasm or anything frightening.`;
+// How the path planner fills each field, whatever the learning path template says.
+export const defaultPathRules=`- Each lesson must be teachable with one or two printable illustrated pages and a parent. Plan lessons only: do not write the lessons themselves.
+- Each lesson teaches one main idea through 5–7 points, listed in pageOneCovers. That fills one page and 15–30 minutes with a parent: not too much and not too little. Split an idea that needs more than 7 points into two lessons; join an idea with fewer than 5 points to the next one, or give it more examples.
+- If the topic cannot be taught safely to these ages, set safety.appropriate=false and explain in safety.concerns.
+- Fill in every field. Tags are lowercase letters, numbers and spaces only.
+- Give each lesson a lessonType: ${Object.entries(activityStyles).map(([id,label])=>`${id} (${label})`).join(', ')}. Most lessons are explain or explain-practise; use hands-on, puzzle or colouring now and then where the idea suits it.
+- When the path has two or more lessons, the last lesson is a quiz: a short recap of the whole path, then questions that check what the child has learned. Its description says both. Use quiz for no other lesson.
+- Give each lesson a difficulty (introductory, developing or challenging) that suits the ages and rises gently along the path.
+- Give each lesson a paperSize (A4 unless a large poster-style page truly helps, then A3) and an orientation (portrait unless a wide scene or table suits landscape).
+- Plan each lesson's pages. Page 1 teaches: pageOneCovers lists the ideas it covers and what shows each one, without numbering or counting sections (the page layout decides those).
+- Set pages=2 when an activity on its own page would help the child practise and remember page 1; otherwise pages=1, pageTwoActivity="none" and pageTwoIdea="". The final recap quiz and lessons that only explain have one page.
+- For page 2, prefer hands-on: the child builds or makes something with safe things from home. If hands-on does not suit the topic, use quiz. If a quiz does not suit it either, choose the activity that fits best: ${Object.entries(pageTwoActivities).map(([id,label])=>`${id} (${label})`).join(', ')}. Mazes and crosswords are not allowed.
+- pageTwoIdea says exactly what the child does on page 2, in one or two sentences.`;
+// A redraw: the image model edits the current page, changing only what the admin asked for.
+export const editFields={page:'Page number',paperSize:'Paper size',orientation:'Orientation',ageMin:'Youngest age',ageMax:'Oldest age'} as const;
+export type EditValues=Record<keyof typeof editFields,string>;
+export const defaultEditTemplate=`The attached image is page {page} of a printable {paperSize} {orientation} Rootnest lesson for children aged {ageMin}–{ageMax} learning with a parent.
+Edit this page as the editor asks below. Keep everything else exactly as it is: the layout, style, colours, characters, pictures and every word that does not need to change. Keep the whole page inside the image.`;
+// A learning path cover, drawn once the path is planned or when an admin asks for a new one. It never has words in it.
+export const coverFields={title:'Path title',subject:'Subject',topic:'Topic',ageMin:'Youngest age',ageMax:'Oldest age',summary:'Path summary',goal:'Learning goal',lessons:'Lesson titles',prompt:"The admin's notes"} as const;
+export type CoverValues=Record<keyof typeof coverFields,string>;
+export const defaultCoverTemplate=`Draw the cover picture for a learning path called "{title}", about {topic} ({subject}).
+
+What the path teaches: {summary}
+Learning goal: {goal}
+Its lessons: {lessons}
+Notes: {prompt}
+
+The picture is only about what the path teaches. Show one rich scene of the topic itself: the animals, places, objects and events from its lessons, as the heroes of the picture. Do not show a parent, a child, a family, a teacher or anyone learning or reading. Show people only when people are part of the topic itself, such as a history or community topic, and then only the people of that topic.
+
+The path is for ages {ageMin}–{ageMax}: use that only to choose a style they will enjoy. Use a premium children's picture-book illustration style: vibrant colours, soft pastel backgrounds, bold clean outlines and charming detail. Fill the whole wide picture from edge to edge, with the main subject near the middle, so it still reads when it is cropped into a small card.`;
 // One pass, so braces inside the creator's own words are left alone.
 // A page template filled in. {prompt} is optional in page templates: when a lesson still brings a description (a lesson
 // a learning path planned) and the template has no {prompt}, the description is added at the end.
@@ -153,7 +219,7 @@ export function fillPageTemplate(template:string,values:PromptValues|PageTwoValu
   const filled=fillPrompt(template,values),own=!!values.prompt&&values.prompt!==noDetails;
   return own&&!template.includes('{prompt}')?`${filled}\n\nAbout this lesson:\n${values.prompt}`:filled;
 }
-export function fillPrompt(template:string,values:PromptValues|DetailsValues|PathValues|PageTwoValues|UploadValues){return template.replace(/\{(\w+)\}/g,(match,key:string)=>key in values?values[key as keyof typeof values]:match);}
+export function fillPrompt(template:string,values:PromptValues|DetailsValues|PathValues|PageTwoValues|UploadValues|EditValues|CoverValues){return template.replace(/\{(\w+)\}/g,(match,key:string)=>key in values?values[key as keyof typeof values]:match);}
 function knownFields(template:string,fields:object){const unknown=[...template.matchAll(/\{(\w+)\}/g)].map(match=>match[1]).find(key=>!(key in fields));if(unknown) throw new ContentError(`The prompt template has an unknown field: {${unknown}}.`);return template;}
 export function validatePromptTemplate(value:unknown){
   return knownFields(field(value,4000,'Prompt template',8),promptFields);
@@ -165,6 +231,13 @@ export function validatePageTwoTemplate(value:unknown){
 }
 export function validateUploadTemplate(value:unknown){return knownFields(field(value,4000,'Lesson from pages template',8),uploadFields);}
 export function validateDetailsTemplate(value:unknown){return knownFields(field(value,4000,'Lesson details template',8),detailsFields);}
+export function validateEditTemplate(value:unknown){return knownFields(field(value,4000,'Redraw prompt',8),editFields);}
+export function validateCoverTemplate(value:unknown){return knownFields(field(value,4000,'Path cover prompt',8),coverFields);}
+export function validatePageRules(value:unknown){return field(value,4000,'Page image rules',20);}
+export function validateWritingRules(value:unknown){return field(value,4000,'Lesson writing rules',20);}
+export function validateNarrationRules(value:unknown){return field(value,4000,'Read-aloud rules',20);}
+export function validatePathRules(value:unknown){return field(value,4000,'Path planner rules',20);}
+export function validateCoverNotes(value:unknown){const notes=field(sanitizePrompt(String(value??'')),600,'Notes for the cover');checkWords(notes,'learning path');return notes;}
 export function validatePathTemplate(value:unknown){
   const template=knownFields(field(value,4000,'Learning path template',8),pathFields);
   if(!template.includes('{prompt}')) throw new ContentError("Keep {prompt} in the template so the creator's words are included.");

@@ -45,6 +45,7 @@ export async function deleteAsset(pool:Pool,actor:string,id:string){return withC
   const row=(await client.query('SELECT id FROM media_asset WHERE id=$1 AND (owner_id=app_actor() OR app_is_admin()) FOR UPDATE',[id])).rows[0];
   if(!row) throw new ContentError('This image could not be found.',404);
   if((await client.query('SELECT FROM revision_asset WHERE asset_id=$1 LIMIT 1',[id])).rowCount) throw new ContentError('This image is used in a lesson. Remove its draft references first; approved revisions keep their images.',409);
+  if((await client.query('SELECT FROM path_revision WHERE cover_asset_id=$1 LIMIT 1',[id])).rowCount) throw new ContentError('This image is the cover of a learning path. Remove it from the path first.',409);
   if((await client.query('SELECT FROM legacy_archive_asset WHERE asset_id=$1 LIMIT 1',[id])).rowCount) throw new ContentError('This image is retained with earlier lesson content and cannot be deleted separately.',409);
   await client.query('DELETE FROM media_asset WHERE id=$1',[id]);
 });}

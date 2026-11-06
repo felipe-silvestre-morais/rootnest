@@ -1,0 +1,9 @@
+import Link from 'next/link';
+import {StatusPill,money} from './status';
+type Request={id:string;kind:string;status:string;input:Record<string,unknown>&{lessonCount?:number;page?:number;ageMin?:number;ageMax?:number;goal?:string};cost:number;created_at:string;outcome:string;title:string|null;topic:string|null};
+const kindText=(item:Request)=>item.kind==='path'?`Learning path · ${item.input.lessonCount?`${item.input.lessonCount} lessons`:'AI chooses the lessons'} · `:item.kind==='path_cover'?'Path cover · ':item.kind==='upload'?'From uploaded pages · ':item.kind==='page_edit'?`Redraw of page ${item.input.page} · `:item.kind==='details_refresh'?'Details refresh · ':'';
+// AI requests, newest first, each linking to its full trace.
+export function RequestList({requests}:{requests:Request[]}){
+  if(!requests.length)return <p className="studio-help">No AI lessons or paths yet. Create one to see its costs and history here.</p>;
+  return <ul className="ai-request-list">{requests.map(item=><li key={item.id}><div><StatusPill status={item.status}/><span className="studio-lesson-meta">{kindText(item)}{item.kind==='path_cover'||item.kind==='upload'&&!item.input.ageMin?'':<>{item.topic??'Topic removed'} · Ages {item.input.ageMin}–{item.input.ageMax} · </>}{money(item.cost)}</span></div><Link href={`/admin/ai/${item.id}`}>{item.title??(item.input.goal||item.topic||(item.kind==='upload'?'Lesson from uploaded pages':'AI request'))}</Link><p>{item.outcome||new Date(item.created_at).toLocaleString('en-GB')}</p></li>)}</ul>;
+}

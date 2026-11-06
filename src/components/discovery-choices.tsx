@@ -116,6 +116,42 @@ export function SubjectArt({ subject }: { subject: ArtKey }) {
       <path d="M38 48h12l5-9 8 18 5-9h14" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
       <path d="m102 66 2 5 5 1-4 3 1 5-4-3-5 3 2-5-4-3 5-1Z" fill="#ffdc71" />
     </>}
+    {subject === "Letters" && <>
+      <rect x="12" y="34" width="30" height="30" rx="6" fill="#ffab90" stroke="#c66a50" strokeWidth="2.5" transform="rotate(-8 27 49)" />
+      <rect x="45" y="24" width="30" height="30" rx="6" fill="#9ca9ed" stroke="#4057d6" strokeWidth="2.5" />
+      <rect x="78" y="36" width="30" height="30" rx="6" fill="#9fd4ae" stroke="#3f7d55" strokeWidth="2.5" transform="rotate(8 93 51)" />
+      <path d="m20 58 7-18 7 18m-11-6h8" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" transform="rotate(-8 27 49)" />
+      <path d="M54 30v18h6a5 5 0 0 0 0-10h-6" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M100 45a7 7 0 1 0 0 12" stroke="#fff" strokeWidth="3" strokeLinecap="round" transform="rotate(8 93 51)" />
+      <path d="M22 78h76" stroke="#ffdc71" strokeWidth="4" strokeLinecap="round" />
+    </>}
+    {subject === "Writing" && <>
+      <rect x="18" y="14" width="56" height="70" rx="6" fill="#fffaf0" stroke="#bc7c52" strokeWidth="2.5" />
+      <path d="M28 30h36M28 42h36M28 54h22" stroke="#d9c7ae" strokeWidth="3" strokeLinecap="round" />
+      <path d="M28 66c6-6 10 4 16-2s8-4 12 0" stroke="#4057d6" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="m92 18 12 12-36 36-15 4 4-15Z" fill="#ffdc71" stroke="#be8f2c" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="m86 24 12 12" stroke="#be8f2c" strokeWidth="2.5" /><path d="m92 18 12 12 4-4a6 6 0 0 0-8-8Z" fill="#ffab90" stroke="#c66a50" strokeWidth="2.5" strokeLinejoin="round" />
+    </>}
+    {subject === "Health" && <>
+      <path d="M60 30c-8-6-30-8-34 14-4 20 10 40 22 40 6 0 8-3 12-3s6 3 12 3c12 0 26-20 22-40-4-22-26-20-34-14Z" fill="#ffab90" stroke="#c66a50" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M60 30c0-8 2-14 8-18" stroke="#8a5a3c" strokeWidth="3" strokeLinecap="round" />
+      <path d="M64 22c6-10 18-10 22-6-4 8-14 10-22 6Z" fill="#9fd4ae" stroke="#3f7d55" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M38 46c-2 6-1 12 2 16" stroke="#fff4ec" strokeWidth="4" strokeLinecap="round" />
+      <path d="m100 70 2 5 5 1-4 3 1 5-4-3-5 3 2-5-4-3 5-1Z" fill="#ffdc71" />
+    </>}
+    {subject === "Cultures" && <>
+      <path d="M8 22c34 16 70 16 104 0" stroke="#bc7c52" strokeWidth="2.5" strokeLinecap="round" />
+      {[[16, "#ffab90", "#c66a50"], [36, "#ffdc71", "#be8f2c"], [56, "#9ca9ed", "#4057d6"], [76, "#9fd4ae", "#3f7d55"], [96, "#b5a0ee", "#6a52b8"]].map(([x, fill, stroke], index) => <path key={index} d={`M${x as number} ${index === 0 || index === 4 ? 26 : 31}h14l-7 16Z`} fill={fill as string} stroke={stroke as string} strokeWidth="2" strokeLinejoin="round" />)}
+      <path d="M44 86V62l16-12 16 12v24Z" fill="#fffaf0" stroke="#bc7c52" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M54 86V72h12v14" fill="#ffab90" stroke="#c66a50" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="24" cy="74" r="10" fill="#ffdc71" stroke="#be8f2c" strokeWidth="2" /><circle cx="96" cy="74" r="10" fill="#9ca9ed" stroke="#4057d6" strokeWidth="2" />
+    </>}
+    {subject === "Skills" && <>
+      <path d="M20 42h80v38a6 6 0 0 1-6 6H26a6 6 0 0 1-6-6Z" fill="#ffab90" stroke="#c66a50" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M44 42v-8a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v8" stroke="#c66a50" strokeWidth="3" />
+      <path d="M20 56h80" stroke="#c66a50" strokeWidth="2.5" /><rect x="52" y="50" width="16" height="12" rx="3" fill="#ffdc71" stroke="#be8f2c" strokeWidth="2" />
+      <path d="m102 20 2 5 5 1-4 3 1 5-4-3-5 3 2-5-4-3 5-1Z" fill="#ffdc71" />
+    </>}
   </svg>;
 }
 

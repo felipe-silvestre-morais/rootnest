@@ -24,6 +24,14 @@ function href(query:WorkshopQuery,changes:Partial<Record<'state'|'page',string|n
   for(const [key,value] of Object.entries(next))if(value)params.set(key,value);
   return params.size?`/admin/paths?${params}`:'/admin/paths';
 }
+// After Delete in the path editor: what happened to the path and its lessons.
+function deletedNotice(params:Record<string,string|string[]|undefined>){
+  if(params.deleted!=='1')return null;
+  const count=(key:string)=>{const n=Number(params[key]);return Number.isInteger(n)&&n>0&&n<1000?n:0;},lessons=(n:number)=>`${n} ${n===1?'lesson':'lessons'}`;
+  const removed=count('removed'),withdrawn=count('withdrawn');
+  const parts=[params.hidden==='1'?'Path deleted. Families who saved or planned it keep it.':'Path deleted.',removed?`${lessons(removed)} deleted.`:'',withdrawn?`${lessons(withdrawn)} withdrawn.`:''];
+  return <p role="status" className="form-notice">{parts.filter(Boolean).join(' ')}</p>;
+}
 export default async function WorkshopPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const actor=await requireReviewer(),query=workshopQuery(await searchParams),pool=getPool();
   const [{items,counts},topics]=await Promise.all([searchWorkshop(pool,actor.id,query),listTopics(pool,actor.id)]);
@@ -31,6 +39,7 @@ export default async function WorkshopPage({searchParams}:{searchParams:Promise<
   const total=counts[query.state]??0,pages=Math.max(1,Math.ceil(total/workshopPageSize));
   const filtered=!!(query.q||query.subject||query.age||query.size||query.needs||query.made),isAdmin=actor.role==='admin';
   return <div className="container studio-page studio-shelf"><header className="studio-title"><div><Link className="text-link" href="/admin">← Control centre</Link><h1>The path workshop</h1><p>{isAdmin?'Every learning path, made by Rootnest or by parents, from first plan to published. Find one, see what it still needs, and open it.':'Every learning path Rootnest makes, from first plan to published. Find one, see what it still needs, and open it.'}</p></div><span className="studio-book"><Route size={44} aria-hidden="true"/></span></header>
+    {deletedNotice(await searchParams)}
     {actor.role==='admin'&&<div className="studio-list-actions studio-shelf-actions"><ButtonLink href="/admin/paths/new"><Plus size={18} aria-hidden="true"/>Create a learning path</ButtonLink><ButtonLink href="/admin/lessons" variant="secondary">Lesson Studio</ButtonLink></div>}
     <nav className="studio-states" aria-label="Path states"><ul>{workshopStates.map(state=><li key={state}><Link href={href(query,{state:state==='all'?null:state})} aria-current={query.state===state?'page':undefined} className={`state-${state}`}>
       {attention.includes(state)&&(counts[state]??0)>0&&<span className="studio-state-dot" aria-hidden="true"/>}{stateLabels[state]}<span className="studio-state-count">{(counts[state]??0).toLocaleString('en-GB')}</span></Link></li>)}</ul></nav>

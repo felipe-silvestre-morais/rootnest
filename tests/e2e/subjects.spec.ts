@@ -72,7 +72,7 @@ test('lessons and paths share the same age, subject and made-by choices, with st
   await page.setViewportSize({width:1280,height:720});await page.goto('/explore');expect(await main.locator('.lesson-card').first().evaluate(card=>card.getBoundingClientRect().top)).toBeLessThan(640);
   await page.mouse.wheel(0,900);await expect.poll(()=>main.locator('.filter-bar').evaluate(bar=>bar.getBoundingClientRect().top)).toBeLessThan(20);
   // One set of filters above the tabs: choices carry across, and the old address still works.
-  await page.goto('/explore?age=6&from=rootnest');const tabs=main.getByRole('navigation',{name:'Lessons or learning paths'});await expect(tabs.locator('[aria-current=page]')).toContainText('Lessons');
+  await page.goto('/explore?age=6&from=rootnest');const tabs=main.getByRole('navigation',{name:'Lessons or learning paths'});await expect(tabs.locator('[aria-current=page]')).toContainText('All');
   expect(await page.evaluate(()=>!!(document.querySelector('.filter-bar')!.compareDocumentPosition(document.querySelector('.resource-switch')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await tabs.getByRole('link',{name:/Learning paths/}).click();await expect(page).toHaveURL(/view=paths&age=6&from=rootnest/);await expect(tabs.locator('[aria-current=page]')).toContainText('Learning paths');await expect(main.getByRole('link',{name:'Remove By Rootnest'})).toBeVisible();await expect(main.locator('.path-card').first()).toBeVisible();await expect(main.locator('.lesson-card')).toHaveCount(0);
   await page.goto('/paths?from=rootnest');await expect(page).toHaveURL(/explore\?view=paths&from=rootnest/);

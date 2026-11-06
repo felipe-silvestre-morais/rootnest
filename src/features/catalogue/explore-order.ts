@@ -10,6 +10,23 @@ export type OrderFacts={isNew:boolean;activity:number;communityPick:boolean;simi
 export const stepTag=(step:number|null|undefined):CardTag|null=>step===1?'new':step===2?'hot':null;
 export function isRecent(publishedAt:Date|string|null|undefined,days:number,now=Date.now()){return publishedAt!=null&&new Date(publishedAt).getTime()>=daysAgo(days,now);}
 
+// "All" on Explore: lessons and paths in one list, still in the Explore order. Steps 1–4 take turns between their lessons
+// and their paths, each in its own order; the rest is ordered by rating, then newest, as each list is on its own.
+// A search keeps the best-matching lessons first, with a path after every three lessons.
+type Mixable={step?:number|null;ratingAverage:number|null;ratings:number;publishedAt:string|null};
+export type Mixed<L,P>={kind:'lesson';item:L}|{kind:'path';item:P};
+export function mixForExplore<L extends Mixable,P extends Mixable>(lessons:L[],paths:P[],searching:boolean,ratingsNeeded:number):Mixed<L,P>[]{
+  const lesson=(item:L):Mixed<L,P>=>({kind:'lesson',item}),path=(item:P):Mixed<L,P>=>({kind:'path',item});
+  const turns=(a:Mixed<L,P>[],b:Mixed<L,P>[],every:number)=>{const out:Mixed<L,P>[]=[];let i=0,j=0;while(i<a.length||j<b.length){for(let n=0;n<every&&i<a.length;n++)out.push(a[i++]);if(j<b.length)out.push(b[j++]);if(i>=a.length)while(j<b.length)out.push(b[j++]);}return out;};
+  if(searching)return turns(lessons.map(lesson),paths.map(path),3);
+  const stepOf=(item:Mixable)=>item.step&&item.step<5?item.step:5,out:Mixed<L,P>[]=[];
+  for(let step=1;step<5;step++)out.push(...turns(lessons.filter(item=>stepOf(item)===step).map(lesson),paths.filter(item=>stepOf(item)===step).map(path),1));
+  const rating=(item:Mixable)=>item.ratings>=ratingsNeeded&&item.ratingAverage!=null?item.ratingAverage:-1,time=(item:Mixable)=>item.publishedAt?new Date(item.publishedAt).getTime():0;
+  const rest=[...lessons.filter(item=>stepOf(item)===5).map(lesson),...paths.filter(item=>stepOf(item)===5).map(path)];
+  // A stable sort keeps each list's own order between equals.
+  return [...out,...rest.sort((a,b)=>rating(b.item)-rating(a.item)||time(b.item)-time(a.item))];
+}
+
 // The same steps as the lesson query in the catalogue service, for lists already in memory (paths).
 export function orderForExplore<T>(items:T[],facts:(item:T)=>OrderFacts):{item:T;step:number}[]{
   const known=items.map(item=>({item,f:facts(item)})),picked=new Set<string>(),first:{item:T;step:number}[]=[];

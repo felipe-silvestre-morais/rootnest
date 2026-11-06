@@ -34,13 +34,14 @@ test('admin plans a learning path with AI, edits its planned lessons and generat
   await page.getByLabel('Email address',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/account/);
   run('scripts/set-account-role.ts',email,'admin');
 
-  // The pilot page explains the path flow and has its own template.
-  await page.goto('/admin/ai');
+  // The pilot explains the path flow, and the path has its own prompts.
+  await page.goto('/admin/ai/how');
   await expect(page.getByRole('region',{name:'How an AI learning path is made'}).getByText('Plan the lessons',{exact:true})).toBeVisible();
-  await expect(page.getByRole('region',{name:'Page 2 activity prompt'}).getByLabel('Template',{exact:true})).toHaveValue(/one activity that helps the child practise/);
-  const template=page.getByRole('region',{name:'Learning path prompt'});
-  await expect(template.getByLabel('Template',{exact:true})).toHaveValue(/Plan a learning path about \{topic\}/);
-  await template.getByLabel('Template',{exact:true}).fill('Plan {lessonCount} lessons about {topic} for ages {ageMin}–{ageMax}. Keep it gentle.\n{prompt}');await template.getByRole('button',{name:'Save template'}).click();await expect(template.getByText('Template saved. New learning paths will use it.')).toBeVisible();
+  await page.goto('/admin/ai/prompts?p=pageTwo');
+  await expect(page.getByRole('region',{name:'Page 2 activity prompt'}).getByLabel('Text you can edit',{exact:true})).toHaveValue(/one activity that helps the child practise/);
+  await page.getByRole('link',{name:'Learning path prompt'}).click();const template=page.getByRole('region',{name:'Learning path prompt'});
+  await expect(template.getByLabel('Text you can edit',{exact:true})).toHaveValue(/Plan a learning path about \{topic\}/);
+  await template.getByLabel('Text you can edit',{exact:true}).fill('Plan {lessonCount} lessons about {topic} for ages {ageMin}–{ageMax}. Keep it gentle.\n{prompt}');await template.getByRole('button',{name:'Save',exact:true}).click();await expect(template.getByText('Saved. New AI requests will use it.')).toBeVisible();
 
   await page.goto('/admin/paths');await page.getByRole('link',{name:'Create a learning path'}).click();await expect(page).toHaveURL(/\/admin\/paths\/new$/);
   await expect(page.getByRole('heading',{name:'Create a learning path with AI',level:1})).toBeVisible();
@@ -114,7 +115,7 @@ test('admin plans a learning path with AI, edits its planned lessons and generat
   await expect(page.getByRole('button',{name:'Stop waiting'})).toHaveCount(0);await expect(planned.filter({hasText:'In review'})).toHaveCount(4);
 
   // The pilot keeps the path request with its plan and trace.
-  await page.goto('/admin/ai');await page.locator('.ai-request-list li').filter({hasText:'Learning path · 3 lessons'}).getByRole('link').click();
+  await page.goto('/admin/ai/requests');await page.locator('.ai-request-list li').filter({hasText:'Learning path · 3 lessons'}).getByRole('link').click();
   await expect(page.getByRole('region',{name:'Learning path plan'})).toContainText('Lessons');await expect(page.getByRole('link',{name:'Open the path draft'})).toBeVisible();
   await expect(page.getByRole('region',{name:'Trace'}).getByRole('row',{name:/Path plan/}).first()).toBeVisible();
 });

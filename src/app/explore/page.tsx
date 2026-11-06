@@ -5,7 +5,9 @@ import { LessonCard } from "@/components/lesson-card";
 import { DiscoveryChoices } from "@/components/discovery-choices";
 import { PathCard } from "@/components/paths/path-card";
 import { ResourceTabs } from "@/components/resource-tabs";
-import { catalogueHref, hasFilters, noFilters, parseCatalogueFilters } from "@/features/catalogue/filters";
+import { PAGE_SIZE, catalogueHref, hasFilters, noFilters, parseCatalogueFilters } from "@/features/catalogue/filters";
+import { mixForExplore } from "@/features/catalogue/explore-order";
+import { favouriteRating } from "@/features/community/reviews";
 import { catalogueSubjects, libraryTaste, searchCatalogue } from "@/server/catalogue/service";
 import { browsePaths, countPaths, pathTaste } from "@/server/paths/service";
 import { currentParent } from "@/server/auth/session";
@@ -15,18 +17,21 @@ import { after } from "next/server";
 import { recordFunnel } from "@/server/beta/funnel";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const paths = parseCatalogueFilters(await searchParams).view === "paths";
-  return { title: paths ? "Learning paths" : "Explore", description: paths ? "Lessons in a thoughtful order, from Rootnest editors and parents, for children aged 3–13." : "Printable, parent-led lessons for children aged 3–13, reviewed by Rootnest editors.", alternates: { canonical: paths ? "/explore?view=paths" : "/explore" } };
+  const view = parseCatalogueFilters(await searchParams).view, paths = view === "paths";
+  return { title: paths ? "Learning paths" : "Explore", description: paths ? "Lessons in a thoughtful order, from Rootnest editors and parents, for children aged 3–13." : "Printable, parent-led lessons for children aged 3–13, reviewed by Rootnest editors.", alternates: { canonical: view === "all" ? "/explore" : `/explore?view=${view}` } };
 }
 export const dynamic = "force-dynamic";
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const filters = parseCatalogueFilters(await searchParams), pool = getPool();
-  const showPaths = filters.view === "paths", pathFilters = { age: filters.age, subject: filters.subject, from: filters.from, tag: filters.tag, q: filters.q };
+  // All lists lessons and paths together, so it needs both, each with the parent's saves for the Explore order.
+  const showPaths = filters.view === "paths", showAll = filters.view === "all", withPaths = showPaths || showAll, pathFilters = { age: filters.age, subject: filters.subject, from: filters.from, tag: filters.tag, q: filters.q };
   // Step 4 of the Explore order looks at what a signed-in parent has saved.
-  const parent = await currentParent(), [lessonTaste, savedPaths] = parent ? await Promise.all([showPaths ? null : libraryTaste(pool, parent.id), showPaths ? pathTaste(pool, parent.id) : null]) : [null, null];
-  const [subjects, results, paths, pathTotal] = await Promise.all([catalogueSubjects(pool), searchCatalogue(pool, filters, lessonTaste), showPaths ? browsePaths(pool, pathFilters, savedPaths) : null, showPaths ? null : countPaths(pool, pathFilters)]);
-  const tabs = [{ kind: "lesson" as const, href: catalogueHref(filters, { view: "lessons" }, ""), count: results.total, current: !showPaths }, { kind: "path" as const, href: catalogueHref(filters, { view: "paths" }, ""), count: paths?.length ?? pathTotal ?? 0, current: showPaths }];
+  const parent = await currentParent(), [lessonTaste, savedPaths] = parent ? await Promise.all([showPaths ? null : libraryTaste(pool, parent.id), withPaths ? pathTaste(pool, parent.id) : null]) : [null, null];
+  const [subjects, results, paths, pathTotal] = await Promise.all([catalogueSubjects(pool), searchCatalogue(pool, filters, lessonTaste), withPaths ? browsePaths(pool, pathFilters, savedPaths) : null, withPaths ? null : countPaths(pool, pathFilters)]);
+  const pathCount = paths?.length ?? pathTotal ?? 0;
+  const tabs = [{ kind: "all" as const, href: catalogueHref(filters, { view: "all" }, ""), count: results.total + pathCount, current: showAll }, { kind: "lesson" as const, href: catalogueHref(filters, { view: "lessons" }, ""), count: results.total, current: filters.view === "lessons" },{ kind: "path" as const, href: catalogueHref(filters, { view: "paths" }, ""), count: pathCount, current: showPaths }];
+  const mixed = showAll ? mixForExplore(results.lessons, paths ?? [], !!filters.q, favouriteRating.ratings).slice(0, PAGE_SIZE * filters.page) : [], mixedTotal = results.total + pathCount;
   const nothingPublished = subjects.every(item => item.lessons === 0), request = await headers();
   // Daily totals only; the search words themselves are never stored.
   after(() => recordFunnel(pool, filters.q ? "search" : "explore_view", request));
@@ -42,7 +47,13 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <DiscoveryChoices filters={filters} subjects={subjects} />
       <p className="resource-explainer"><span><strong>Lessons</strong> are single activities to do together.</span> <span><strong>Learning paths</strong> link several lessons in order, so a topic grows step by step.</span></p>
       <ResourceTabs id="lessons" tabs={tabs} />
-      {paths ? <>
+      {showAll ? <>
+        <div className="results-heading"><h2 className="results-title">{filters.q ? "Lessons and paths that match" : "Lessons and learning paths"}</h2><span aria-live="polite">{mixedTotal} {mixedTotal === 1 ? "result" : "results"}</span></div>
+        {mixed.length > 0 ? <>
+          <div className="lesson-grid explore-mixed">{mixed.map(entry => entry.kind === "path" ? <PathCard key={`path-${entry.item.pathId}`} path={entry.item} /> : <LessonCard key={entry.item.lessonId} lesson={entry.item} />)}</div>
+          {mixedTotal > mixed.length && <div className="show-more"><Link className="button button-secondary" href={catalogueHref(filters, { page: filters.page + 1 }, "")} scroll={false}>Show more</Link><p className="field-help">Showing {mixed.length} of {mixedTotal}.</p></div>}
+        </> : <div className="empty-results"><Search size={30} aria-hidden="true" /><h3>Nothing matches just yet</h3><p>Try a different age, subject or word.</p><Link href={catalogueHref({ ...noFilters, view: "all" })} className="text-link">Clear filters</Link></div>}
+      </> : paths ? <>
         <div className="results-heading"><h2 className="results-title">{paths.length} {paths.length === 1 ? "adventure" : "adventures"} to explore</h2><Link className="text-link" href="/my-paths/new">Make your own path</Link></div>
         {paths.length > 0 ? <div className="path-grid">{paths.map(path => <PathCard key={path.pathId} path={path} />)}</div> :
           <div className="empty-results"><Route size={30} aria-hidden="true" /><h3>New paths are taking shape</h3><p>Try another age or subject, or explore individual lessons while our editors prepare more paths.</p><Link href={catalogueHref({ ...noFilters, view: "paths" })} className="text-link">Clear filters</Link></div>}

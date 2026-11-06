@@ -4,7 +4,7 @@ import {catalogueHref,PAGE_SIZE,timeBands,type CatalogueFilters} from '@/feature
 import {exploreOrder,stepTag,type CardTag} from '@/features/catalogue/explore-order';
 import {favouriteRating} from '@/features/community/reviews';
 
-export type CatalogueLesson={lessonId:string;revisionId:string;title:string;description:string;ageMin:number;ageMax:number;minutes:number;activityType:string;difficulty:string;subject:string;subjectIcon:string|null;contributed:boolean;subjectId:string;topic:string;topicSlug:string;pages:number;origin:string;publishedAt:string;ratingAverage:number|null;ratings:number;tag?:CardTag|null};
+export type CatalogueLesson={lessonId:string;revisionId:string;title:string;description:string;ageMin:number;ageMax:number;minutes:number;activityType:string;difficulty:string;subject:string;subjectIcon:string|null;contributed:boolean;subjectId:string;topic:string;topicSlug:string;pages:number;origin:string;publishedAt:string;ratingAverage:number|null;ratings:number;tag?:CardTag|null;step?:number|null};
 
 // The current published revision of each lesson. Callers run as the anonymous actor, so RLS
 // alone limits rows to approved public revisions.
@@ -37,7 +37,7 @@ const FROM=`FROM (${CURRENT}) c JOIN lesson l ON l.id=c.lesson_id JOIN topic t O
 const CARD=`c.lesson_id,c.id AS revision_id,c.title,c.description,c.age_min,c.age_max,c.minutes,c.activity_type,c.difficulty,c.approved_at,
       s.name AS subject,s.icon AS subject_icon,s.id AS subject_id,t.title AS topic,t.slug AS topic_slug,l.origin,l.contributed,(SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=c.id) AS pages,
       rs.average AS rating_average,rs.total AS ratings`;
-const cardFrom=(row:QueryResultRow):CatalogueLesson=>({subjectIcon:row.subject_icon??null,contributed:row.contributed===true,lessonId:row.lesson_id,revisionId:row.revision_id,title:row.title,description:row.description,ageMin:row.age_min,ageMax:row.age_max,minutes:row.minutes,activityType:row.activity_type,difficulty:row.difficulty,subject:row.subject,subjectId:row.subject_id,topic:row.topic,topicSlug:row.topic_slug,pages:row.pages,origin:row.origin,publishedAt:row.approved_at,ratingAverage:row.rating_average==null?null:Number(row.rating_average),ratings:row.ratings??0,tag:stepTag(row.step)});
+const cardFrom=(row:QueryResultRow):CatalogueLesson=>({subjectIcon:row.subject_icon??null,contributed:row.contributed===true,lessonId:row.lesson_id,revisionId:row.revision_id,title:row.title,description:row.description,ageMin:row.age_min,ageMax:row.age_max,minutes:row.minutes,activityType:row.activity_type,difficulty:row.difficulty,subject:row.subject,subjectId:row.subject_id,topic:row.topic,topicSlug:row.topic_slug,pages:row.pages,origin:row.origin,publishedAt:row.approved_at,ratingAverage:row.rating_average==null?null:Number(row.rating_average),ratings:row.ratings??0,tag:stepTag(row.step),step:row.step??null});
 
 async function count(client:PoolClient,filters:CatalogueFilters){const w=where(filters);return (await client.query(`SELECT count(*)::int AS n ${FROM} ${w.sql}`,w.values)).rows[0].n as number;}
 
