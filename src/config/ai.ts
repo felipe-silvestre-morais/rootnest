@@ -1,10 +1,15 @@
-// USD per 1M tokens. Defaults from OpenAI's pricing page on 28 October 2026; override with
+// USD per 1M tokens. Defaults from OpenAI's pricing page on 6 November 2026; override with
 // AI_PRICING_JSON when prices or models change. Vision input is billed as text input.
+// gpt-5-mini and gpt-5-nano shut down on 11 December 2026; their prices stay so older traces still cost.
 export type Price={textIn:number;cachedIn:number;textOut:number;imageIn:number;imageOut:number};
 const imageTwo:Price={textIn:5,cachedIn:1.25,textOut:0,imageIn:8,imageOut:30};
 export const DEFAULT_PRICES:Record<string,Price>={
+  'gpt-6.1-terra':{textIn:1,cachedIn:0.05,textOut:5,imageIn:1,imageOut:0},
+  'gpt-6-luna':{textIn:0.1,cachedIn:0.01,textOut:0.5,imageIn:0.1,imageOut:0},
+  'gpt-5.6-terra':{textIn:2,cachedIn:0.2,textOut:12,imageIn:2,imageOut:0},
   'gpt-5-mini':{textIn:0.25,cachedIn:0.025,textOut:2,imageIn:0.25,imageOut:0},
   'gpt-5-nano':{textIn:0.05,cachedIn:0.005,textOut:0.4,imageIn:0.05,imageOut:0},
+  'gpt-image-2.6-sunburst':imageTwo,'gpt-image-2.6-flare':imageTwo,
   'gpt-image-2':imageTwo,'gpt-image-2.5-flare':imageTwo,'gpt-image-2.5-sunburst':imageTwo,
   'gpt-image-1-mini':{textIn:2,cachedIn:0.2,textOut:0,imageIn:2.5,imageOut:8},
   'omni-moderation-latest':{textIn:0,cachedIn:0,textOut:0,imageIn:0,imageOut:0}
@@ -30,7 +35,7 @@ export function readAiConfig(env:Record<string,string|undefined>=process.env):Ai
   if(env.AI_PRICING_JSON){try{prices={...prices,...JSON.parse(env.AI_PRICING_JSON)};}catch{problem='AI_PRICING_JSON is not valid JSON.';}}
   const config:AiConfig={
     enabled:env.AI_PILOT_ENABLED==='true',provider,apiKey:env.OPENAI_API_KEY??'',baseUrl:(env.OPENAI_BASE_URL??'https://api.openai.com/v1').replace(/\/$/,''),
-    models:{text:env.AI_TEXT_MODEL||'gpt-5-mini',image:env.AI_IMAGE_MODEL||'gpt-image-2',moderation:env.AI_MODERATION_MODEL||'omni-moderation-latest'},
+    models:{text:env.AI_TEXT_MODEL||'gpt-6.1-terra',image:env.AI_IMAGE_MODEL||'gpt-image-2.6-sunburst',moderation:env.AI_MODERATION_MODEL||'omni-moderation-latest'},
     imageQuality:quality,reasoningEffort:effort,
     monthlyBudgetUsd:amount(env.AI_PILOT_MONTHLY_BUDGET_USD,25,10000),requestMaxUsd:amount(env.AI_REQUEST_MAX_USD,1.5,100),
     timeoutMs:amount(env.AI_TIMEOUT_MS,240000,600000),prices,problem

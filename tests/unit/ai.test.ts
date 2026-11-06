@@ -20,6 +20,7 @@ describe('AI pilot configuration',()=>{
     expect(readAiConfig({APP_ENV:'development',AI_PILOT_ENABLED:'true'}).problem).toMatch(/OPENAI_API_KEY/);
     expect(readAiConfig({APP_ENV:'production',AI_PROVIDER:'fake'}).problem).toMatch(/development/);
     expect(readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake'}).problem).toBeNull();
+    expect(readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake'}).models).toMatchObject({text:'gpt-6.1-terra',image:'gpt-image-2.6-sunburst'});
   });
   it('requires a price for every configured model so every call can be costed',()=>{
     expect(readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake',AI_IMAGE_MODEL:'unknown-image'}).problem).toMatch(/unknown-image/);

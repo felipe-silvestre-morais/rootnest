@@ -54,7 +54,7 @@ The pilot is off unless `AI_PILOT_ENABLED=true`, and an admin **Pause** switch s
 
 ## Providers and configuration
 
-The OpenAI adapter uses plain HTTPS (Responses API with strict JSON-schema structured outputs and image input; Image API; Moderation API). Model ids and prices are configuration because both change: `AI_TEXT_MODEL` (default `gpt-5-mini`), `AI_IMAGE_MODEL` (default `gpt-image-2`), `AI_IMAGE_QUALITY` (default `medium`), `AI_PRICING_JSON` to override per-1M-token prices. Defaults were taken from OpenAI's pricing page on 28 October 2026 and must be re-checked before relying on cost figures. When image usage is not reported, cost falls back to configured per-quality token estimates and is marked *estimated*. A deterministic `fake` provider (development and tests only) exercises the full pipeline, costs and failure paths without paid calls.
+The OpenAI adapter uses plain HTTPS (Responses API with strict JSON-schema structured outputs and image input; Image API; Moderation API). Model ids and prices are configuration because both change: `AI_TEXT_MODEL` (default `gpt-6.1-terra`), `AI_IMAGE_MODEL` (default `gpt-image-2.6-sunburst`), `AI_IMAGE_QUALITY` (default `medium`), `AI_PRICING_JSON` to override per-1M-token prices. Defaults were taken from OpenAI's pricing page on 6 November 2026 and must be re-checked before relying on cost figures. When image usage is not reported, cost falls back to configured per-quality token estimates and is marked *estimated*. A deterministic `fake` provider (development and tests only) exercises the full pipeline, costs and failure paths without paid calls.
 
 ## Out of scope
 
