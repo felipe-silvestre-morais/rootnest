@@ -7,7 +7,7 @@ import {assertAdmin,getLesson} from '../authoring/service';
 import {consumeLimit} from '../auth/rate-limit';
 import {estimateEdit,estimateText} from './pricing';
 import {PROMPT_VERSION,detailsSystem,editBrief} from './prompts';
-import {currentPrompts} from './service';
+import {chosenConfig,currentPrompts,requestModels} from './service';
 import type {Checkpoint} from './pipeline';
 import type {Details} from './details';
 
@@ -50,7 +50,7 @@ async function queue(client:PoolClient,actor:string,config:AiConfig,kind:'page_e
   const same="kind=$1 AND input->>'revisionId'=$2 AND coalesce(input->>'page','')=$3 AND resolution IS NULL",page=input.kind==='page_edit'?String(input.page):'';
   if((await client.query(`SELECT FROM generation_request WHERE ${same} AND status IN ('queued','running')`,[kind,input.revisionId,page])).rowCount) throw new ContentError(input.kind==='page_edit'?`Page ${input.page} is already being redrawn.`:'The lesson details are already being refreshed.',409);
   await client.query(`UPDATE generation_request SET resolution='dismissed' WHERE ${same}`,[kind,input.revisionId,page]);
-  return (await client.query('INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind) VALUES($1,$2,$3,$4,$5) RETURNING id',[actor,JSON.stringify(input),config.provider,PROMPT_VERSION,kind])).rows[0] as {id:string};
+  return (await client.query('INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind,text_model,image_model,image_quality) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[actor,JSON.stringify(input),config.provider,PROMPT_VERSION,kind,...requestModels(kind,await chosenConfig(client,config))])).rows[0] as {id:string};
 }
 
 export async function createPageEdit(pool:Pool,actor:string,config:AiConfig,revisionId:string,page:number,body:unknown){

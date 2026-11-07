@@ -1,6 +1,7 @@
 import {refusedTopic,requestBlocked,sanitizePrompt} from '@/features/ai/sanitize';
 import {describe,expect,it} from 'vitest';
 import {readAiConfig,DEFAULT_PRICES} from '@/config/ai';
+import {IMAGE_MODELS,TEXT_MODELS,applyChoice,compareCost,ended,optionsFor} from '@/config/ai-models';
 import {validateGenerationInput,personalDataIn,defaultPromptTemplate,defaultDetailsTemplate,fillPrompt,fillPageTemplate,noDetails,validatePromptTemplate,validateDetailsTemplate,validatePathGenerationInput,validatePathTemplate,defaultPathTemplate,defaultPageTwoTemplate,validatePageTwoTemplate,validateUploadGenerationInput,validateSafetyRules,defaultCoverTemplate,defaultPageRules} from '@/features/ai/input';
 import {plannedPrompt} from '@/features/paths/document';
 import {costUsd,estimateImage,estimateText,noUsage} from '@/server/ai/pricing';
@@ -21,6 +22,16 @@ describe('AI pilot configuration',()=>{
     expect(readAiConfig({APP_ENV:'production',AI_PROVIDER:'fake'}).problem).toMatch(/development/);
     expect(readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake'}).problem).toBeNull();
     expect(readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake'}).models).toMatchObject({text:'gpt-6.1-terra',image:'gpt-image-2.6-sunburst'});
+  });
+  it('lists only priced models and applies a saved choice over the defaults',()=>{
+    const config=readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake'});
+    expect([...TEXT_MODELS,...IMAGE_MODELS].every(option=>DEFAULT_PRICES[option.id])).toBe(true);
+    expect(applyChoice(config,{text:'gpt-6-luna',image:null,quality:'high'})).toMatchObject({models:{text:'gpt-6-luna',image:'gpt-image-2.6-sunburst'},imageQuality:'high'});
+    expect(applyChoice(config,{text:'unpriced-model',image:null,quality:null}).models.text).toBe('gpt-6.1-terra');
+    expect(optionsFor('text',readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake',AI_TEXT_MODEL:'gpt-5-nano'})).at(-1)).toMatchObject({id:'gpt-5-nano',tag:'Deployment default'});
+    expect(ended(TEXT_MODELS.find(option=>option.id==='gpt-5-mini'),new Date('2026-12-11T09:00:00Z'))).toBe(true);
+    expect(ended(TEXT_MODELS.find(option=>option.id==='gpt-5-mini'),new Date('2026-12-10T09:00:00Z'))).toBe(false);
+    expect(compareCost(1,1)).toBe('About the same cost');expect(compareCost(0.1,1)).toBe('About 10× cheaper');expect(compareCost(2,1)).toBe('About 2× more');expect(compareCost(1.5,1)).toBe('A little more');
   });
   it('requires a price for every configured model so every call can be costed',()=>{
     expect(readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake',AI_IMAGE_MODEL:'unknown-image'}).problem).toMatch(/unknown-image/);

@@ -1,10 +1,13 @@
 import {adminRequest,apiError,documentBody} from '@/server/authoring/http';
 import {getPool} from '@/server/db/client';
-import {promptSettings,setPilotPaused,setPromptTemplate,type PromptKind} from '@/server/ai/service';
+import {promptSettings,setModelChoice,setPilotPaused,setPromptTemplate,type PromptKind} from '@/server/ai/service';
+import {readAiConfig} from '@/config/ai';
 import {ContentError} from '@/features/authoring/document';
 // Operational kill switch: pausing stops new provider calls at the next stage. {prompt, text} saves one prompt; a null text resets it.
+// {models:{text, image, quality}} chooses the models new requests use; nulls return to the deployment defaults.
 export async function POST(request:Request){try{
   const actor=await adminRequest(request,true),body=await documentBody(request);
+  if('models' in body){await setModelChoice(getPool(),actor.id,readAiConfig(),body.models);return new Response(null,{status:204});}
   if('prompt' in body){
     if(typeof body.prompt!=='string'||!Object.hasOwn(promptSettings,body.prompt)) throw new ContentError('Choose a prompt to save.');
     await setPromptTemplate(getPool(),actor.id,body.text,body.prompt as PromptKind);return new Response(null,{status:204});

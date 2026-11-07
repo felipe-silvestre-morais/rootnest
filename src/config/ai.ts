@@ -4,6 +4,7 @@
 export type Price={textIn:number;cachedIn:number;textOut:number;imageIn:number;imageOut:number};
 const imageTwo:Price={textIn:5,cachedIn:1.25,textOut:0,imageIn:8,imageOut:30};
 export const DEFAULT_PRICES:Record<string,Price>={
+  'gpt-6.1-sol':{textIn:2,cachedIn:0.1,textOut:10,imageIn:2,imageOut:0},
   'gpt-6.1-terra':{textIn:1,cachedIn:0.05,textOut:5,imageIn:1,imageOut:0},
   'gpt-6-luna':{textIn:0.1,cachedIn:0.01,textOut:0.5,imageIn:0.1,imageOut:0},
   'gpt-5.6-terra':{textIn:2,cachedIn:0.2,textOut:12,imageIn:2,imageOut:0},

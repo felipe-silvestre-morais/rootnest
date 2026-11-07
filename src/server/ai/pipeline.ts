@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import type {Pool,PoolClient} from 'pg';
 import type {AiConfig} from '@/config/ai';
+import {applyChoice} from '@/config/ai-models';
 import {defaultCoverTemplate,fillPrompt,noDetails,type DetailsRefreshInput,type GenerationInput,type PageEditInput,type PathCoverInput,type PathGenerationInput,type UploadGenerationInput} from '@/features/ai/input';
 import {requestBlocked} from '@/features/ai/sanitize';
 import {withContentActor} from '../db/content-context';
@@ -32,11 +33,13 @@ export class Stop extends Error{constructor(public status:'blocked'|'budget_stop
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 const MAX_TRIES=3;
 
-export async function processRequest(ctx:PipelineContext,id:string,owner:string){
-  const {pool}=ctx;
+export async function processRequest(base:PipelineContext,id:string,owner:string){
+  const {pool}=base;
   function as<T>(run:(client:PoolClient)=>Promise<T>){return withContentActor(pool,owner,run);}
-  const request=(await as(client=>client.query('SELECT input,checkpoint FROM generation_request WHERE id=$1',[id]))).rows[0];
+  const request=(await as(client=>client.query('SELECT input,checkpoint,text_model,image_model,image_quality FROM generation_request WHERE id=$1',[id]))).rows[0];
   if(!request) return;
+  // Each request runs on the models it was made with; older requests without them use the deployment defaults.
+  const ctx={...base,config:applyChoice(base.config,{text:request.text_model,image:request.image_model,quality:request.image_quality})};
   // A call left unsettled by a stopped worker may have been billed: keep its estimate for reconciliation.
   await as(client=>client.query("UPDATE generation_attempt SET status='uncertain',cost_usd=estimated_usd,cost_basis='estimated',error='The worker stopped before this call settled. Reconcile with the provider dashboard.',settled_at=now() WHERE request_id=$1 AND status='started'",[id]));
   const input=request.input as GenerationInput|PathGenerationInput|UploadGenerationInput|PageEditInput|DetailsRefreshInput|PathCoverInput,checkpoint=request.checkpoint as Checkpoint;
