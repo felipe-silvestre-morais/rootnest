@@ -378,9 +378,15 @@ describe('editable prompt rules',()=>{
     const prompt=coverPrompt('A cosy forest scene.');
     expect(prompt.startsWith(SAFETY_PROMPT)).toBe(true);expect(prompt).toContain('A cosy forest scene.');expect(prompt.endsWith(COVER_RULE)).toBe(true);
   });
-  it('asks for a compact header and a grid of teaching panels, with no lesson number or path name',()=>{
+  it('sends the picture-book layout with the teaching brief and print rules',()=>{
     expect(validatePromptTemplate(defaultPromptTemplate)).toBe(defaultPromptTemplate);
-    expect(defaultPromptTemplate).toContain('no more than one tenth of the page');expect(defaultPromptTemplate).toContain('5–7 panels');expect(defaultPromptTemplate).toContain('labels and arrows pointing at the picture');
+    const brief=fillPageTemplate(defaultPromptTemplate,{subject:'Geography',topic:'Maps',ageMin:'4',ageMax:'6',difficulty:'introductory',lessonType:'Explain',paperSize:'A4',orientation:'portrait',prompt:noDetails});
+    const page=imagePrompt({...input,ageMin:4,ageMax:6,brief,goal:'',pageCount:1,pageOne:'Show how to follow a route.',activityStyle:'explain'},1);
+    expect(page).toContain('one large illustration');
+    expect(page).not.toContain('5–7 panels');
+    expect(page).toContain('Show how to follow a route.');
+    expect(page).toContain('no exercises, questions or spaces to write or draw');
+    expect(page).toContain('no more than one tenth of the page');
     expect(defaultPageRules).toContain('("Lesson 3", "3 of 8")');
     const prompt=plannedPrompt({title:'Dinosaur shapes',description:'How dinosaurs are grouped.',earlier:['What is a dinosaur?']});
     expect(prompt).not.toMatch(/lesson \d|learning path/i);expect(prompt).toContain('What is a dinosaur?');

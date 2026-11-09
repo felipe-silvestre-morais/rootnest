@@ -2,7 +2,7 @@ import {activityStyles,defaultEditTemplate,defaultNarrationRules,defaultPageRule
 import {lessonTypes} from '@/features/authoring/document';
 
 // Recorded on every attempt; bump whenever any prompt or schema below changes.
-export const PROMPT_VERSION='2026-11-06.2';
+export const PROMPT_VERSION='2026-11-09.1';
 
 // Sent with every text and image call: the admin's safety rules (kept on each request), inside a heading and two
 // lines that cannot be edited, so request text stays data. Requests made before the rules were editable use the default.
