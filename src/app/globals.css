@@ -1193,3 +1193,26 @@ dialog.plan-dialog:modal { margin:auto; inset:0; }
 .ai-model-table thead th { font-weight:600; color:var(--muted); background:#faf8ff; }.ai-model-table tbody tr:last-child > * { border-bottom:0; }
 .ai-model-table th[scope="row"],.ai-model-table thead th:first-child { text-align:left; }.ai-model-table th[scope="row"] small { display:block; font-weight:400; color:var(--muted); }
 .ai-request-models { font-size:12px; color:var(--muted); }
+
+/* Add existing lessons on the path editor: a wide dialog with filters and newest-first results. */
+.path-add-existing { margin:14px 0; }
+.path-lessons-dialog { width:min(100% - 32px,760px); }
+.path-lessons-filters { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; align-items:end; }
+.path-lessons-filters .form-field { margin:0; min-width:0; }
+.path-lessons-filters select { width:100%; min-height:46px; }
+.path-lessons-words { grid-column:1 / -1; }
+.path-lessons-input { position:relative; }
+.path-lessons-input svg { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
+.path-lessons-input input { padding-left:38px; }
+.path-lessons-fits { grid-column:1 / -1; display:flex; align-items:center; gap:10px; min-height:44px; font-size:15px; }
+.path-lessons-fits input { width:20px; height:20px; flex:none; }
+.path-lessons-filters > .text-link { justify-self:start; grid-column:1 / -1; min-height:44px; }
+.path-lessons-count { color:var(--muted); font-size:14px; }
+.path-lessons-results { list-style:none; padding:0; margin:0; }
+.path-lessons-results li { display:flex; align-items:center; gap:12px; padding:13px 2px; border-bottom:1px solid var(--line); }
+.path-lessons-results li > div { flex:1; min-width:0; }
+.path-lessons-results strong { font-size:15px; overflow-wrap:anywhere; }
+.path-lessons-results p { font-size:13px; color:var(--muted); }
+.path-lessons-results .button { flex:none; font-size:13px; padding:8px 14px; min-height:44px; }
+@media(max-width:640px){ .path-lessons-filters { grid-template-columns:1fr 1fr; } .path-lessons-results li { flex-wrap:wrap; } .path-lessons-results .button { width:100%; justify-content:center; } }
+@media(max-width:420px){ .path-lessons-filters { grid-template-columns:1fr; } }

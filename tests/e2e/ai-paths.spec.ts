@@ -60,9 +60,12 @@ test('admin plans a learning path with AI, edits its planned lessons and generat
   await expect(page).toHaveURL(/\/admin\/paths\/[0-9a-f-]{36}$/,{timeout:15000});
   await expect(page.getByLabel('Path title',{exact:true})).toHaveValue(/telling time/i);await expect(page.getByLabel('Youngest age',{exact:true})).toHaveValue('5');await expect(page.getByLabel('Oldest age',{exact:true})).toHaveValue('8');
   const planned=page.locator('.path-planned-card');await expect(planned).toHaveCount(3);
-  // Already a saved draft, with Save and Publish at the top: no review section, revisions or picker of existing lessons.
+  // Already a saved draft, with Save and Publish at the top: no review section or revisions. Existing lessons can be added too.
   await expect(page.getByLabel('Before you begin',{exact:true})).not.toHaveValue('');
-  await expect(page.getByRole('button',{name:'Save',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Share a thoughtful journey'})).toHaveCount(0);await expect(page.getByRole('button',{name:/revision/i})).toHaveCount(0);await expect(page.getByLabel('Find a published lesson')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Save',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Share a thoughtful journey'})).toHaveCount(0);await expect(page.getByRole('button',{name:/revision/i})).toHaveCount(0);
+  await page.getByRole('button',{name:'Add existing lessons'}).click();const picker=page.getByRole('dialog',{name:'Add existing lessons'});await expect(picker).toBeVisible();
+  await expect(picker.getByLabel('Search words')).toBeVisible();await expect(picker.getByLabel('Only lessons for ages 5–8, this path\'s ages')).toBeChecked();
+  await picker.getByRole('button',{name:'Done'}).click();await expect(picker).toHaveCount(0);
   await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.locator('.form-error[role=alert]')).toContainText('Generate every lesson first, or remove the ones you don');
   await page.screenshot({path:`artifacts/ai-paths/path-${testInfo.project.name}.png`,fullPage:true});
 

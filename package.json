@@ -7,9 +7,9 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "node --env-file=runtime.env node_modules/next/dist/bin/next dev --hostname 127.0.0.1",
+    "dev": "node --use-system-ca --env-file=runtime.env node_modules/next/dist/bin/next dev --hostname 127.0.0.1",
     "build": "next build && node scripts/prepare-standalone.mjs",
-    "start": "node --env-file=runtime.env --env-file-if-exists=.env.local .next/standalone/server.js",
+    "start": "node --use-system-ca --env-file=runtime.env --env-file-if-exists=.env.local .next/standalone/server.js",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
@@ -34,7 +34,7 @@
     "storage:check": "node --env-file-if-exists=.env.local --import tsx scripts/check-storage.ts",
     "storage:cleanup": "node --env-file-if-exists=.env.local --import tsx scripts/cleanup-media.ts",
     "test:integration": "node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts",
-    "ai:worker": "node --env-file-if-exists=.env.local --import tsx scripts/ai-worker.ts"
+    "ai:worker": "node --use-system-ca --env-file-if-exists=.env.local --import tsx scripts/ai-worker.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1158.0",
