@@ -134,7 +134,7 @@ Approval renders the PDF, freezes the revision and can publish it straight away.
 
 ## AI pilot (admin only)
 
-[AI pilot](http://127.0.0.1:3000/admin/ai) turns a short lesson request into a private AI draft. A planner writes the lesson data (title, goals, guidance and answers) and a prompt for each page. An image model draws each complete page. A second reviewer agent checks every page image for exact text, facts, counts, safety, age fit and printability, and pages it asks to revise are regenerated once. The same safety prompt goes with every call; moderation checks the request, the plan and every image. Every call is traced with its prompts, response, tokens, cost and latency, and both requests and calls export as CSV for analysis. Drafts open in Lesson Studio marked as unreviewed AI drafts.
+[AI pilot](http://127.0.0.1:3000/admin/ai) turns a short lesson request into a private AI draft. An image model draws each complete page from the request (page 2 with page 1 attached), then a text model reads the finished pages and writes the lesson data (title, goals, guidance, answers and a read-aloud script). It can also plan learning paths, write details for uploaded pages, redraw a page and draw path covers. The same safety rules go with every call, and moderation checks the request, every image and every piece of generated text. See [AI generation](docs/architecture/03-ai-generation.md). Every call is traced with its prompts, response, tokens, cost and latency, and both requests and calls export as CSV for analysis. Drafts open in Lesson Studio marked as unreviewed AI drafts.
 
 The pilot is off by default. For offline local use, set `AI_PILOT_ENABLED=true` and `AI_PROVIDER=fake` in `.env.local`, restart the app, and run the worker:
 
@@ -215,6 +215,7 @@ The GitHub Actions workflow runs the unit tests on pull requests and pushes to `
 
 ## Product and architecture records
 
+- [Architecture documentation](docs/architecture/README.md): the system, its data model, AI generation and an AWS deployment plan, with diagrams
 - [Spec 00 — charter](docs/specs/00-project-charter.md)
 - [Spec 01 — scope and parent validation](docs/specs/01-product-scope.md)
 - [Spec 02 — parent experience](docs/specs/02-parent-experience.md)
