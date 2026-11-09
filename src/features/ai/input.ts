@@ -70,29 +70,21 @@ export const defaultSafetyRules=`- The audience is children aged 3 to 13 learnin
 export function validateSafetyRules(value:unknown){return field(value,4000,'Safety rules',20);}
 export const defaultPromptTemplate=`Create a richly illustrated lesson page about {topic} ({subject}), in {paperSize} {orientation} orientation, for children aged {ageMin} to {ageMax}. The lesson type is {lessonType} and the difficulty {difficulty}.
 
-Layout:
-- A compact header across the top, no more than one tenth of the page: the lesson's title in big, playful letters and one short line saying what the child will learn. Nothing else goes in the header.
-- Below it, a grid of 5–7 panels (6 is ideal) in two columns on a portrait page or three on a landscape page. The panels are of similar size, each with its own colour and a numbered heading that asks a short question, such as "1. What is a volcano?". A narrow strip of 3–4 fun facts, each a small picture and one line, may close the page.
-- Each panel teaches one point. Together they go from the basic definition to the most interesting ideas. If the request lists what the page covers, give each point its own panel, in that order.
+Composition:
+- Keep the header within the top tenth of the page. Use a playful, readable title and one short line about what the child will learn.
+- Build the page around one large illustration that teaches the main idea. Choose a scene, map, diagram or visual sequence that suits the topic. Give it the most space and guide the child's eye with a gesture, a trail or a clear sequence.
+- Group related teaching points into a few smaller illustrations or short callouts around the main picture. Cover the requested ideas in a clear order without giving every fact its own box. Leave breathing room between ideas and skip extra trivia.
+- If this page is mainly an activity, make the task itself the focus and leave the space it needs. For colouring, keep the shapes the child will colour as large, unfilled outlines and use colour only in supporting elements.
 
-How each panel teaches. Use a different way in each panel, whichever suits its point best:
-- a short definition beside a clear picture;
-- a labelled diagram, with labels and arrows pointing at its parts;
-- numbered steps that show how something happens;
-- 2–4 kinds side by side, each with a picture and one line;
-- 2–3 key words, each with a small picture and a one-line meaning;
-- a map, or a picture of where or when.
-
-Text is short lines, 3–15 words each, never paragraphs. It sits right beside what it describes, with labels and arrows pointing at the picture. A friendly guide character may point things out in a panel or two, but only when it helps.
-
-Fill every panel with teaching: pictures that explain, labels and facts. Leave no large decorative areas, empty banners or pictures that teach nothing. The page should teach a lot at a glance, like a page from an illustrated children's encyclopedia, not a plain worksheet.
-
-Use a premium children's picture-book illustration style: vibrant colours, bold clean outlines, soft pastel backgrounds, playful rounded headings and clear, correctly spelled text. Keep every fact accurate and suitable for the youngest age.`;
+Illustration:
+- Draw with the warmth and energy of a children's picture book. Use bold shapes, a few vivid colours repeated throughout the page, and a light background for printing. Use colour to guide attention, with shapes or labels that still make sense in greyscale.
+- Where characters fit the topic, show them doing something and reacting with curiosity, delight or surprise. Use gentle imagery for serious topics. Make maps, objects and diagrams lively through composition and colour while keeping them accurate.
+- Set short, correctly spelled captions next to what they explain, in large dark type on clear backgrounds. Use simple labels or arrows where they help. Let the picture do most of the explaining for early readers, and pitch the reading load to the youngest age requested.`;
 export const defaultPageTwoTemplate=`Create page 2 of a {lessonType} lesson about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation, at the {difficulty} level.
 
 This page is one activity that helps the child practise and remember what page 1 taught. Activity: {activity}.
 
-Use the same premium children's picture-book illustration style, colours and characters as page 1. Keep the header compact, no more than one tenth of the page: a short, friendly heading for the activity. Then give a few clear numbered steps or prompts that a parent can read aloud. Keep words few and large, and leave big, clear spaces to draw, write, tick, circle or build.
+Match the picture-book illustration style, colours and any recurring characters from page 1. Use one playful visual cue that helps the child start, such as a character showing the first move or a trail leading to the first task. Keep the header compact, no more than one tenth of the page, with a short, friendly heading. Give a few clear steps a parent can read aloud. Keep words few and large, and leave generous, uncluttered space for whatever the activity asks the child to do.
 
 Every question or task must be answerable from page 1. Do not repeat page 1's teaching sections.`;
 export const uploadFields={pageCount:'Number of pages',prompt:"The creator's notes"} as const;
