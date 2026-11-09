@@ -1,6 +1,6 @@
 import type {Pool,PoolClient} from 'pg';
-import {ContentError} from '@/features/authoring/document';
-import {plannedDetails,plannedPrompt,validatePath,validatePlanned,type PathDocument,type PlannedInput,type PlannedOptions,type PlannedPages} from '@/features/paths/document';
+import {ContentError,lessonTypes} from '@/features/authoring/document';
+import {difficulties,plannedDetails,plannedPrompt,validatePath,validatePlanned,type PathDocument,type PlannedInput,type PlannedOptions,type PlannedPages} from '@/features/paths/document';
 import type {AiConfig} from '@/config/ai';
 import type {Outline} from '../ai/outline';
 import {createGenerationRequest} from '../ai/service';
@@ -112,9 +112,45 @@ export async function searchWorkshop(pool:Pool,actor:string,query:WorkshopQuery)
   const items=(result.items as (Omit<WorkshopPath,'images'>&{pageAssets:string[]})[]).map(({pageAssets,...item})=>({...item,images:pageAssets.map(link)}));
   return {items:items as WorkshopPath[],counts:{...counts,all} as Record<WorkshopState,number>};
 });}
+// The path editor's choices: subjects, and the topics that have published lessons for the lesson search.
 export async function pathOptions(pool:Pool,actor:string){return withContentActor(pool,actor,async client=>{
-  await assertReviewer(client);const subjects=(await client.query('SELECT id,name FROM subject ORDER BY name')).rows;
-  const lessons=(await client.query(`SELECT r.id,r.lesson_id,r.title,r.revision_number,r.age_min,r.age_max,s.name AS subject FROM lesson_revision r JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id WHERE r.status='approved' AND r.visibility='public' ORDER BY r.title,r.revision_number DESC LIMIT 500`)).rows;return {subjects,lessons};
+  await assertReviewer(client);const subjects=(await client.query('SELECT id,name FROM subject ORDER BY name')).rows as {id:string;name:string}[];
+  const topics=(await client.query(`SELECT t.id,t.title,t.subject_id AS "subjectId" FROM topic t WHERE EXISTS(SELECT FROM lesson l JOIN lesson_revision r ON r.lesson_id=l.id WHERE l.primary_topic_id=t.id AND r.status='approved' AND r.visibility='public') ORDER BY t.title`)).rows as {id:string;title:string;subjectId:string}[];
+  const published=(await client.query("SELECT count(DISTINCT lesson_id)::int AS n FROM lesson_revision WHERE status='approved' AND visibility='public'")).rows[0].n as number;
+  return {subjects,topics,published};
+});}
+// Add existing lessons: published lessons by words, subject, topic, type, difficulty and the path's ages, newest first.
+export const PATH_LESSON_PAGE=20;
+export type PathLessonQuery={q:string;subject:string|null;topic:string|null;type:keyof typeof lessonTypes|null;difficulty:(typeof difficulties)[number]|null;ageMin:number|null;ageMax:number|null;offset:number};
+export type PathLessonResult={id:string;lesson_id:string;title:string;description:string;revision_number:number;age_min:number;age_max:number;subject:string;topic:string;activity_type:string;difficulty:string;published_at:string|null};
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Unknown or malformed values are dropped. Ages are kept only as a valid pair, so the search finds lessons that fit the whole range.
+export function pathLessonQuery(params:Record<string,string|undefined>):PathLessonQuery{
+  const one=(key:string)=>(params[key]??'').trim(),age=(key:string)=>{const n=Number(one(key));return one(key)&&Number.isInteger(n)&&n>=3&&n<=13?n:null;};
+  let ageMin=age('ageMin'),ageMax=age('ageMax');if(ageMin===null||ageMax===null||ageMin>ageMax)ageMin=ageMax=null;
+  const offset=Number(one('offset')),type=one('type'),difficulty=one('difficulty');
+  return {q:one('q').slice(0,100),subject:/^[\w-]{1,64}$/.test(one('subject'))?one('subject'):null,topic:uuid.test(one('topic'))?one('topic'):null,
+    type:Object.hasOwn(lessonTypes,type)?type as PathLessonQuery['type']:null,difficulty:(difficulties as readonly string[]).includes(difficulty)?difficulty as PathLessonQuery['difficulty']:null,
+    ageMin,ageMax,offset:Number.isInteger(offset)&&offset>=0&&offset<=10000?offset:0};
+}
+export async function searchPathLessons(pool:Pool,actor:string,query:PathLessonQuery){return withContentActor(pool,actor,async client=>{
+  await assertReviewer(client);
+  const values:unknown[]=[],where:string[]=[],add=(sql:string,value:unknown)=>{values.push(value);where.push(sql.replaceAll('?',`$${values.length}`));};
+  if(query.subject)add('t.subject_id=?',query.subject);
+  if(query.topic)add('t.id=?::uuid',query.topic);
+  if(query.type)add('c.activity_type=?',query.type);
+  if(query.difficulty)add('c.difficulty=?',query.difficulty);
+  if(query.ageMin!==null)add('c.age_min<=?',query.ageMin);
+  if(query.ageMax!==null)add('c.age_max>=?',query.ageMax);
+  // Every word must appear in the title, summary, tags, topic or subject.
+  for(const word of query.q.split(/\s+/).filter(Boolean).slice(0,8))add("concat_ws(' ',c.title,c.description,c.tags::text,t.title,s.name) ILIKE ?",`%${word.replace(/[\\%_]/g,match=>`\\${match}`)}%`);
+  values.push(PATH_LESSON_PAGE+1,query.offset);
+  const rows=(await client.query(`SELECT c.id,c.lesson_id,c.title,c.description,c.revision_number,c.age_min,c.age_max,s.name AS subject,t.title AS topic,c.activity_type,c.difficulty,c.approved_at AS published_at,count(*) OVER()::int AS total
+    FROM (SELECT DISTINCT ON (r.lesson_id) r.* FROM lesson_revision r WHERE r.status='approved' AND r.visibility='public' ORDER BY r.lesson_id,r.revision_number DESC) c
+    JOIN lesson l ON l.id=c.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id
+    ${where.length?`WHERE ${where.join(' AND ')}`:''} ORDER BY c.approved_at DESC NULLS LAST,c.created_at DESC,c.id LIMIT $${values.length-1} OFFSET $${values.length}`,values)).rows;
+  const total=(rows[0]?.total as number|undefined)??0;for(const row of rows)delete row.total;
+  return {total,items:rows.slice(0,PATH_LESSON_PAGE) as PathLessonResult[],more:rows.length>PATH_LESSON_PAGE};
 });}
 // keep: lessons already in the path that may stay even if they are not published (a parent's own lessons).
 async function dependencies(client:PoolClient,doc:PathDocument,keep:string[]=[]){
