@@ -111,6 +111,24 @@ The [Lesson Studio](http://127.0.0.1:3000/admin/lessons) is for administrators. 
 
 Every preview, page image and PDF carries a Rootnest footer watermark (icon, wordmark and "Free printable lessons at ‹address›") outside the artwork. The address is `SITE_ADDRESS` when set, otherwise `APP_URL`'s host; set the real domain before launch. Renders are stored privately per revision under `renders/` and regenerated when pages, text, the address or the renderer change. See [storage and studio operations](docs/operations/media-and-studio.md). No default admin account is installed.
 
+### Run everything with one command (Windows)
+
+After the first setup above, this starts everything: the Docker services, the website, the AI worker and the email worker.
+
+```powershell
+pwsh -File scripts/start-local.ps1
+```
+
+It opens a Windows Terminal window with three tabs: **rootnest server**, **rootnest ai worker** and **rootnest email worker**. If one of them stops, it starts again by itself after 5 seconds. Each one writes a log to `logs\server.log`, `logs\ai.log` and `logs\email.log`, so you can see why it stopped. Closing your editor or Claude does not stop them.
+
+| To | Run |
+|---|---|
+| Start everything | `pwsh -File scripts/start-local.ps1` |
+| Rebuild first, after changing code or switching branches | `pwsh -File scripts/start-local.ps1 -Build` |
+| Stop the website and workers (Docker keeps running) | `pwsh -File scripts/start-local.ps1 -Stop` |
+
+To do it by hand instead, run `npm run db:up` and `npm run build`, then run each of these in its own terminal: `npm start`, `npm run ai:worker -- --watch` and `npm run auth:worker`.
+
 ## Admin control centre
 
 Staff (moderators and administrators) see an **Admin** link in the site header that opens the [control centre](http://127.0.0.1:3000/admin). It gathers every staff tool, with live counts: editorial review, moderation, Lesson Studio and the AI pilot (administrators only), the path workshop and beta readiness. Every admin page carries a dark "Admin area" bar with links back to the control centre and to the family site. My account now holds only parent settings, plus a single link to the control centre for staff.
