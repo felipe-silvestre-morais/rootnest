@@ -54,7 +54,9 @@ if($Build -or -not (Test-Path '.next/standalone/server.js')){
 # One window, three tabs. Each tab runs this script with -Run.
 # Start-Process does not quote list items, so build one quoted command line.
 $script=Join-Path $PSScriptRoot 'start-local.ps1'
-$tabs=foreach($name in 'server','ai','email'){"new-tab --title `"$($titles[$name])`" -d `"$repo`" pwsh -NoExit -File `"$script`" -Run $name"}
+# The full path of this PowerShell: the Microsoft Store version's "pwsh" shortcut is not always found by Windows Terminal.
+$pwsh=Join-Path $PSHOME 'pwsh.exe'
+$tabs=foreach($name in 'server','ai','email'){"new-tab --title `"$($titles[$name])`" -d `"$repo`" `"$pwsh`" -NoExit -File `"$script`" -Run $name"}
 Start-Process wt.exe -ArgumentList ('-w new '+($tabs -join ' ; '))
 
 'Waiting for http://127.0.0.1:3000 ...'
