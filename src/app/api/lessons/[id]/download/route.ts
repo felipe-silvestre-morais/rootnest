@@ -6,7 +6,7 @@ import {renderLesson,type RenderKind} from '@/server/render/service';
 import {fileResponse,renderLimitKey} from '@/server/render/http';
 import {ContentError} from '@/features/authoring/document';
 import {after} from 'next/server';
-import {recordFunnel,recordLessonStat} from '@/server/beta/funnel';
+import {countFunnel,recordLessonStat} from '@/server/beta/funnel';
 // Watermarked lesson PDF, parent guide PDF or a print-resolution A4 page image.
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){try{
   const id=validId((await params).id),query=new URL(request.url).searchParams,actor=(await currentParent(request.headers))?.id??null;
@@ -17,6 +17,6 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
   // intent=view: the on-screen page viewer, not a download. intent=print: the Print lesson button.
   const intent=query.get('intent');
   if(intent==='view')return fileResponse(render.bytes,render.mimeType,render.filename,'inline');
-  after(async()=>{await recordFunnel(getPool(),'download',request.headers);await recordLessonStat(getPool(),id,intent==='print'?'print':'download',request.headers);});
+  countFunnel(getPool(),'download',request.headers);after(async()=>{await recordLessonStat(getPool(),id,intent==='print'?'print':'download',request.headers);});
   return fileResponse(render.bytes,render.mimeType,render.filename,intent==='print'?'inline':'attachment');
 }catch(error){return apiError(error);}}

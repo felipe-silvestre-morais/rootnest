@@ -2,7 +2,7 @@ import type {Pool} from 'pg';
 import {ContentError} from '@/features/authoring/document';
 import {slugify} from '@/features/catalogue/filters';
 import {withContentActor} from '../db/content-context';
-import {publicPath,type PathView} from '../paths/service';
+import {pathViews,type PathView} from '../paths/service';
 
 // Spec 20: optional public creator names. Public only when the parent turns it on;
 // moderators can hide one (migration 0029).
@@ -50,10 +50,10 @@ export async function creatorPage(pool:Pool,slug:string){
     const lessons:CreatorLesson[]=(await client.query(`SELECT DISTINCT ON (l.id) l.id AS "lessonId",r.id AS "revisionId",r.title,s.name AS subject,r.age_min AS "ageMin",r.age_max AS "ageMax",r.minutes
       FROM lesson l JOIN lesson_revision r ON r.lesson_id=l.id AND r.status='approved' AND r.visibility='public' JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id
       WHERE l.owner_id=$1 AND l.contributed ORDER BY l.id,r.revision_number DESC`,[profile.user_id])).rows;
-    const pathIds=(await client.query("SELECT DISTINCT p.id FROM learning_path p JOIN path_revision r ON r.path_id=p.id AND r.status='approved' AND r.visibility='public' WHERE p.owner_id=$1 AND p.kind='parent'",[profile.user_id])).rows.map(row=>row.id as string);
-    return {name:profile.name as string,slug:profile.slug as string,since:new Date(profile.created_at).toISOString(),lessons:lessons.sort((a,b)=>a.title.localeCompare(b.title,'en-GB')),pathIds};
+    // Each shared path's current public version, read together (one query per path was one transaction per path).
+    const revisionIds=(await client.query("SELECT DISTINCT ON(r.path_id) r.id FROM learning_path p JOIN path_revision r ON r.path_id=p.id AND r.status='approved' AND r.visibility='public' WHERE p.owner_id=$1 AND p.kind='parent' ORDER BY r.path_id,r.revision_number DESC",[profile.user_id])).rows.map(row=>row.id as string);
+    const paths:PathView[]=await pathViews(client,revisionIds);
+    return {name:profile.name as string,slug:profile.slug as string,since:new Date(profile.created_at).toISOString(),lessons:lessons.sort((a,b)=>a.title.localeCompare(b.title,'en-GB')),paths};
   });
-  if(!data)return null;
-  const paths:PathView[]=[];for(const id of data.pathIds){const path=await publicPath(pool,id);if(path)paths.push(path);}
-  return {...data,paths};
+  return data;
 }

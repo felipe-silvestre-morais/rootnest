@@ -1,3 +1,4 @@
+import {cache} from 'react';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {BookOpen} from 'lucide-react';
@@ -8,7 +9,7 @@ import {lessonPath} from '@/features/catalogue/filters';
 import {PathCard} from '@/components/paths/path-card';
 import {HideCreator} from '@/components/community/hide-creator';
 export const dynamic='force-dynamic';
-const load=async(slug:string)=>/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)?creatorPage(getPool(),slug):null;
+const load=cache(async(slug:string)=>/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)?creatorPage(getPool(),slug):null);
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const creator=await load((await params).slug);return creator?{title:`${creator.name} · Creator`,robots:{index:false,follow:true}}:{title:'Creator not found'};}
 // Spec 20: a parent's public creator page, only when they chose a public name.
 export default async function CreatorPage({params}:{params:Promise<{slug:string}>}){

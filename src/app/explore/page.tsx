@@ -8,13 +8,13 @@ import { ResourceTabs } from "@/components/resource-tabs";
 import { PAGE_SIZE, catalogueHref, hasFilters, noFilters, parseCatalogueFilters } from "@/features/catalogue/filters";
 import { mixForExplore } from "@/features/catalogue/explore-order";
 import { favouriteRating } from "@/features/community/reviews";
-import { catalogueSubjects, libraryTaste, searchCatalogue } from "@/server/catalogue/service";
-import { browsePaths, countPaths, pathTaste } from "@/server/paths/service";
+import { libraryTaste } from "@/server/catalogue/service";
+import { exploreLessons, explorePathCount, explorePaths, exploreSubjects } from "@/server/catalogue/explore-cache";
+import { pathTaste } from "@/server/paths/service";
 import { currentParent } from "@/server/auth/session";
 import { getPool } from "@/server/db/client";
 import { headers } from "next/headers";
-import { after } from "next/server";
-import { recordFunnel } from "@/server/beta/funnel";
+import { countFunnel } from "@/server/beta/funnel";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const view = parseCatalogueFilters(await searchParams).view, paths = view === "paths";
@@ -28,13 +28,14 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const showPaths = filters.view === "paths", showAll = filters.view === "all", withPaths = showPaths || showAll, pathFilters = { age: filters.age, subject: filters.subject, from: filters.from, tag: filters.tag, q: filters.q };
   // Step 4 of the Explore order looks at what a signed-in parent has saved.
   const parent = await currentParent(), [lessonTaste, savedPaths] = parent ? await Promise.all([showPaths ? null : libraryTaste(pool, parent.id), withPaths ? pathTaste(pool, parent.id) : null]) : [null, null];
-  const [subjects, results, paths, pathTotal] = await Promise.all([catalogueSubjects(pool), searchCatalogue(pool, filters, lessonTaste), withPaths ? browsePaths(pool, pathFilters, savedPaths) : null, withPaths ? null : countPaths(pool, pathFilters)]);
+  // Shared results are kept for a few seconds (server/catalogue/explore-cache); only a parent with saves reads fresh.
+  const [subjects, results, paths, pathTotal] = await Promise.all([exploreSubjects(pool), exploreLessons(pool, filters, lessonTaste), withPaths ? explorePaths(pool, pathFilters, savedPaths) : null, withPaths ? null : explorePathCount(pool, pathFilters)]);
   const pathCount = paths?.length ?? pathTotal ?? 0;
   const tabs = [{ kind: "all" as const, href: catalogueHref(filters, { view: "all" }, ""), count: results.total + pathCount, current: showAll }, { kind: "lesson" as const, href: catalogueHref(filters, { view: "lessons" }, ""), count: results.total, current: filters.view === "lessons" },{ kind: "path" as const, href: catalogueHref(filters, { view: "paths" }, ""), count: pathCount, current: showPaths }];
   const mixed = showAll ? mixForExplore(results.lessons, paths ?? [], !!filters.q, favouriteRating.ratings).slice(0, PAGE_SIZE * filters.page) : [], mixedTotal = results.total + pathCount;
   const nothingPublished = subjects.every(item => item.lessons === 0), request = await headers();
   // Daily totals only; the search words themselves are never stored.
-  after(() => recordFunnel(pool, filters.q ? "search" : "explore_view", request));
+  countFunnel(pool, filters.q ? "search" : "explore_view", request);
   return <>
     <section className="container discovery-section" id="find-a-lesson" aria-labelledby="discovery-title">
       <header className="explore-banner">

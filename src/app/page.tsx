@@ -5,15 +5,15 @@ import { myPlan } from "@/server/plans/service";
 import { dayKey } from "@/features/plans/calendar";
 import { getPool } from "@/server/db/client";
 import { ContinueCard } from "@/components/plans/continue-card";
-import { publishedLesson } from "@/server/catalogue/service";
-import { browsePaths, publicPath } from "@/server/paths/service";
+import { explorePaths, landingLesson, landingPath } from "@/server/catalogue/explore-cache";
 import { lessonPath } from "@/features/catalogue/filters";
 import { landingLessonId, landingPathId } from "@/config/landing";
 
 // The real lesson in the landing photos and a real learning path; any path Explore would show stands in if that one is gone.
 async function Landing() {
-  const pool = getPool(), [found, chosenPath] = await Promise.all([publishedLesson(pool, landingLessonId), publicPath(pool, landingPathId)]);
-  const path = chosenPath ?? (await browsePaths(pool, {}))[0] ?? null, l = found?.lesson;
+  // Every visitor sees the same landing content, so it is shared for a few seconds (server/catalogue/explore-cache).
+  const pool = getPool(), [found, chosenPath] = await Promise.all([landingLesson(pool, landingLessonId), landingPath(pool, landingPathId)]);
+  const path = chosenPath ?? (await explorePaths(pool, {}, null))[0] ?? null, l = found?.lesson;
   const lesson = l ? { revisionId: l.id, href: lessonPath(l.title, l.lesson_id), title: l.title, description: l.description, subject: l.subject, ageMin: l.age_min, ageMax: l.age_max, minutes: l.minutes, pages: found.pages.length, guidance: l.parent_guidance ?? "", answers: l.answers ?? [] } : null;
   return <LandingPage lesson={lesson} path={path} />;
 }

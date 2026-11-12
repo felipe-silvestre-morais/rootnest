@@ -1,21 +1,22 @@
+import {cache} from 'react';
 import {headers} from 'next/headers';
-import {after} from 'next/server';
 import {notFound,permanentRedirect} from 'next/navigation';
 import {parseLessonSlug,slugify,lessonPath} from '@/features/catalogue/filters';
 import {publishedLesson,relatedLessons} from '@/server/catalogue/service';
 import {pathsWithLesson} from '@/server/paths/service';
 import {communityFor} from '@/server/community/service';
-import {recordFunnel} from '@/server/beta/funnel';
+import {countFunnel} from '@/server/beta/funnel';
 import {getPool} from '@/server/db/client';
 import {LessonDetail} from '@/components/catalogue/lesson-detail';
 import {StructuredData} from '@/components/structured-data';
 import {isoMinutes,siteOrigin} from '@/config/site';
 
 export const dynamic = "force-dynamic";
-async function load(slug: string) {
+// The metadata and the page both need the lesson; cache() reads it once per request.
+const load = cache(async (slug: string) => {
   const parsed = parseLessonSlug(slug);
   return parsed ? { parsed, data: await publishedLesson(getPool(), parsed.lessonId) } : null;
-}
+});
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const found = await load((await params).slug);
   if (!found?.data) return { title: "Lesson not found" };
@@ -31,7 +32,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   // Titles can change between revisions; old addresses keep working.
   if (found.parsed.titleSlug !== slugify(lesson.title)) permanentRedirect(lessonPath(lesson.title, lesson.lesson_id));
   const [community, paths, related] = await Promise.all([communityFor(getPool(), null, "lesson", lesson.lesson_id), pathsWithLesson(getPool(), lesson.lesson_id), relatedLessons(getPool(), lesson)]), request = await headers(), origin = siteOrigin();
-  after(() => recordFunnel(getPool(), "lesson_view", request));
+  countFunnel(getPool(), "lesson_view", request);
   return <>
     <StructuredData data={{ "@context": "https://schema.org", "@type": "LearningResource", name: lesson.title, description: lesson.description, keywords: lesson.tags.join(", "), url: `${origin}${lessonPath(lesson.title, lesson.lesson_id)}`,
       image: `${origin}/api/lessons/${lesson.id}/preview?page=1`, learningResourceType: "Printable worksheet", educationalUse: "Parent-led lesson", inLanguage: "en-GB", isAccessibleForFree: true,
