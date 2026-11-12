@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { isIP } from "node:net";
+import { trustedClientIp } from "@/server/auth/client-ip";
 import { getAuth } from "@/server/auth";
 import { readAuthConfig } from "@/config/auth";
 import { getPool } from "@/server/db/client";
@@ -33,10 +33,9 @@ async function handle(request: Request) {
     const sanitizedHeaders=new Headers(request.headers);
     // Forwarded headers are only trusted when explicitly configured at deployment.
     sanitizedHeaders.delete("x-rootnest-client-ip");
-    const trustedHeader=process.env.AUTH_TRUSTED_IP_HEADER;
-    const ip=trustedHeader ? request.headers.get(trustedHeader) : (config.development ? "127.0.0.1" : "unknown");
-    if(!config.development && (!ip || !isIP(ip))) return Response.json({message:"Account access is temporarily unavailable. Please try again shortly."},{status:503});
-    sanitizedHeaders.set("x-rootnest-client-ip",ip ?? "unknown");
+    const ip=trustedClientIp(request.headers) ?? (config.development ? "127.0.0.1" : null);
+    if(!ip) return Response.json({message:"Account access is temporarily unavailable. Please try again shortly."},{status:503});
+    sanitizedHeaders.set("x-rootnest-client-ip",ip);
     const response=await getAuth().handler(new Request(request.url,{method:request.method,headers:sanitizedHeaders,body:serializedBody}));
     if(config.development && request.method==="POST" && response.ok && ["sign-up/email","request-password-reset","send-verification-email"].includes(pathname)) {
       // The auth transaction has committed. Production uses the durable worker.

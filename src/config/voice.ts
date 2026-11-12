@@ -9,6 +9,7 @@ export function readVoiceConfig(env:Record<string,string|undefined>=process.env)
     voiceId:env.ELEVENLABS_VOICE_ID??'',model:env.ELEVENLABS_MODEL||'eleven_v3',usdPer1kChars:price,timeoutMs:timeout,problem:null};
   // Report configuration problems instead of throwing, so the studio can explain them.
   if(provider==='fake'&&!development) config.problem='The fake voice provider is limited to development and tests.';
+  else if(provider==='elevenlabs'&&!development&&!config.baseUrl.startsWith('https://')) config.problem='ELEVENLABS_BASE_URL must use HTTPS.';
   else if(provider==='elevenlabs'&&!config.apiKey) config.problem='Set ELEVENLABS_API_KEY to make read-aloud audio.';
   else if(provider==='elevenlabs'&&!/^[A-Za-z0-9]{10,40}$/.test(config.voiceId)) config.problem='Set ELEVENLABS_VOICE_ID to the voice that reads lessons aloud.';
   else if(!Number.isFinite(price)||price<0||price>10||!Number.isFinite(timeout)||timeout<5000||timeout>600000) config.problem='Check VOICE_USD_PER_1K_CHARS and VOICE_TIMEOUT_MS.';
