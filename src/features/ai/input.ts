@@ -13,13 +13,48 @@ export type ActivityStyle=keyof typeof activityStyles;
 // Page 2 of a two-page lesson is one activity. The path planner prefers hands-on, then a quiz, then whichever fits best.
 export const pageTwoActivities={'hands-on':'Hands-on','quiz':'Quiz','draw':'Draw','talk':'Talk','match':'Match','sort':'Sort','spot':'Spot and find','sequence':'Sequence','fill-in':'Fill in','colour':'Colour','count':'Count','hunt':'Hunt','make':'Make','act-out':'Act out','measure':'Measure'} as const;
 export type PageTwoActivity=keyof typeof pageTwoActivities;
+// How the pages look, chosen by the creator: the label is shown in the forms, the text goes into the page prompt.
+export const imageStyles={
+  storybook:{label:'Storybook: soft and cosy, for little ones',prompt:'a warm storybook look with soft rounded shapes, cute friendly characters and gentle textures, still bright and colourful, never pale or dull.'},
+  cartoon:{label:'Cartoon adventure: bright and fun',prompt:'a bright cartoon adventure like a modern animated film: bold colours, expressive characters in action, playful shapes, movement and fun.'},
+  vivid:{label:'Vivid pop: bold and full of energy',prompt:'vivid pop energy: electric, saturated colours, strong contrast, dynamic angles, bursts and shapes that leap off the page.'},
+  comic:{label:'Comic book: dynamic, for older children',prompt:'a dynamic comic-book look for older children: cool characters in action poses, bold inks, speech bubbles and dramatic panels.'},
+  explorer:{label:'Explorer: detailed and realistic, for older children',prompt:'detailed semi-realistic illustration like a premium nature or science magazine: rich detail, dramatic light, close-ups and cutaways, exciting and grown-up but friendly.'}
+} as const;
+export type ImageStyle=keyof typeof imageStyles;
+export const textAmounts={
+  few:{label:'Few words: the pictures teach',prompt:'very few, about 30 words in all: a title, labels and tiny captions.'},
+  some:{label:'Some words',prompt:'about 60–90 words in all, in short lines and labels beside the pictures. No paragraphs.'},
+  more:{label:'More words: fuller explanations',prompt:'up to about 150 words in all, still short lines and labels, never long paragraphs.'}
+} as const;
+export type TextAmount=keyof typeof textAmounts;
+export const sectionCounts={
+  auto:{label:'Let the AI choose',prompt:'whatever layout best fits the request.'},
+  one:{label:'One big scene',prompt:'one big illustrated scene filling the page, with labels and callouts inside it.'},
+  few:{label:'2–3 sections',prompt:'two or three large sections.'},
+  many:{label:'4–6 sections',prompt:'four to six sections, each with its own big picture.'}
+} as const;
+export type Sections=keyof typeof sectionCounts;
+export type PageLook={imageStyle:ImageStyle;textAmount:TextAmount;sections:Sections};
+export const defaultLook:PageLook={imageStyle:'cartoon',textAmount:'some',sections:'auto'};
+// Unknown or missing choices fall back to the defaults.
+export function pageLook(v:Record<string,unknown>):PageLook{
+  const pick=<T extends string>(value:unknown,allowed:Record<T,unknown>,fallback:T)=>typeof value==='string'&&value in allowed?value as T:fallback;
+  return {imageStyle:pick(v.imageStyle,imageStyles,defaultLook.imageStyle),textAmount:pick(v.textAmount,textAmounts,defaultLook.textAmount),sections:pick(v.sections,sectionCounts,defaultLook.sections)};
+}
+// [value, label] pairs for a select.
+export const lookChoices=(options:Record<string,{label:string}>):[string,string][]=>Object.entries(options).map(([value,option])=>[value,option.label]);
+// The template values for a page's look.
+export const lookValues=(look:Partial<PageLook>)=>{const l=pageLook(look);return {style:imageStyles[l.imageStyle].prompt,textAmount:textAmounts[l.textAmount].prompt,sections:sectionCounts[l.sections].prompt};};
 export type PageTwo={activity:PageTwoActivity;idea:string};
 // The template adds its own full stop after the activity.
 export const pageTwoText=(page:PageTwo)=>`${pageTwoActivities[page.activity]}: ${page.idea.trim().replace(/\.+$/,'')||'choose the activity that best practises page 1'}`;
 // goal holds the creator's prompt. Without a pageCount the lesson has one page; older requests have no difficulty.
 // pageOne says what page 1 covers; a two-page lesson has pageTwo, drawn from pageTwoBrief (the page 2 template).
 // detailsBrief is the lesson-details template merged at request time, like brief.
-export type GenerationInput={kind?:'lesson';topicId:string;ageMin:number;ageMax:number;pageCount?:1|2;goal:string;activityStyle:ActivityStyle;notes:string;difficulty?:Difficulty;brief?:string;detailsBrief?:string;pageTwoBrief?:string;pageOne?:string;pageTwo?:PageTwo;paperSize?:PaperSize;orientation?:Orientation;safetyRules?:string;rules?:PromptRules};
+// requestFirst: the creator's request opens the page prompt and wins over the template (requests made since
+// 2026-11-12). Older requests keep the template first, with the request added at its end.
+export type GenerationInput={kind?:'lesson';topicId:string;ageMin:number;ageMax:number;pageCount?:1|2;goal:string;activityStyle:ActivityStyle;notes:string;difficulty?:Difficulty;brief?:string;detailsBrief?:string;pageTwoBrief?:string;pageOne?:string;pageTwo?:PageTwo;paperSize?:PaperSize;orientation?:Orientation;safetyRules?:string;rules?:PromptRules;requestFirst?:boolean}&Partial<PageLook>;
 // A learning path request: one call plans lessonCount lessons, or as many as the topic needs when it is left out.
 // brief is the path template merged at request time.
 export type PathGenerationInput={kind:'path';topicId:string;ageMin:number;ageMax:number;lessonCount?:number;goal:string;notes:'';brief?:string;safetyRules?:string;rules?:PromptRules;coverTemplate?:string};
@@ -43,10 +78,12 @@ type PaperSize=typeof paperSizes[number];type Orientation=typeof orientations[nu
 type Difficulty=LessonDocument['difficulty'];
 
 // The prompt template wraps the creator's prompt with their choices. brief keeps the merged text on each request.
-export const promptFields={subject:'Subject',topic:'Topic',ageMin:'Youngest age',ageMax:'Oldest age',difficulty:'Difficulty',lessonType:'Lesson type',paperSize:'Paper size',orientation:'Orientation',prompt:"The creator's prompt"} as const;
+// {prompt} is the creator's request. The page prompt sends it first, before the template, so page templates don't need it.
+const lessonFields={subject:'Subject',topic:'Topic',ageMin:'Youngest age',ageMax:'Oldest age',difficulty:'Difficulty',lessonType:'Lesson type',paperSize:'Paper size',orientation:'Orientation',prompt:"The creator's prompt"} as const;
+export const promptFields={...lessonFields,style:'Image style',textAmount:'Amount of text',sections:'Sections'} as const;
 export type PromptValues=Record<keyof typeof promptFields,string>;
 // The lesson-details template also knows how many pages were drawn.
-export const detailsFields={...promptFields,pageCount:'Number of pages'} as const;
+export const detailsFields={...lessonFields,pageCount:'Number of pages'} as const;
 export type DetailsValues=Record<keyof typeof detailsFields,string>;
 // The page 2 template also knows the activity.
 export const pageTwoFields={...promptFields,activity:'Page 2 activity'} as const;
@@ -68,33 +105,17 @@ export const defaultSafetyRules=`- The audience is children aged 3 to 13 learnin
 - Prefer accuracy to invention. Do not invent facts, statistics, quotations or sources. Keep claims simple and verifiable.
 - Real school topics such as history, conflict, the human body, puberty, illness, loss, food chains and personal safety are welcome when taught factually and gently for the youngest age. Mention them without graphic detail; do not refuse them.`;
 export function validateSafetyRules(value:unknown){return field(value,4000,'Safety rules',20);}
-export const defaultPromptTemplate=`Create a richly illustrated lesson page about {topic} ({subject}), in {paperSize} {orientation} orientation, for children aged {ageMin} to {ageMax}. The lesson type is {lessonType} and the difficulty {difficulty}.
-
-Layout:
-- A compact header across the top, no more than one tenth of the page: the lesson's title in big, playful letters and one short line saying what the child will learn. Nothing else goes in the header.
-- Below it, a grid of 5–7 panels (6 is ideal) in two columns on a portrait page or three on a landscape page. The panels are of similar size, each with its own colour and a numbered heading that asks a short question, such as "1. What is a volcano?". A narrow strip of 3–4 fun facts, each a small picture and one line, may close the page.
-- Each panel teaches one point. Together they go from the basic definition to the most interesting ideas. If the request lists what the page covers, give each point its own panel, in that order.
-
-How each panel teaches. Use a different way in each panel, whichever suits its point best:
-- a short definition beside a clear picture;
-- a labelled diagram, with labels and arrows pointing at its parts;
-- numbered steps that show how something happens;
-- 2–4 kinds side by side, each with a picture and one line;
-- 2–3 key words, each with a small picture and a one-line meaning;
-- a map, or a picture of where or when.
-
-Text is short lines, 3–15 words each, never paragraphs. It sits right beside what it describes, with labels and arrows pointing at the picture. A friendly guide character may point things out in a panel or two, but only when it helps.
-
-Fill every panel with teaching: pictures that explain, labels and facts. Leave no large decorative areas, empty banners or pictures that teach nothing. The page should teach a lot at a glance, like a page from an illustrated children's encyclopedia, not a plain worksheet.
-
-Use a premium children's picture-book illustration style: vibrant colours, bold clean outlines, soft pastel backgrounds, playful rounded headings and clear, correctly spelled text. Keep every fact accurate and suitable for the youngest age.`;
-export const defaultPageTwoTemplate=`Create page 2 of a {lessonType} lesson about {topic}, {subject}, for children aged {ageMin} to {ageMax} in {paperSize} {orientation} orientation, at the {difficulty} level.
-
-This page is one activity that helps the child practise and remember what page 1 taught. Activity: {activity}.
-
-Use the same premium children's picture-book illustration style, colours and characters as page 1. Keep the header compact, no more than one tenth of the page: a short, friendly heading for the activity. Then give a few clear numbered steps or prompts that a parent can read aloud. Keep words few and large, and leave big, clear spaces to draw, write, tick, circle or build.
-
-Every question or task must be answerable from page 1. Do not repeat page 1's teaching sections.`;
+// Kept short on purpose: the creator's request comes before it and decides what the page shows.
+export const defaultPromptTemplate=`Draw one printable {paperSize} {orientation} lesson page about {topic} ({subject}) for children aged {ageMin}–{ageMax} and a parent. Lesson type: {lessonType}. Difficulty: {difficulty}.
+Style: {style}
+Words: {textAmount}
+Layout: {sections}
+Make it stunning, a page children can't wait to grab: bright saturated colours, light and depth, lively characters full of expression, one big eye-catching main picture, and pictures that teach. Never flat, pale, dull or clip-art. Keep every fact accurate.`;
+export const defaultPageTwoTemplate=`Draw page 2 of this {lessonType} lesson about {topic} ({subject}) for children aged {ageMin}–{ageMax}: one activity that practises what page 1 teaches. Activity: {activity}.
+Style: {style} Use the same characters and colours as page 1.
+Words: {textAmount}
+Layout: {sections}
+Make it as exciting as page 1, with big clear spaces to draw, write, tick or build. Every task must be answerable from page 1.`;
 export const uploadFields={pageCount:'Number of pages',prompt:"The creator's notes"} as const;
 export type UploadValues=Record<keyof typeof uploadFields,string>;
 // Shorter than the generated-lesson details: a parent reads these beside pages that already say a lot.
@@ -162,12 +183,8 @@ Write in warm, plain English with no jargon.
 More details:
 {prompt}`;
 // The rules added to every page image and redraw, after the template. Pages are never labelled with their number or ages.
-export const defaultPageRules=`- Spell every word correctly and keep it large enough to read when printed.
-- Keep important content inside the page.
-- Never write a page number, "Page 1", "Page 2", "1 of 2", the children's ages, an age range, a grade or a level anywhere on the page. The ages only guide the style and difficulty.
-- Never write the lesson's number or place in a series ("Lesson 3", "3 of 8"), the name of a learning path or course, or a badge naming the subject, lesson type or difficulty. The page shows only the lesson's title and what it teaches.
-- Keep the header compact, no more than one tenth of the page, and give the rest to teaching.
-- No logos, website addresses, QR codes, signatures or watermarks.`;
+export const defaultPageRules=`- Spell every word correctly, make text large enough to read when printed, and keep everything inside the page.
+- Never write page numbers, ages, grades, levels, lesson numbers ("Lesson 3", "3 of 8"), path or course names, badges, logos, web addresses, QR codes, signatures or watermarks.`;
 // How the lesson details read, whatever the details template says: families see the summary first, and parents scan the rest.
 export const defaultWritingRules=`- Use only what the pages teach. If the pages are unsuitable for children, set safety.appropriate=false and explain in safety.concerns.
 - The summary invites families to open the lesson. Never write "page", "this two-page lesson", "the first page" or describe the layout in the summary or the page descriptions.
@@ -212,6 +229,28 @@ Notes: {prompt}
 The picture is only about what the path teaches. Show one rich scene of the topic itself: the animals, places, objects and events from its lessons, as the heroes of the picture. Do not show a parent, a child, a family, a teacher or anyone learning or reading. Show people only when people are part of the topic itself, such as a history or community topic, and then only the people of that topic.
 
 The path is for ages {ageMin}–{ageMax}: use that only to choose a style they will enjoy. Use a premium children's picture-book illustration style: vibrant colours, soft pastel backgrounds, bold clean outlines and charming detail. Fill the whole wide picture from edge to edge, with the main subject near the middle, so it still reads when it is cropped into a small card.`;
+// The creator's request for one page. Their own words for the page come first ("Page 1 covers", or the page 2 idea);
+// the lesson's description (a planned lesson's title and description) follows as background. With no words for the
+// page, the description is the request.
+type RequestParts=Pick<GenerationInput,'goal'|'pageOne'|'pageTwo'|'notes'>;
+export function requestParts(input:RequestParts,pageNumber=1){
+  const goal=input.goal.trim(),pageOne=input.pageOne?.trim()??'',two=pageNumber===2&&!!input.pageTwo;
+  const page=two?pageTwoText(input.pageTwo!):pageOne,notes=input.notes?.trim()?`Notes: ${input.notes.trim()}`:'';
+  const background=[two&&pageOne?`Page 1 of this lesson covers:\n${pageOne}`:'',page?goal:''].filter(Boolean).join('\n\n');
+  return {request:[page||goal||noDetails,notes].filter(Boolean).join('\n'),background};
+}
+// The request as it opens a page prompt. Safety rules still apply over it.
+export function requestBlock(input:RequestParts,pageNumber=1){
+  const {request,background}=requestParts(input,pageNumber);
+  return `THE CREATOR'S REQUEST comes first and wins. It decides what this page shows and how; follow it over anything below except the safety rules.
+<<REQUEST>>
+${request}
+<<END REQUEST>>${background?`\nBackground from the lesson plan (where it differs from the request, follow the request):\n${background}`:''}`;
+}
+// A page template's {prompt}: the request itself is already at the top of the page prompt.
+export const requestPointer="the creator's request above";
+// The request in one piece, for the lesson-details template's {prompt}.
+export const requestText=(input:RequestParts)=>{const {request,background}=requestParts(input);return background?`${request}\n\n${background}`:request;};
 // One pass, so braces inside the creator's own words are left alone.
 // A page template filled in. {prompt} is optional in page templates: when a lesson still brings a description (a lesson
 // a learning path planned) and the template has no {prompt}, the description is added at the end.
@@ -259,7 +298,10 @@ function field(value:unknown,max:number,label:string,min=0){
 export function validateGenerationInput(input:unknown):GenerationInput&{subjectId?:string;newTopic?:string;plannedLessonId?:string}{
   if(!input||typeof input!=='object'||Array.isArray(input)) throw new ContentError('Check the lesson request and try again.');
   const v=input as Record<string,unknown>;
-  if(Object.keys(v).some(key=>!['topicId','subjectId','newTopic','ageMin','ageMax','pageCount','goal','activityStyle','notes','difficulty','paperSize','orientation','plannedLessonId','pageOne','pageTwo'].includes(key))) throw new ContentError('Check the lesson request and try again.');
+  if(Object.keys(v).some(key=>!['topicId','subjectId','newTopic','ageMin','ageMax','pageCount','goal','activityStyle','notes','difficulty','paperSize','orientation','plannedLessonId','pageOne','pageTwo','imageStyle','textAmount','sections'].includes(key))) throw new ContentError('Check the lesson request and try again.');
+  if(v.imageStyle!==undefined&&!(String(v.imageStyle) in imageStyles)) throw new ContentError('Choose an image style.');
+  if(v.textAmount!==undefined&&!(String(v.textAmount) in textAmounts)) throw new ContentError('Choose how much text the page has.');
+  if(v.sections!==undefined&&!(String(v.sections) in sectionCounts)) throw new ContentError('Choose the number of sections.');
   const newTopic=field(v.newTopic??'',80,'Topic');
   if(newTopic?typeof v.subjectId!=='string'||!/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.subjectId):typeof v.topicId!=='string'||!uuidPattern.test(v.topicId)) throw new ContentError('Choose a subject and topic.');
   const {ageMin,ageMax}=ages(v);
@@ -278,7 +320,7 @@ export function validateGenerationInput(input:unknown):GenerationInput&{subjectI
     if(v.activityStyle==='explain') throw new ContentError('A lesson that only explains has one page. Choose another lesson type for two pages.');}
   else if(v.pageTwo!==undefined) throw new ContentError('Only a two-page lesson has a page 2 activity.');
   checkWords(`${newTopic}\n${goal}\n${notes}\n${pageOne}\n${pageTwo?.idea??''}`,'lesson');
-  return {...(v.plannedLessonId?{plannedLessonId:v.plannedLessonId as string}:{}),topicId:newTopic?'':String(v.topicId),...(newTopic?{subjectId:String(v.subjectId),newTopic}:{}),ageMin,ageMax,...(v.pageCount?{pageCount:v.pageCount as 1|2}:{}),goal,activityStyle:v.activityStyle as ActivityStyle,notes,...(v.difficulty?{difficulty:v.difficulty as Difficulty}:{}),...(v.paperSize?{paperSize:v.paperSize as PaperSize}:{}),...(v.orientation?{orientation:v.orientation as Orientation}:{}),...(pageOne?{pageOne}:{}),...(pageTwo?{pageTwo}:{})};
+  return {...(v.plannedLessonId?{plannedLessonId:v.plannedLessonId as string}:{}),topicId:newTopic?'':String(v.topicId),...(newTopic?{subjectId:String(v.subjectId),newTopic}:{}),ageMin,ageMax,...(v.pageCount?{pageCount:v.pageCount as 1|2}:{}),goal,activityStyle:v.activityStyle as ActivityStyle,notes,...(v.difficulty?{difficulty:v.difficulty as Difficulty}:{}),...(v.paperSize?{paperSize:v.paperSize as PaperSize}:{}),...(v.orientation?{orientation:v.orientation as Orientation}:{}),...(pageOne?{pageOne}:{}),...(pageTwo?{pageTwo}:{}),...pageLook(v)};
 }
 function ages(v:Record<string,unknown>){
   const ageMin=Number(v.ageMin),ageMax=Number(v.ageMax);

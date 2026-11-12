@@ -2,7 +2,7 @@ import {refusedTopic,requestBlocked,sanitizePrompt} from '@/features/ai/sanitize
 import {describe,expect,it} from 'vitest';
 import {readAiConfig,DEFAULT_PRICES} from '@/config/ai';
 import {IMAGE_MODELS,TEXT_MODELS,applyChoice,compareCost,ended,optionsFor} from '@/config/ai-models';
-import {validateGenerationInput,personalDataIn,defaultPromptTemplate,defaultDetailsTemplate,fillPrompt,fillPageTemplate,noDetails,validatePromptTemplate,validateDetailsTemplate,validatePathGenerationInput,validatePathTemplate,defaultPathTemplate,defaultPageTwoTemplate,validatePageTwoTemplate,validateUploadGenerationInput,validateSafetyRules,defaultCoverTemplate,defaultPageRules} from '@/features/ai/input';
+import {validateGenerationInput,personalDataIn,defaultPromptTemplate,defaultDetailsTemplate,fillPrompt,fillPageTemplate,noDetails,validatePromptTemplate,validateDetailsTemplate,validatePathGenerationInput,validatePathTemplate,defaultPathTemplate,defaultPageTwoTemplate,validatePageTwoTemplate,validateUploadGenerationInput,validateSafetyRules,defaultCoverTemplate,defaultPageRules,lookValues,requestText} from '@/features/ai/input';
 import {plannedPrompt} from '@/features/paths/document';
 import {costUsd,estimateImage,estimateText,noUsage} from '@/server/ai/pricing';
 import {COVER_RULE,DETAILS_SCHEMA,SAFETY_PROMPT,coverPrompt,detailsSystem,detailsUser,editPrompt,imagePrompt,PATH_SCHEMA,pathSystem,pathUser,uploadSystem,type DetailsOutput,type PathOutput,type UploadOutput} from '@/server/ai/prompts';
@@ -93,7 +93,7 @@ describe('prompts and schemas',()=>{
   });
   it('draws each page from the creator’s request and tells two pages apart',()=>{
     const first=imagePrompt({...input,brief:'A rainbow map of the world'},1),second=imagePrompt({...input,brief:'A rainbow map of the world'},2);
-    expect(first).toContain('A rainbow map of the world');expect(first).not.toMatch(/page \d of \d/);expect(first).toMatch(/Never write a page number/);expect(first).toMatch(/introduce and teach/);expect(first).toMatch(/No logos, website addresses/);
+    expect(first).toContain('A rainbow map of the world');expect(first).not.toMatch(/page \d of \d/);expect(first).toMatch(/Never write page numbers/);expect(first).toMatch(/introduce and teach/);expect(first).toMatch(/logos, web addresses/);
     expect(second).toMatch(/practise or extend/);expect(second).not.toMatch(/reviewer/i);
   });
   it('sends the details template with the lesson facts fenced as data',()=>{
@@ -195,10 +195,10 @@ describe('new lesson requests',()=>{
 });
 
 describe('prompt template',()=>{
-  const values={subject:'Geography',topic:'Rivers',ageMin:'6',ageMax:'9',difficulty:'developing',lessonType:'Explain',paperSize:'A4',orientation:'portrait',prompt:'Why is {topic} wet?'};
+  const values={subject:'Geography',topic:'Rivers',ageMin:'6',ageMax:'9',difficulty:'developing',lessonType:'Explain',paperSize:'A4',orientation:'portrait',prompt:'Why is {topic} wet?',...lookValues({})};
   it('merges the choices once, leaving braces in the prompt alone',()=>{
     const merged=fillPrompt(`${defaultPromptTemplate} {prompt}`,values);
-    expect(merged).toContain('about Rivers (Geography), in A4 portrait orientation, for children aged 6 to 9');expect(merged).toContain('Why is {topic} wet?');
+    expect(merged).toContain('A4 portrait lesson page about Rivers (Geography) for children aged 6–9');expect(merged).toContain('Why is {topic} wet?');
   });
   it('adds a lesson description at the end when the page template has no {prompt}, and nothing when there is none',()=>{
     expect(fillPageTemplate(defaultPromptTemplate,values).endsWith('\n\nAbout this lesson:\nWhy is {topic} wet?')).toBe(true);
@@ -246,12 +246,12 @@ describe('prompt safety',()=>{
 });
 describe('creative direction',()=>{
   it('fills paper and orientation in the default template',()=>{
-    const merged=fillPrompt(defaultPromptTemplate,{subject:'Geography',topic:'Rivers',ageMin:'6',ageMax:'9',difficulty:'developing',lessonType:'Explain',paperSize:'A4',orientation:'portrait',prompt:'Rivers'});
-    expect(merged).toContain('in A4 portrait orientation');expect(merged).not.toMatch(/\{\w+\}/);
+    const merged=fillPrompt(defaultPromptTemplate,{subject:'Geography',topic:'Rivers',ageMin:'6',ageMax:'9',difficulty:'developing',lessonType:'Explain',paperSize:'A4',orientation:'portrait',prompt:'Rivers',...lookValues({})});
+    expect(merged).toContain('printable A4 portrait');expect(merged).not.toMatch(/\{\w+\}/);
   });
   it('lets the brief set the look while safety stays',()=>{
     const page=imagePrompt({...input,orientation:'landscape',brief:'Picture-book style',paperSize:'A4'},1);
-    expect(page).toContain('Picture-book style');expect(page).toContain('printable A4 landscape');expect(page).toContain(SAFETY_PROMPT);expect(page).not.toContain('black-and-white');expect(page).toMatch(/No logos/);
+    expect(page).toContain('Picture-book style');expect(page).toContain('printable A4 landscape');expect(page).toContain(SAFETY_PROMPT);expect(page).not.toContain('black-and-white');expect(page).toMatch(/logos/);
   });
   it('uses the chosen paper and orientation',()=>{
     expect(imagePrompt({...input,orientation:'landscape',paperSize:'A3'},1)).toContain('printable A3 landscape');
@@ -364,8 +364,8 @@ describe('lesson from uploaded pages',()=>{
 describe('editable prompt rules',()=>{
   it('uses the rules each request kept, and the defaults for older requests',()=>{
     const lesson={topicId:'',ageMin:6,ageMax:9,goal:'Seeds',activityStyle:'explain-practise' as const,notes:''};
-    expect(imagePrompt(lesson,1)).toContain('Never write a page number');
-    const own=imagePrompt({...lesson,rules:{page:'- Draw big and bold.'}},1);expect(own).toContain('- Draw big and bold.');expect(own).not.toContain('Never write a page number');
+    expect(imagePrompt(lesson,1)).toContain('Never write page numbers');
+    const own=imagePrompt({...lesson,rules:{page:'- Draw big and bold.'}},1);expect(own).toContain('- Draw big and bold.');expect(own).not.toContain('Never write page numbers');
     expect(detailsSystem(undefined,{writing:'- Write like a poet.',narration:'- Hum a tune.'})).toMatch(/Write like a poet[\s\S]*Hum a tune/);
     expect(uploadSystem()).toContain('Choose the subject id and lesson type only from the lists given');
     expect(pathSystem(undefined,{path:'- Plan three steps.'})).toContain('- Plan three steps.');
@@ -378,9 +378,9 @@ describe('editable prompt rules',()=>{
     const prompt=coverPrompt('A cosy forest scene.');
     expect(prompt.startsWith(SAFETY_PROMPT)).toBe(true);expect(prompt).toContain('A cosy forest scene.');expect(prompt.endsWith(COVER_RULE)).toBe(true);
   });
-  it('asks for a compact header and a grid of teaching panels, with no lesson number or path name',()=>{
+  it('keeps the default page prompt short and vivid, with no lesson number or path name',()=>{
     expect(validatePromptTemplate(defaultPromptTemplate)).toBe(defaultPromptTemplate);
-    expect(defaultPromptTemplate).toContain('no more than one tenth of the page');expect(defaultPromptTemplate).toContain('5–7 panels');expect(defaultPromptTemplate).toContain('labels and arrows pointing at the picture');
+    expect(defaultPromptTemplate.split(/\s+/).length).toBeLessThan(90);expect(defaultPromptTemplate).toMatch(/\{style\}[\s\S]*\{textAmount\}[\s\S]*\{sections\}/);expect(defaultPromptTemplate).toMatch(/bright saturated colours/);expect(defaultPromptTemplate).not.toMatch(/pastel|panels/);
     expect(defaultPageRules).toContain('("Lesson 3", "3 of 8")');
     const prompt=plannedPrompt({title:'Dinosaur shapes',description:'How dinosaurs are grouped.',earlier:['What is a dinosaur?']});
     expect(prompt).not.toMatch(/lesson \d|learning path/i);expect(prompt).toContain('What is a dinosaur?');
@@ -388,5 +388,44 @@ describe('editable prompt rules',()=>{
   it('keeps the cover about the topic, not a parent and child learning',()=>{
     expect(defaultCoverTemplate).not.toMatch(/with a parent|the child can|friendly characters/);
     expect(defaultCoverTemplate).toContain('Do not show a parent, a child');expect(COVER_RULE).toContain('not what it shows');
+  });
+});
+
+describe('request-first page prompts',()=>{
+  const planned={...input,pageCount:1 as const,activityStyle:'hands-on' as const,requestFirst:true,goal:'Economy Quiz: Recap and Questions\n\nA short recap, then quick questions.',pageOne:'A hands-on pretend shop with money and a bank',brief:'SHORT TEMPLATE'};
+  it('opens with the creator’s words, keeps the plan as background and ends with the rules',()=>{
+    const page=imagePrompt(planned,1);
+    expect(page.startsWith("THE CREATOR'S REQUEST comes first and wins")).toBe(true);
+    expect(page).toContain('<<REQUEST>>\nA hands-on pretend shop with money and a bank\n<<END REQUEST>>');
+    expect(page.indexOf('pretend shop')).toBeLessThan(page.indexOf('Economy Quiz'));expect(page).toMatch(/Background from the lesson plan \(where it differs from the request, follow the request\):\nEconomy Quiz/);
+    expect(page.indexOf('SHORT TEMPLATE')).toBeLessThan(page.indexOf('SAFETY RULES'));expect(page).toContain("The creator's request describes the lesson to draw");expect(page).toMatch(/Never write page numbers/);
+    expect(page).not.toContain('This page covers:');expect(page).not.toContain('About this lesson');
+  });
+  it('uses the description as the request when the creator adds no words, and tells little readers apart',()=>{
+    const page=imagePrompt({...planned,pageOne:'',ageMin:3,ageMax:5},1);
+    expect(page).toContain('<<REQUEST>>\nEconomy Quiz');expect(page).not.toContain('Background from the lesson plan');expect(page).toMatch(/under 6 and cannot read yet/);
+  });
+  it('draws page 2 from its activity, with page 1 and the plan as background',()=>{
+    const two={...planned,pageCount:2 as const,pageTwo:{activity:'hands-on' as const,idea:'Build a cardboard till'},pageTwoBrief:'ACTIVITY TEMPLATE'};
+    const first=imagePrompt(two,1),second=imagePrompt(two,2,true);
+    expect(first).toContain('This is page 1 of 2');expect(first).not.toContain('ACTIVITY TEMPLATE');
+    expect(second).toContain('<<REQUEST>>\nHands-on: Build a cardboard till\n<<END REQUEST>>');expect(second).toContain('Page 1 of this lesson covers:\nA hands-on pretend shop');expect(second).toContain('ACTIVITY TEMPLATE');expect(second).toContain('The attached image is the finished page 1');
+  });
+  it('is far shorter than the old page prompt',()=>{
+    const brief=fillPrompt(defaultPromptTemplate,{subject:'Economy',topic:'General',ageMin:'6',ageMax:'13',difficulty:'developing',lessonType:'Hands-on play and talk',paperSize:'A4',orientation:'portrait',prompt:'',...lookValues({})});
+    // With the default safety rules (about 170 words); the old prompt for the same lesson was about 870 words.
+    expect(imagePrompt({...planned,brief},1).split(/\s+/).length).toBeLessThan(520);
+  });
+  it('fills the chosen look, and falls back to the defaults',()=>{
+    expect(lookValues({imageStyle:'comic',textAmount:'few',sections:'one'})).toEqual({style:expect.stringMatching(/comic-book/),textAmount:expect.stringMatching(/about 30 words/),sections:expect.stringMatching(/one big illustrated scene/)});
+    expect(lookValues({}).style).toMatch(/cartoon adventure/);
+    expect(validateGenerationInput({...input,imageStyle:'vivid',textAmount:'more',sections:'many'})).toMatchObject({imageStyle:'vivid',textAmount:'more',sections:'many'});
+    expect(validateGenerationInput(input)).toMatchObject({imageStyle:'cartoon',textAmount:'some',sections:'auto'});
+    expect(()=>validateGenerationInput({...input,imageStyle:'neon'})).toThrow(/image style/);
+    expect(()=>validateGenerationInput({...input,sections:'ten'})).toThrow(/sections/);
+  });
+  it('gives the details writer the whole request',()=>{
+    expect(requestText(planned)).toBe('A hands-on pretend shop with money and a bank\n\nEconomy Quiz: Recap and Questions\n\nA short recap, then quick questions.');
+    expect(requestText({goal:'',notes:''})).toBe(noDetails);
   });
 });

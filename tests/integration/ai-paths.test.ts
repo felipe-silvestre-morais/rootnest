@@ -120,7 +120,7 @@ describe('AI-first learning paths',()=>{
     await expect(generatePlannedLesson(pool,parent,config,first.id)).rejects.toMatchObject({status:403});
     const lesson=await generatePlannedLesson(pool,admin,config,first.id);
     const queued=(await trace(lesson.id)).request.input;
-    expect(queued).toMatchObject({topicId,ageMin:5,ageMax:8,activityStyle:'explain-practise',difficulty:'introductory',paperSize:'A4',orientation:'portrait',pageCount:2,pageOne:first.pageOne,pageTwo:{activity:'hands-on',idea:first.pageTwoIdea}});
+    expect(queued).toMatchObject({topicId,ageMin:5,ageMax:8,activityStyle:'explain-practise',difficulty:'introductory',paperSize:'A4',orientation:'portrait',pageCount:2,pageOne:first.pageOne,pageTwo:{activity:'hands-on',idea:first.pageTwoIdea},imageStyle:'cartoon',textAmount:'some',sections:'auto',requestFirst:true});
     expect(queued.pageTwoBrief).toContain(`Activity: Hands-on: ${first.pageTwoIdea}`);expect(queued.pageTwoBrief).not.toMatch(/lesson 1 of|learning path/i);
     expect(queued.plannedLessonId).toBeUndefined();expect(queued.goal).toContain(first.description);expect(queued.goal).not.toMatch(/lesson 1 of|learning path/i);
     await expect(generatePlannedLesson(pool,admin,config,first.id)).rejects.toMatchObject({status:409,message:'This lesson is already being created.'});
@@ -130,7 +130,9 @@ describe('AI-first learning paths',()=>{
     const {request:made,attempts:steps}=await trace(lesson.id),draft=made.revision_id;
     // Page 1 is the poster with what it covers; page 2 is drawn from the page 2 template.
     const drawn=steps.filter(step=>step.stage==='page_image');expect(drawn.map(step=>step.page_number)).toEqual([1,2]);
-    expect(drawn[0].user_prompt).toContain(`This page covers:\n${first.pageOne}`);expect(drawn[1].user_prompt).toContain('This page is one activity that helps the child practise');expect(drawn[1].user_prompt).not.toContain('This page covers:');
+    // Each opens with the creator's request for that page; the planned description follows as background.
+    expect(drawn[0].user_prompt).toContain(`<<REQUEST>>\n${first.pageOne}\n<<END REQUEST>>`);expect(drawn[0].user_prompt.indexOf(first.pageOne)).toBeLessThan(drawn[0].user_prompt.indexOf(first.description));
+    expect(drawn[1].user_prompt).toContain(`<<REQUEST>>\nHands-on: ${first.pageTwoIdea.replace(/\.+$/,'')}\n<<END REQUEST>>`);expect(drawn[1].user_prompt).toContain('one activity that practises what page 1 teaches');expect(drawn[1].user_prompt).toContain(`Page 1 of this lesson covers:\n${first.pageOne}`);
     expect(path.planned[0]).toMatchObject({requestStatus:'ready_for_review',draftRevisionId:draft,publishedRevisionId:null});
     await expect(generatePlannedLesson(pool,admin,config,first.id)).rejects.toMatchObject({status:409,message:expect.stringMatching(/already has a draft/)});
 
