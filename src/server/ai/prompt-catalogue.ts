@@ -6,7 +6,7 @@ import type {PromptKind} from './service';
 // editable part shown as a [placeholder]. The parts around them (the safety heading, data markers and answer formats) are fixed.
 export type PromptEntry={kind:PromptKind;title:string;help:string;fields:Record<string,string>;sent:{label:string;text:string}[]};
 const S='[Safety rules]',rules={page:'[Page image rules]',writing:'[Writing rules]',narration:'[Read-aloud rules]',path:'[Path planner rules]'};
-const lesson={topicId:'',ageMin:6,ageMax:9,goal:'',activityStyle:'explain-practise' as const,notes:'',safetyRules:S,rules,pageCount:2 as const,pageOne:'[What page 1 covers, from the form or the path]',pageTwo:{activity:'hands-on' as const,idea:'[Page 2 idea]'},
+const lesson={topicId:'',ageMin:6,ageMax:9,goal:"[A planned lesson's title and description, when it comes from a learning path]",activityStyle:'explain-practise' as const,notes:'',safetyRules:S,rules,requestFirst:true,pageCount:2 as const,pageOne:'[Page 1 covers: what the creator asks for page 1]',pageTwo:{activity:'hands-on' as const,idea:'[Page 2 idea]'},
   brief:'[Page 1 image prompt, filled in]',pageTwoBrief:'[Page 2 activity prompt, filled in]',detailsBrief:'[Lesson details prompt, filled in]'};
 const topic={subject:'[Subject]',title:'[Topic]'};
 const json=(schema:object)=>JSON.stringify(schema,null,2);

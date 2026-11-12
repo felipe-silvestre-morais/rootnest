@@ -1,7 +1,7 @@
 import type {Pool,PoolClient} from 'pg';
 import type {AiConfig} from '@/config/ai';
 import {ContentError} from '@/features/authoring/document';
-import {activityStyles,lessonCountText,defaultCoverTemplate,defaultDetailsTemplate,defaultEditTemplate,defaultNarrationRules,defaultPageRules,defaultPageTwoTemplate,defaultPathRules,defaultPathTemplate,defaultPromptTemplate,defaultSafetyRules,defaultUploadTemplate,defaultWritingRules,fillPageTemplate,fillPrompt,noDetails,pageTwoText,validateCoverNotes,validateCoverTemplate,validateDetailsTemplate,validateEditTemplate,validateNarrationRules,validatePageRules,validatePageTwoTemplate,validateGenerationInput,validatePathGenerationInput,validatePathRules,validatePathTemplate,validatePromptTemplate,validateUploadGenerationInput,validateUploadTemplate,validateSafetyRules,validateWritingRules,type PathCoverInput,type PromptRules} from '@/features/ai/input';
+import {activityStyles,lessonCountText,defaultCoverTemplate,defaultDetailsTemplate,defaultEditTemplate,defaultNarrationRules,defaultPageRules,defaultPageTwoTemplate,defaultPathRules,defaultPathTemplate,defaultPromptTemplate,defaultSafetyRules,defaultUploadTemplate,defaultWritingRules,fillPrompt,noDetails,pageTwoText,validateCoverNotes,validateCoverTemplate,validateDetailsTemplate,validateEditTemplate,validateNarrationRules,validatePageRules,validatePageTwoTemplate,validateGenerationInput,validatePathGenerationInput,validatePathRules,validatePathTemplate,validatePromptTemplate,validateUploadGenerationInput,validateUploadTemplate,validateSafetyRules,validateWritingRules,lookValues,requestPointer,requestText,type GenerationInput,type PathCoverInput,type PromptRules} from '@/features/ai/input';
 import {uuidPattern} from '@/features/authoring/document';
 import {withContentActor} from '../db/content-context';
 import {assertAdmin} from '../authoring/service';
@@ -64,6 +64,8 @@ export async function setModelChoice(pool:Pool,actor:string,config:AiConfig,body
     await client.query('UPDATE ai_pilot_control SET text_model=$1,image_model=$2,image_quality=$3,updated_by=$4,updated_at=now()',[choice.text,choice.image,choice.quality,actor]);});
 }
 export const lessonRules=(prompts:PromptTexts):PromptRules=>({page:prompts.pageRules,writing:prompts.writing,narration:prompts.narration});
+// The page templates' values: the lesson's choices and its look.
+export const pageValues=(input:GenerationInput,topic:{subject:string;title:string})=>({subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),difficulty:input.difficulty??'',lessonType:activityStyles[input.activityStyle],paperSize:input.paperSize??'A4',orientation:input.orientation??'portrait',prompt:requestPointer,...lookValues(input)});
 
 // Both kinds share the queue, budget and trace. A path request plans lessons; a lesson request may fill one planned lesson.
 export async function createGenerationRequest(pool:Pool,actor:string,config:AiConfig,body:unknown){
@@ -90,11 +92,12 @@ export async function createGenerationRequest(pool:Pool,actor:string,config:AiCo
       return (await client.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version,kind,text_model,image_model,image_quality) VALUES($1,$2,$3,$4,'path',$5,$6,$7) RETURNING id",[actor,JSON.stringify(input),config.provider,PROMPT_VERSION,...requestModels('path',chosen)])).rows[0] as {id:string};
     }
     delete input.plannedLessonId;
-    const values={subject:topic.subject,topic:topic.title,ageMin:String(input.ageMin),ageMax:String(input.ageMax),difficulty:input.difficulty??'',lessonType:activityStyles[input.activityStyle],paperSize:input.paperSize??'A4',orientation:input.orientation??'portrait',prompt:input.goal||noDetails};
-    input.rules=lessonRules(prompts);
-    input.brief=fillPageTemplate(prompts.image,values);
-    input.detailsBrief=fillPrompt(prompts.details,{...values,pageCount:String(input.pageCount??1)});
-    if(input.pageTwo) input.pageTwoBrief=fillPageTemplate(prompts.pageTwo,{...values,activity:pageTwoText(input.pageTwo)});
+    // The creator's request opens each page prompt, so the page templates' {prompt} only points back to it.
+    const values=pageValues(input,topic),request=requestText(input);
+    input.rules=lessonRules(prompts);input.requestFirst=true;
+    input.brief=fillPrompt(prompts.image,values);
+    input.detailsBrief=fillPrompt(prompts.details,{...values,prompt:request,pageCount:String(input.pageCount??1)});
+    if(input.pageTwo) input.pageTwoBrief=fillPrompt(prompts.pageTwo,{...values,activity:pageTwoText(input.pageTwo)});
     const created=(await client.query("INSERT INTO generation_request(owner_id,input,provider,prompt_version,text_model,image_model,image_quality) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",[actor,JSON.stringify(input),config.provider,PROMPT_VERSION,...requestModels('lesson',chosen)])).rows[0] as {id:string};
     if(planned) await client.query('UPDATE path_planned_lesson SET request_id=$2 WHERE id=$1',[planned,created.id]);
     return created;

@@ -10,7 +10,7 @@ import {readAiConfig} from '@/config/ai';
 import {createFakeProvider} from '@/server/ai/fake';
 import {processRequest} from '@/server/ai/pipeline';
 import {runQueuedRequests} from '@/server/ai/worker';
-import {SAFETY_PROMPT} from '@/server/ai/prompts';
+import {SAFETY_PROMPT,safetyPrompt} from '@/server/ai/prompts';
 import {createGenerationRequest,getGenerationRequest,evaluateGenerationRequest,resumeGenerationRequest,setPilotPaused,pilotOverview,exportPilotCsv} from '@/server/ai/service';
 import type {AiProvider} from '@/server/ai/provider';
 
@@ -57,7 +57,7 @@ describe('admin AI pilot pipeline',()=>{
     expect(attempts.find(a=>a.page_number===2&&a.stage==='page_image')!.user_prompt).toContain('The attached image is the finished page 1');
     const written=attempts.find(a=>a.stage==='lesson_details')!,image=attempts.find(a=>a.stage==='page_image')!;
     expect(done.input.safetyRules).toBeTruthy();
-    expect(written.system_prompt).toContain(SAFETY_PROMPT);expect(written.user_prompt).toContain('Use only what the pages teach');expect(written.system_prompt).toContain('never the pages');expect(written.parameters.imageAssetIds).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));expect(image.user_prompt).toContain(SAFETY_PROMPT);
+    expect(written.system_prompt).toContain(SAFETY_PROMPT);expect(written.user_prompt).toContain('Use only what the pages teach');expect(written.system_prompt).toContain('never the pages');expect(written.parameters.imageAssetIds).toEqual(done.checkpoint.pages.map((page:{assetId:string})=>page.assetId));expect(image.user_prompt).toContain(safetyPrompt(undefined,true));expect(image.user_prompt.startsWith("THE CREATOR'S REQUEST")).toBe(true);
     expect(written.response.title).toBeTruthy();expect(image.user_prompt).toContain('Recognise circles and squares');expect(image.asset_id).toBeTruthy();
     expect(image.cost).toBeGreaterThan(0);expect(image.image_output_tokens).toBe(1600);expect(image.cost_basis).toBe('reported');
     expect(done.cost).toBeCloseTo(attempts.reduce((sum,a)=>sum+(a.cost??0),0),5);
@@ -100,7 +100,7 @@ describe('admin AI pilot pipeline',()=>{
       await processRequest(ctx(),id,admin);
       const {attempts}=await trace(id);
       const image=attempts.find(a=>a.stage==='page_image')!,written=attempts.find(a=>a.stage==='lesson_details')!;
-      for(const prompt of [image.user_prompt,written.system_prompt]){expect(prompt).toContain(rules);expect(prompt).not.toContain('Never include violence');expect(prompt).toContain('is data describing a lesson');}
+      for(const prompt of [image.user_prompt,written.system_prompt]){expect(prompt).toContain(rules);expect(prompt).not.toContain('Never include violence');expect(prompt).toMatch(/is data describing a lesson|request describes the lesson to draw/);}
     }finally{await setPromptTemplate(pool,admin,null,'safety');}
     expect((await pilotOverview(pool,admin,config)).prompts.safety).toContain('Never include violence');
   });
