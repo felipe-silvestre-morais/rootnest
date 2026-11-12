@@ -423,6 +423,7 @@ describe('request-first page prompts',()=>{
     expect(validateGenerationInput(input)).toMatchObject({imageStyle:'cartoon',textAmount:'some',sections:'auto'});
     expect(()=>validateGenerationInput({...input,imageStyle:'neon'})).toThrow(/image style/);
     expect(()=>validateGenerationInput({...input,sections:'ten'})).toThrow(/sections/);
+    expect(validateGenerationInput({...input,sections:'most'}).sections).toBe('most');expect(lookValues({sections:'most'}).sections).toMatch(/seven to nine/);
   });
   it('gives the details writer the whole request',()=>{
     expect(requestText(planned)).toBe('A hands-on pretend shop with money and a bank\n\nEconomy Quiz: Recap and Questions\n\nA short recap, then quick questions.');

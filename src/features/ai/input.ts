@@ -32,7 +32,8 @@ export const sectionCounts={
   auto:{label:'Let the AI choose',prompt:'whatever layout best fits the request.'},
   one:{label:'One big scene',prompt:'one big illustrated scene filling the page, with labels and callouts inside it.'},
   few:{label:'2–3 sections',prompt:'two or three large sections.'},
-  many:{label:'4–6 sections',prompt:'four to six sections, each with its own big picture.'}
+  many:{label:'4–6 sections',prompt:'four to six sections, each with its own big picture.'},
+  most:{label:'7–9 sections',prompt:'seven to nine compact sections, each with its own picture.'}
 } as const;
 export type Sections=keyof typeof sectionCounts;
 export type PageLook={imageStyle:ImageStyle;textAmount:TextAmount;sections:Sections};
