@@ -1,9 +1,11 @@
 import 'server-only';
+import {trustedClientIp} from '../auth/client-ip';
 
 // Signed-in readers are limited per account; anonymous readers per trusted ingress IP when configured.
 export function renderLimitKey(request:Request,actor:string|null){
   if(actor)return `actor:${actor}`;
-  const header=process.env.AUTH_TRUSTED_IP_HEADER,ip=header?request.headers.get(header)?.split(',')[0]?.trim():'';
+  // A value that is not one address was not written by the trusted ingress; such readers share one allowance.
+  const ip=trustedClientIp(request.headers);
   return ip?`ip:${ip}`:'anonymous';
 }
 export function fileResponse(bytes:Buffer,mimeType:string,filename:string,disposition:'attachment'|'inline',cache:Record<string,string>={'Cache-Control':'private, no-store'}){

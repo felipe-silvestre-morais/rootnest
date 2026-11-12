@@ -9,3 +9,9 @@ artifacts
 coverage
 *.log
 backups
+# Never send local data, logs or working files to the image builder.
+logs
+**/*.log
+docs
+tests
+*.tsbuildinfo

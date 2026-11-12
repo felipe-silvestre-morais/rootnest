@@ -25,7 +25,7 @@ export async function documentBody(request:Request){try{const value=JSON.parse(a
 export function apiError(error:unknown){
   if(error instanceof ContentError||error instanceof InvalidBody) return Response.json({message:error.message},{status:error.status,headers:{'Cache-Control':'no-store'}});
   const code=typeof error==='object'&&error&&'code'in error?error.code:'';
-  if(code==='23503'||code==='23514'||code==='42501') return Response.json({message:'Check the topic and images. Images must be ready, and approved content needs a new draft revision.'},{status:400});
-  if(code==='23505'||code==='40001'||code==='40P01') return Response.json({message:'Another change happened at the same time. Your text is still here; reload before trying again.'},{status:409});
-  console.error('A studio or media operation failed. Private details were not logged.');  return Response.json({message:'We could not complete that action. Your changes are still here. Please try again.'},{status:503});
+  if(code==='23503'||code==='23514'||code==='42501') return Response.json({message:'Check the topic and images. Images must be ready, and approved content needs a new draft revision.'},{status:400,headers:{'Cache-Control':'no-store'}});
+  if(code==='23505'||code==='40001'||code==='40P01') return Response.json({message:'Another change happened at the same time. Your text is still here; reload before trying again.'},{status:409,headers:{'Cache-Control':'no-store'}});
+  console.error('A studio or media operation failed. Private details were not logged.');  return Response.json({message:'We could not complete that action. Your changes are still here. Please try again.'},{status:503,headers:{'Cache-Control':'no-store'}});
 }
