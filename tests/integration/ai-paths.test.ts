@@ -63,12 +63,12 @@ describe('AI-first learning paths',()=>{
     expect(path.planned.map(item=>item.activityStyle)).toEqual(['explain-practise','explain','hands-on','quiz']);
     // It also plans the pages: page 2 activities prefer hands-on, then a quiz; explain lessons and the recap quiz have one page.
     expect(path.planned.map(item=>[item.pageCount,item.pageTwoActivity])).toEqual([[2,'hands-on'],[1,null],[2,'quiz'],[1,null]]);
-    expect(path.planned[0].pageOne.split('\n')).toHaveLength(5);expect(path.planned[0].pageTwoIdea).toMatch(/^Build a small model/);
+    expect(path.planned[0].pageOne.split('\n')).toHaveLength(6);expect(path.planned[0].pageOne.split('\n').at(-1)).toMatch(/^Key words: /);expect(path.planned[0].pageTwoIdea).toMatch(/^Build a small model/);
     expect(outline.system_prompt).toContain('For page 2, prefer hands-on');
     expect(path.planned[2]).toMatchObject({orientation:'landscape',paperSize:'A4'});expect(path.planned[3]).toMatchObject({difficulty:'developing',description:expect.stringMatching(/recap/)});
     expect(done.checkpoint.outline.notes).toEqual([]);
     // Each lesson is planned to teach one idea through 5–7 points.
-    expect(outline.system_prompt).toContain('one main idea through 5–7 points');
+    expect(outline.system_prompt).toContain('one main idea through 5–7 teaching points');
     // The cover is drawn last, from the cover prompt and the plan, with no words in it, and set on the path.
     const cover=attempts[3];
     expect(path.cover.assetId).toBe(done.checkpoint.coverAssetId);expect(cover.user_prompt).toContain(path.document.title);expect(cover.user_prompt).toContain(COVER_RULE);expect(cover.parameters.size).toBe('1536x1024');expect(cover.asset_id).toBe(path.cover.assetId);
