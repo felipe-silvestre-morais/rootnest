@@ -111,6 +111,24 @@ The [Lesson Studio](http://127.0.0.1:3000/admin/lessons) is for administrators. 
 
 Every preview, page image and PDF carries a Rootnest footer watermark (icon, wordmark and "Free printable lessons at ‹address›") outside the artwork. The address is `SITE_ADDRESS` when set, otherwise `APP_URL`'s host; set the real domain before launch. Renders are stored privately per revision under `renders/` and regenerated when pages, text, the address or the renderer change. See [storage and studio operations](docs/operations/media-and-studio.md). No default admin account is installed.
 
+### Run everything with one command (Windows)
+
+After the first setup above, this starts everything: the Docker services, the website, the AI worker and the email worker.
+
+```powershell
+pwsh -File scripts/start-local.ps1
+```
+
+It opens a Windows Terminal window with three tabs: **rootnest server**, **rootnest ai worker** and **rootnest email worker**. If one of them stops, it starts again by itself after 5 seconds. Each one writes a log to `logs\server.log`, `logs\ai.log` and `logs\email.log`, so you can see why it stopped. Closing your editor or Claude does not stop them.
+
+| To | Run |
+|---|---|
+| Start everything | `pwsh -File scripts/start-local.ps1` |
+| Rebuild first, after changing code or switching branches | `pwsh -File scripts/start-local.ps1 -Build` |
+| Stop the website and workers (Docker keeps running) | `pwsh -File scripts/start-local.ps1 -Stop` |
+
+To do it by hand instead, run `npm run db:up` and `npm run build`, then run each of these in its own terminal: `npm start`, `npm run ai:worker -- --watch` and `npm run auth:worker`.
+
 ## Admin control centre
 
 Staff (moderators and administrators) see an **Admin** link in the site header that opens the [control centre](http://127.0.0.1:3000/admin). It gathers every staff tool, with live counts: editorial review, moderation, Lesson Studio and the AI pilot (administrators only), the path workshop and beta readiness. Every admin page carries a dark "Admin area" bar with links back to the control centre and to the family site. My account now holds only parent settings, plus a single link to the control centre for staff.
@@ -134,7 +152,7 @@ Approval renders the PDF, freezes the revision and can publish it straight away.
 
 ## AI pilot (admin only)
 
-[AI pilot](http://127.0.0.1:3000/admin/ai) turns a short lesson request into a private AI draft. A planner writes the lesson data (title, goals, guidance and answers) and a prompt for each page. An image model draws each complete page. A second reviewer agent checks every page image for exact text, facts, counts, safety, age fit and printability, and pages it asks to revise are regenerated once. The same safety prompt goes with every call; moderation checks the request, the plan and every image. Every call is traced with its prompts, response, tokens, cost and latency, and both requests and calls export as CSV for analysis. Drafts open in Lesson Studio marked as unreviewed AI drafts.
+[AI pilot](http://127.0.0.1:3000/admin/ai) turns a short lesson request into a private AI draft. An image model draws each complete page from the request (page 2 with page 1 attached), then a text model reads the finished pages and writes the lesson data (title, goals, guidance, answers and a read-aloud script). It can also plan learning paths, write details for uploaded pages, redraw a page and draw path covers. The same safety rules go with every call, and moderation checks the request, every image and every piece of generated text. See [AI generation](docs/architecture/03-ai-generation.md). Every call is traced with its prompts, response, tokens, cost and latency, and both requests and calls export as CSV for analysis. Drafts open in Lesson Studio marked as unreviewed AI drafts.
 
 The pilot is off by default. For offline local use, set `AI_PILOT_ENABLED=true` and `AI_PROVIDER=fake` in `.env.local`, restart the app, and run the worker:
 
@@ -215,6 +233,7 @@ The GitHub Actions workflow runs the unit tests on pull requests and pushes to `
 
 ## Product and architecture records
 
+- [Architecture documentation](docs/architecture/README.md): the system, its data model, AI generation and an AWS deployment plan, with diagrams
 - [Spec 00 — charter](docs/specs/00-project-charter.md)
 - [Spec 01 — scope and parent validation](docs/specs/01-product-scope.md)
 - [Spec 02 — parent experience](docs/specs/02-parent-experience.md)
