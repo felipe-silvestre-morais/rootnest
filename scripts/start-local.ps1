@@ -12,6 +12,17 @@ param([switch]$Build,[switch]$Stop,[ValidateSet('','server','ai','email')][strin
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 Set-Location $repo
+# Don't trust the settings this window inherited; some windows arrive without them. Add PATH folders saved in Windows.
+$env:Path=(@([Environment]::GetEnvironmentVariable('Path','Machine'),[Environment]::GetEnvironmentVariable('Path','User'),$env:Path)|Where-Object{$_}) -join ';'
+if(($env:PATHEXT -split ';') -notcontains '.EXE'){
+  # Without .EXE in PATHEXT, PowerShell cannot run programs such as cmd, npm or docker, and it reads PATHEXT only when it
+  # starts. So set it and run this script again in a fresh PowerShell, in the same window.
+  $env:PATHEXT=[Environment]::GetEnvironmentVariable('PATHEXT','Machine')
+  if(($env:PATHEXT -split ';') -notcontains '.EXE'){$env:PATHEXT='.COM;.EXE;.BAT;.CMD'}
+  $again=@('-NoProfile','-File',$PSCommandPath)
+  if($Build){$again+='-Build'}; if($Stop){$again+='-Stop'}; if($Run){$again+=@('-Run',$Run)}
+  exit (Start-Process (Join-Path $PSHOME 'pwsh.exe') -ArgumentList $again -NoNewWindow -Wait -PassThru).ExitCode
+}
 $commands=@{server='npm start';ai='npm run ai:worker -- --watch';email='npm run auth:worker'}
 $titles=@{server='rootnest server';ai='rootnest ai worker';email='rootnest email worker'}
 
@@ -19,13 +30,17 @@ function Find-Rootnest{Get-CimInstance Win32_Process -Filter "Name='node.exe'"|W
 
 # One tab: run the command, keep a log, and start it again if it stops.
 if($Run){
+  $cmd=Join-Path $env:SystemRoot 'System32\cmd.exe'
   New-Item -ItemType Directory -Force (Join-Path $repo 'logs')|Out-Null
   $log=Join-Path $repo "logs\$Run.log"
   $Host.UI.RawUI.WindowTitle=$titles[$Run]
   while($true){
     "`n=== $(Get-Date -Format s) starting: $($commands[$Run])"|Tee-Object -FilePath $log -Append
-    cmd /c "$($commands[$Run]) 2>&1"|Tee-Object -FilePath $log -Append
-    "=== $(Get-Date -Format s) stopped with exit code $LASTEXITCODE. Restarting in 5 seconds; close this tab to stop it."|Tee-Object -FilePath $log -Append
+    try{
+      & $cmd /c "$($commands[$Run]) 2>&1"|Tee-Object -FilePath $log -Append
+      $result="exit code $LASTEXITCODE"
+    }catch{$result="error: $_ (cmd: $cmd; PATH: $env:Path)"}
+    "=== $(Get-Date -Format s) stopped with $result. Restarting in 5 seconds; close this tab to stop it."|Tee-Object -FilePath $log -Append
     Start-Sleep -Seconds 5
   }
 }
@@ -56,7 +71,7 @@ if($Build -or -not (Test-Path '.next/standalone/server.js')){
 $script=Join-Path $PSScriptRoot 'start-local.ps1'
 # The full path of this PowerShell: the Microsoft Store version's "pwsh" shortcut is not always found by Windows Terminal.
 $pwsh=Join-Path $PSHOME 'pwsh.exe'
-$tabs=foreach($name in 'server','ai','email'){"new-tab --title `"$($titles[$name])`" -d `"$repo`" `"$pwsh`" -NoExit -File `"$script`" -Run $name"}
+$tabs=foreach($name in 'server','ai','email'){"new-tab --title `"$($titles[$name])`" -d `"$repo`" `"$pwsh`" -NoProfile -NoExit -File `"$script`" -Run $name"}
 Start-Process wt.exe -ArgumentList ('-w new '+($tabs -join ' ; '))
 
 'Waiting for http://127.0.0.1:3000 ...'
