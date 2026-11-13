@@ -22,8 +22,8 @@ export function outlineNotes(outline:Pick<Outline,'path'|'lessons'>,lessonCount?
   if(lessonCount&&outline.lessons.length!==lessonCount)notes.push(`Lessons: ${outline.lessons.length} (asked for ${lessonCount}).`);
   outline.lessons.forEach((lesson,index)=>{one(`Lesson ${index+1} title`,lesson.title,g.lessonTitle.words);one(`Lesson ${index+1} description`,lesson.description,g.lessonDescription.words);
     const covers=lesson.pageOne?lesson.pageOne.split('\n'):[];if(covers.length<g.pageOne.items[0]||covers.length>g.pageOne.items[1])notes.push(`Lesson ${index+1} page 1 covers ${covers.length} ideas (aim for ${g.pageOne.items[0]}–${g.pageOne.items[1]}).`);
-    // A short point is usually a heading with nothing to learn in it; the key words line is short on purpose.
-    covers.forEach((point,n)=>{if(!/^key words\b/i.test(point.trim()))one(`Lesson ${index+1} page 1 point ${n+1}`,point,g.pageOne.words);});
+    // A short section is usually a heading with nothing to learn in it.
+    covers.forEach((point,n)=>one(`Lesson ${index+1} page 1 section ${n+1}`,point,g.pageOne.words));
     if(lesson.pageCount===2)one(`Lesson ${index+1} page 2 idea`,lesson.pageTwoIdea,g.pageTwoIdea.words);});
   const last=outline.lessons.at(-1);if(outline.lessons.length>1&&last&&last.activityStyle!=='quiz')notes.push(`Last lesson is ${lessonTypes[last.activityStyle]??last.activityStyle}, not a recap quiz.`);
   return notes;

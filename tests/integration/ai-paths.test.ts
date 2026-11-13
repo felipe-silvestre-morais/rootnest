@@ -63,12 +63,12 @@ describe('AI-first learning paths',()=>{
     expect(path.planned.map(item=>item.activityStyle)).toEqual(['explain-practise','explain','hands-on','quiz']);
     // It also plans the pages: page 2 activities prefer hands-on, then a quiz; explain lessons and the recap quiz have one page.
     expect(path.planned.map(item=>[item.pageCount,item.pageTwoActivity])).toEqual([[2,'hands-on'],[1,null],[2,'quiz'],[1,null]]);
-    expect(path.planned[0].pageOne.split('\n')).toHaveLength(6);expect(path.planned[0].pageOne.split('\n').at(-1)).toMatch(/^Key words: /);expect(path.planned[0].pageTwoIdea).toMatch(/^Build a small model/);
+    expect(path.planned[0].pageOne.split('\n')).toHaveLength(6);expect(path.planned[0].pageOne.split('\n')[0]).toMatch(/^What is /);expect(path.planned[0].pageOne).not.toMatch(/Key words/);expect(path.planned[0].pageTwoIdea).toMatch(/^Build a small model/);
     expect(outline.system_prompt).toContain('For page 2, prefer hands-on');
     expect(path.planned[2]).toMatchObject({orientation:'landscape',paperSize:'A4'});expect(path.planned[3]).toMatchObject({difficulty:'developing',description:expect.stringMatching(/recap/)});
     expect(done.checkpoint.outline.notes).toEqual([]);
-    // Each lesson is planned to teach one idea through 5–7 points.
-    expect(outline.system_prompt).toContain('one main idea through 5–7 teaching points');
+    // Each lesson is planned to teach one idea in 6–8 sections.
+    expect(outline.system_prompt).toContain('one main idea in 6–8 sections');
     // The cover is drawn last, from the cover prompt and the plan, with no words in it, and set on the path.
     const cover=attempts[3];
     expect(path.cover.assetId).toBe(done.checkpoint.coverAssetId);expect(cover.user_prompt).toContain(path.document.title);expect(cover.user_prompt).toContain(COVER_RULE);expect(cover.parameters.size).toBe('1536x1024');expect(cover.asset_id).toBe(path.cover.assetId);
@@ -120,7 +120,7 @@ describe('AI-first learning paths',()=>{
     await expect(generatePlannedLesson(pool,parent,config,first.id)).rejects.toMatchObject({status:403});
     const lesson=await generatePlannedLesson(pool,admin,config,first.id);
     const queued=(await trace(lesson.id)).request.input;
-    expect(queued).toMatchObject({topicId,ageMin:5,ageMax:8,activityStyle:'explain-practise',difficulty:'introductory',paperSize:'A4',orientation:'portrait',pageCount:2,pageOne:first.pageOne,pageTwo:{activity:'hands-on',idea:first.pageTwoIdea},imageStyle:'cartoon',textAmount:'some',sections:'auto',requestFirst:true});
+    expect(queued).toMatchObject({topicId,ageMin:5,ageMax:8,activityStyle:'explain-practise',difficulty:'introductory',paperSize:'A4',orientation:'portrait',pageCount:2,pageOne:first.pageOne,pageTwo:{activity:'hands-on',idea:first.pageTwoIdea},imageStyle:'cartoon',textAmount:'more',sections:'auto',requestFirst:true});
     expect(queued.pageTwoBrief).toContain(`Activity: Hands-on: ${first.pageTwoIdea}`);expect(queued.pageTwoBrief).not.toMatch(/lesson 1 of|learning path/i);
     expect(queued.plannedLessonId).toBeUndefined();expect(queued.goal).toContain(first.description);expect(queued.goal).not.toMatch(/lesson 1 of|learning path/i);
     await expect(generatePlannedLesson(pool,admin,config,first.id)).rejects.toMatchObject({status:409,message:'This lesson is already being created.'});

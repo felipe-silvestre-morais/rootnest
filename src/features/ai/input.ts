@@ -24,14 +24,14 @@ export const imageStyles={
 export type ImageStyle=keyof typeof imageStyles;
 export const textAmounts={
   few:{label:'Few words: the pictures teach',prompt:'very few, about 30 words in all: a title, labels and tiny captions.'},
-  some:{label:'Some words',prompt:'about 80–120 words in all, in short sentences and labels beside the pictures. No long paragraphs.'},
-  more:{label:'More words: fuller explanations',prompt:'about 180–250 words in all: one or two short, clear sentences for each point, plus labels on the pictures. No long paragraphs.'}
+  some:{label:'Some words',prompt:'about 150–250 words in all, in short sentences, bullets and labels beside the pictures. No long paragraphs.'},
+  more:{label:'More words: fuller explanations',prompt:'about 300–450 words in all, in small, clear text: two to four short sentences or bullets in each section, plus labels on the pictures. No long paragraphs.'}
 } as const;
 // What page 1 covers: full teaching points from the path planner (migration 0062), or the creator's own words.
 export const pageOneLimit=3000;
 export type TextAmount=keyof typeof textAmounts;
 export const sectionCounts={
-  auto:{label:'Let the AI choose',prompt:'whatever layout best fits the request.'},
+  auto:{label:'Let the AI choose',prompt:'six to eight sections in a tidy grid, one for each point in the request, each with its own picture.'},
   one:{label:'One big scene',prompt:'one big illustrated scene filling the page, with labels and callouts inside it.'},
   few:{label:'2–3 sections',prompt:'two or three large sections.'},
   many:{label:'4–6 sections',prompt:'four to six sections, each with its own big picture.'},
@@ -39,7 +39,7 @@ export const sectionCounts={
 } as const;
 export type Sections=keyof typeof sectionCounts;
 export type PageLook={imageStyle:ImageStyle;textAmount:TextAmount;sections:Sections};
-export const defaultLook:PageLook={imageStyle:'cartoon',textAmount:'some',sections:'auto'};
+export const defaultLook:PageLook={imageStyle:'cartoon',textAmount:'more',sections:'auto'};
 // Unknown or missing choices fall back to the defaults.
 export function pageLook(v:Record<string,unknown>):PageLook{
   const pick=<T extends string>(value:unknown,allowed:Record<T,unknown>,fallback:T)=>typeof value==='string'&&value in allowed?value as T:fallback;
@@ -113,13 +113,18 @@ export const defaultPromptTemplate=`Draw one printable {paperSize} {orientation}
 Style: {style}
 Words: {textAmount}
 Layout: {sections}
-Teach, don't just summarise: give every point in the request its real facts, names, places, numbers and reasons, in clear words and pictures as the word count allows. Label pictures and maps with what they show. Never shorten a point into a vague heading. Show any key words with their meanings.
-Make it stunning, a page children can't wait to grab: bright saturated colours, light and depth, lively characters full of expression, one big eye-catching main picture, and pictures that teach. Never flat, pale, dull or clip-art. Keep every fact accurate.`;
+Teach like a rich illustrated encyclopedia poster: a child who reads it learns real knowledge.
+- Header: a slim title band, at most a tenth of the page, with one short line under the title that already teaches the main idea.
+- Each point in the request gets its own section: a heading (a question or a name), then its facts in short sentences or bullets, keeping every name, place, number, step and reason.
+- Each section has a picture that teaches: a labelled diagram, cut-away, map, numbered steps, comparison or captioned examples.
+- Small, clear text; fill the page with knowledge, not empty scenery. A "Did you know?" row at the bottom is welcome.
+- No key words or glossary strip: explain new words where they are used.
+Make it stunning, a page children can't wait to grab: bright saturated colours, light and depth, lively characters full of expression, and pictures that teach. Never flat, pale, dull or clip-art. Keep every fact accurate.`;
 export const defaultPageTwoTemplate=`Draw page 2 of this {lessonType} lesson about {topic} ({subject}) for children aged {ageMin}–{ageMax}: one activity that practises what page 1 teaches. Activity: {activity}.
 Style: {style} Use the same characters and colours as page 1.
 Words: {textAmount}
 Layout: {sections}
-Make it as exciting as page 1, with big clear spaces to draw, write, tick or build. Every task must be answerable from page 1 and use its real examples and key words.`;
+Make it as exciting as page 1, with big clear spaces to draw, write, tick or build. Every task must be answerable from page 1 and use its real facts and examples.`;
 export const uploadFields={pageCount:'Number of pages',prompt:"The creator's notes"} as const;
 export type UploadValues=Record<keyof typeof uploadFields,string>;
 // Shorter than the generated-lesson details: a parent reads these beside pages that already say a lot.
@@ -163,14 +168,14 @@ Write for a busy parent. Use warm, plain English with no jargon. Keep every fiel
 - Answers and discussion notes: 4–6 simple questions a parent can ask in conversation to talk about what the child learned. This is a friendly chat, not a quiz. Each item is the question followed by a very short answer, such as "What does the Sun give us? Light and warmth."
 - Minutes: a realistic estimate of the time a parent and child need together, including setup and talk.
 - Facts to check: every factual claim printed on the pages, each with how sure you are that it is correct.`;
-export const pathLengthGuide={title:{words:[4,10]},summary:{words:[40,80]},goal:{words:[15,30]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[3,6],words:[1,3]},lessonTitle:{words:[4,10]},lessonDescription:{words:[40,80]},pageOne:{items:[6,8],words:[12,40]},pageTwoIdea:{words:[8,40]}} as const;
+export const pathLengthGuide={title:{words:[4,10]},summary:{words:[40,80]},goal:{words:[15,30]},prerequisites:{items:[1,4],words:[10,25]},tags:{items:[3,6],words:[1,3]},lessonTitle:{words:[4,10]},lessonDescription:{words:[40,80]},pageOne:{items:[6,8],words:[20,55]},pageTwoIdea:{words:[8,40]}} as const;
 export const defaultPathTemplate=`Plan a learning path about {topic} ({subject}) for children aged {ageMin} to {ageMax}, learning at home with a parent. Number of lessons: {lessonCount}.
 
 Each lesson will become one or two illustrated printable pages that a parent and child use together in about 15–30 minutes. Order the lessons so each one builds on the last: start with the simplest idea and finish with the most challenging. Cover the most important ideas of the topic, with no two lessons teaching the same thing. Every lesson must suit the youngest age in the range.
 
-Give every lesson the same, right amount to teach: one main idea, explained through 5–7 points. If an idea needs more than 7 points, split it into two lessons; if it has fewer than 5, join it with the next idea or add examples.
+Give every lesson the same, right amount to teach: one main idea, explored in 6–8 sections, like a good encyclopedia page. Choose ideas big enough for that: not "Egyptian farmers grew onions" but "Farming beside the Nile". If an idea needs more than 8 sections, split it into two lessons; if it has fewer than 6, join it with the next idea.
 
-Every lesson must really teach. Its pages are drawn from your plan and show only what you write, so put the knowledge itself in the plan, not headings for it. Each point is a true, specific fact a child can learn and tell someone else: name real examples (places, peoples, times, animals, objects or numbers) and say how or why. Not "Some communities grew crops", but "In Ancient Egypt, farmers grew wheat beside the River Nile, in the rich mud its yearly flood left behind." Where the topic allows, choose examples from different parts of the world. Use only well-established facts you are sure of.
+Every lesson must really teach. Its pages are drawn from your plan and show only what you write, so put the knowledge itself in the plan, not headings for it. Cover the idea from several angles, as fits the topic: what it is, its parts or kinds, how or why it happens, where and when, real named examples, people and their lives, and a surprising fact. Every section gives true, specific facts a child can learn and tell someone else: names, places, times, numbers, steps and reasons. For example: "How did farmers water their fields? Each summer the Nile flooded and left rich black mud. Farmers dug canals and lifted water with a shaduf, a bucket on a long pole." Where the topic allows, choose examples from different parts of the world. Use only well-established facts you are sure of.
 
 Write in warm, plain English with no jargon.
 
@@ -184,7 +189,7 @@ Write in warm, plain English with no jargon.
   - Description: 2–4 sentences, 40–80 words. What the child learns, naming the real examples the lesson uses, and what the child does with the parent. The lesson is created from this description, so be specific.
   - Lesson type: mostly Explain or Explain and practise, with Hands-on, Puzzle or Colour, draw and talk now and then. With two or more lessons, the last one is a Quick quiz: a short recap of the path, then questions that check what the child learned.
   - Difficulty: rising gently from the first lesson to the last.
-  - Pages: 1 or 2. Page 1 covers: 5–7 teaching points, then one key words point. Each teaching point is one full sentence of 12–40 words: a specific fact with its named example and how or why, ready to print almost as written. The key words point is "Key words: word – short meaning; word – short meaning" with 2–4 words the child learns. Add page 2 when an activity helps the child practise page 1: prefer hands-on (building or making something with safe things from home), then a quiz, then whichever activity fits best. Describe it in one or two sentences, 8–40 words, using page 1's real examples.
+  - Pages: 1 or 2. Page 1 covers: 6–8 sections, one item each. Each item starts with a short heading (a question or a name), then 2–4 short sentences with its facts, 20–55 words in all: specific facts, named real examples, numbers, steps, how and why. Explain new words where they are used; never add a key words or glossary item. Add page 2 when an activity helps the child practise page 1: prefer hands-on (building or making something with safe things from home), then a quiz, then whichever activity fits best. Describe it in one or two sentences, 8–40 words, using page 1's real examples.
 
 More details:
 {prompt}`;
@@ -206,14 +211,14 @@ export const defaultNarrationRules=`- narration is a read-aloud script: a warm, 
 - Use tags with care: about one every two or three sentences, never two in a row, and only tags for voices and sounds. Never use tags for actions or scenery, such as [smiles], [points], [music] or [standing], because they would be read aloud. No sound effects, accents, shouting, crying, sarcasm or anything frightening.`;
 // How the path planner fills each field, whatever the learning path template says.
 export const defaultPathRules=`- Each lesson must be teachable with one or two printable illustrated pages and a parent. Plan lessons only: do not write the lessons themselves.
-- Each lesson teaches one main idea through 5–7 teaching points, listed in pageOneCovers, followed by one key words point. That fills one page and 15–30 minutes with a parent: not too much and not too little. Split an idea that needs more than 7 points into two lessons; join an idea with fewer than 5 points to the next one, or give it more examples.
+- Each lesson teaches one main idea in 6–8 sections, listed in pageOneCovers. That fills one rich page and 15–30 minutes with a parent: not too much and not too little. Split an idea that needs more than 8 sections into two lessons; join an idea with fewer than 6 to the next one.
 - If the topic cannot be taught safely to these ages, set safety.appropriate=false and explain in safety.concerns.
 - Fill in every field. Tags are lowercase letters, numbers and spaces only.
 - Give each lesson a lessonType: ${Object.entries(activityStyles).map(([id,label])=>`${id} (${label})`).join(', ')}. Most lessons are explain or explain-practise; use hands-on, puzzle or colouring now and then where the idea suits it.
 - When the path has two or more lessons, the last lesson is a quiz: a short recap of the whole path, then questions that check what the child has learned. Its description says both. Use quiz for no other lesson.
 - Give each lesson a difficulty (introductory, developing or challenging) that suits the ages and rises gently along the path.
 - Give each lesson a paperSize (A4 unless a large poster-style page truly helps, then A3) and an orientation (portrait unless a wide scene or table suits landscape).
-- Plan each lesson's pages. Page 1 teaches: pageOneCovers holds what it teaches, written out in full, because the page shows only these words. Each teaching point is one complete sentence of 12–40 words with a true, specific fact, a named real example (a place, people, time, animal, object or number) and how or why. Never write vague summaries such as "People made homes in different ways" or "Communities differed". The last item is "Key words: word – short meaning; word – short meaning" with 2–4 words. No numbering or counting sections (the page layout decides those).
+- Plan each lesson's pages. Page 1 teaches: pageOneCovers holds what it teaches, written out in full, because the page shows only these words. Each item is one section: a short heading (a question or a name), then 2–4 short sentences, 20–55 words in all, with true, specific facts, named real examples (places, peoples, times, animals, objects or numbers), steps and how or why. Never write vague summaries such as "People made homes in different ways". Explain new words inside the section that uses them; never add a key words or glossary item. No numbering.
 - Use only well-established facts you are sure of, true for the youngest age without being wrong for the oldest. Prefer well-known examples to obscure ones.
 - Set pages=2 when an activity on its own page would help the child practise and remember page 1; otherwise pages=1, pageTwoActivity="none" and pageTwoIdea="". The final recap quiz and lessons that only explain have one page.
 - For page 2, prefer hands-on: the child builds or makes something with safe things from home. If hands-on does not suit the topic, use quiz. If a quiz does not suit it either, choose the activity that fits best: ${Object.entries(pageTwoActivities).map(([id,label])=>`${id} (${label})`).join(', ')}. Mazes and crosswords are not allowed.
