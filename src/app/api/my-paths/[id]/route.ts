@@ -1,9 +1,8 @@
 import {memberRequest,apiError,documentBody,validId} from '@/server/authoring/http';
 import {consumeLimit} from '@/server/auth/rate-limit';
 import {getPool} from '@/server/db/client';
-import {after} from 'next/server';
 import {deleteParentPath,myPath,saveParentPath,shareParentPath,stopSharingParentPath} from '@/server/paths/parent';
-import {recordFunnel} from '@/server/beta/funnel';
+import {track} from '@/server/analytics/track';
 import {ContentError} from '@/features/authoring/document';
 type Context={params:Promise<{id:string}>};
 const headers={'Cache-Control':'no-store'};
@@ -13,7 +12,7 @@ export async function PUT(request:Request,{params}:Context){try{const parent=awa
 export async function POST(request:Request,{params}:Context){try{
   const parent=await memberRequest(request,true),body=await documentBody(request),id=validId((await params).id);await limited(parent.id);
   switch(body.action){
-    case 'share':{const result=await shareParentPath(getPool(),parent.id,id,body.editVersion);after(()=>recordFunnel(getPool(),'path_share',request.headers));return Response.json(result,{headers});}
+    case 'share':{const result=await shareParentPath(getPool(),parent.id,id,body.editVersion);track(getPool(),'path_share',{headers:request.headers,actor:parent.id});return Response.json(result,{headers});}
     case 'unshare':return Response.json(await stopSharingParentPath(getPool(),parent.id,id),{headers});
     default:throw new ContentError('Choose what to do with this path.');
   }

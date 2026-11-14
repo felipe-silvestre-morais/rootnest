@@ -1,0 +1,29 @@
+# Local alert delivery: every alert is emailed to Mailpit (http://127.0.0.1:8025). In production the same rules
+# run in Grafana Cloud and notify through its contact points (docs/operations/observability.md).
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: "Rootnest alerts <alerts@rootnest.test>"
+  smtp_require_tls: false
+route:
+  receiver: on-call
+  group_by: [alertname, severity]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # The always-firing heartbeat goes to a dead man's switch in production; locally it is dropped.
+    - matchers: [alertname="Watchdog"]
+      receiver: discard
+    - matchers: [severity="page"]
+      receiver: on-call
+      repeat_interval: 1h
+inhibit_rules:
+  # When the site is down, the down alert is enough; its symptoms wait.
+  - source_matchers: [alertname="RootnestDown"]
+    target_matchers: [severity=~"page|warn", alertname!="RootnestDown"]
+receivers:
+  - name: discard
+  - name: on-call
+    email_configs:
+      - to: ops@rootnest.test
+        send_resolved: true

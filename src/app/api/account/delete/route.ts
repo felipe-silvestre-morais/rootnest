@@ -4,6 +4,8 @@ import { readAuthConfig } from "@/config/auth";
 import { consumeLimit } from "@/server/auth/rate-limit";
 import { getPool } from "@/server/db/client";
 import { boundedText,InvalidBody } from "@/server/auth/request-body";
+import { track } from "@/server/analytics/track";
+import { log } from "@/server/observability";
 
 export async function POST(request:Request) {
   try {
@@ -18,10 +20,13 @@ export async function POST(request:Request) {
     try {await getAuth().api.verifyPassword({body:{password:body.password},headers:request.headers});}
     catch {return Response.json({message:"That password doesn't match. Your account has not been deleted."},{status:401});}
     const response=await getAuth().api.deleteUser({body:{password:body.password},headers:request.headers,asResponse:true});
+    // The account is gone, so the event carries no reference to it.
+    if(response.ok) track(getPool(),"account_delete",{headers:request.headers});
     response.headers.set("Cache-Control","no-store");
     return response;
   } catch(error) {
     if(error instanceof InvalidBody || error instanceof SyntaxError) return Response.json({message:"Check the form and try again."},{status:error instanceof InvalidBody ? error.status:400});
+    log.error("api.operation_failed",error,{area:"account_delete"});
     return Response.json({message:"We couldn't delete your account. Please try again shortly."},{status:503});
   }
 }

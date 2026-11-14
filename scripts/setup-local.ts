@@ -32,6 +32,17 @@ for (const [databaseURL, runtimeRole] of [[ownerURL,"rootnest_runtime"],[testURL
     if(cleanupExists.rows[0].found) await pool.query(`GRANT EXECUTE ON FUNCTION delete_private_parent_content(text) TO ${quote(runtimeRole)}`);
   } finally { await pool.end(); }
 }
+// The read-only monitoring login used by the local OpenTelemetry Collector and Grafana (compose profile
+// "observability"). It sees aggregates (monitoring.* functions), Postgres statistics and pseudonymous analytics only.
+if (!(await owner.query("SELECT FROM pg_roles WHERE rolname='rootnest_monitor'")).rowCount) {
+  await owner.query("CREATE ROLE rootnest_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD 'rootnest_local_monitor_only'");
+}
+await owner.query("GRANT rootnest_monitoring, pg_monitor TO rootnest_monitor");
+await owner.query("ALTER ROLE rootnest_monitor SET search_path=monitoring,public");
+// Slow-query statistics. The extension needs shared_preload_libraries=pg_stat_statements (compose.yaml).
+if ((await owner.query("SELECT current_setting('shared_preload_libraries') LIKE '%pg_stat_statements%' AS loaded")).rows[0].loaded) {
+  await owner.query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
+}
 await owner.end();
 let current=""; try { current=await readFile(".env.local","utf8"); } catch {}
 const localURL = new URL(ownerURL); localURL.username="rootnest_runtime"; localURL.password="rootnest_local_runtime_only";

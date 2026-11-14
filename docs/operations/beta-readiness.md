@@ -55,8 +55,8 @@ Add `-- --render` to render every published lesson PDF.
 
 - `GET /api/health`: liveness only.
 - `GET /api/health/ready`: database `SELECT 1` (2 s) and private bucket check (3 s). It returns `{"status":"ok"}` or HTTP 503 `{"status":"unavailable"}`, with no details. Point the uptime monitor here, every minute, and alert after two failures.
-- Server logs never include request bodies, emails or search text. Watch for "Readiness check failed", "A funnel total could not be recorded" and "A studio or media operation failed".
-- Schedule `npm run storage:cleanup` hourly and `npm run auth:prune` daily.
+- Logs are JSON lines on stdout (one `event` name each, no request bodies, emails, network addresses or search text). Metrics, traces, dashboards and alert rules are described in [observability.md](observability.md); production sends them to Grafana Cloud.
+- Schedule `npm run storage:cleanup` hourly and `npm run auth:prune` daily. Both report `rootnest.job.last_success`, and `ScheduledJobMissed` fires if one stops.
 
 ## Backups and restore
 
@@ -96,7 +96,8 @@ Success before opening the beta wider: at least 80% find a suitable lesson in un
 
 - [ ] `npm run beta:check -- --render` passes in production with no failures
 - [ ] `npm run backup` scheduled daily, `npm run backup:verify` passed this week
-- [ ] uptime monitor on `/api/health/ready`
+- [ ] uptime monitor on `/api/health/ready` (Grafana Synthetic Monitoring, see observability.md)
+- [ ] Grafana Cloud stack set up, alert rules synced, the contact point and the Watchdog dead man's switch tested
 - [ ] real artwork has replaced the placeholder for every lesson shown
 - [ ] privacy notice completed (operator, purposes, legal bases, providers, retention, rights)
 - [ ] moderators named, with a target of answering reports within two working days

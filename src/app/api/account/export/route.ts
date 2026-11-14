@@ -1,6 +1,8 @@
 import { currentParent } from "@/server/auth/session";
 import { getPool } from "@/server/db/client";
 import { withContentActor } from "@/server/db/content-context";
+import { track } from "@/server/analytics/track";
+import { log } from "@/server/observability";
 
 export async function GET(request:Request) {
   try {
@@ -30,6 +32,7 @@ export async function GET(request:Request) {
       const creatorProfile=(await client.query('SELECT name,slug,public,hidden_at,hidden_reason,created_at,updated_at FROM creator_profile WHERE user_id=$1',[parent.id])).rows[0]??null;
       return {lessons,paths,plan,contributionAgreements,creatorProfile,media,aiRequests,editorialDecisions,pathDecisions,savedLessons,savedPaths,ratings,reports};
     });
+    track(getPool(),"account_export",{headers:request.headers,actor:parent.id});
     return Response.json({exportedAt:new Date().toISOString(),profile:{id:parent.id,name:parent.name,email:parent.email,emailVerified:parent.emailVerified,image:parent.image,role:parent.role,createdAt:parent.createdAt,updatedAt:parent.updatedAt},...content},{headers:{"Cache-Control":"no-store","Content-Disposition":"attachment; filename=rootnest-account.json"}});
-  } catch {return Response.json({message:"We couldn't prepare your download. Please try again."},{status:503});}
+  } catch(error) {log.error("api.operation_failed",error,{area:"account_export"});return Response.json({message:"We couldn't prepare your download. Please try again."},{status:503});}
 }

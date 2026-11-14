@@ -14,7 +14,7 @@ import { pathTaste } from "@/server/paths/service";
 import { currentParent } from "@/server/auth/session";
 import { getPool } from "@/server/db/client";
 import { headers } from "next/headers";
-import { countFunnel } from "@/server/beta/funnel";
+import { track } from "@/server/analytics/track";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const view = parseCatalogueFilters(await searchParams).view, paths = view === "paths";
@@ -35,7 +35,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const mixed = showAll ? mixForExplore(results.lessons, paths ?? [], !!filters.q, favouriteRating.ratings).slice(0, PAGE_SIZE * filters.page) : [], mixedTotal = results.total + pathCount;
   const nothingPublished = subjects.every(item => item.lessons === 0), request = await headers();
   // Daily totals only; the search words themselves are never stored.
-  countFunnel(pool, filters.q ? "search" : "explore_view", request);
+  const narrowed = [filters.age, filters.subject, filters.type ?? filters.topic ?? filters.time ?? filters.difficulty ?? filters.from ?? filters.tag].filter(Boolean).length;
+  if (filters.q) track(pool, "search", { headers: request, actor: parent?.id, dims: { results: results.total + pathCount ? "some" : "none", filtered: narrowed ? "yes" : "no" } });
+  else track(pool, "explore_view", { headers: request, actor: parent?.id, dims: { filter: narrowed > 1 ? "mixed" : filters.age ? "age" : filters.subject ? "subject" : narrowed ? "type" : "none" } });
   return <>
     <section className="container discovery-section" id="find-a-lesson" aria-labelledby="discovery-title">
       <header className="explore-banner">
