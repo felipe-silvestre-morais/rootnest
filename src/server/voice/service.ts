@@ -7,6 +7,9 @@ import {assertAdmin} from '../authoring/service';
 import {consumeLimit} from '../auth/rate-limit';
 import type {ObjectStore} from '../media/store';
 import {VoiceError,type VoiceProvider} from './provider';
+import {histogram,log,slowSecondsBuckets} from '../observability';
+
+const voiceTime=histogram('rootnest.voice.request.duration','s',slowSecondsBuckets,'Read-aloud provider calls by outcome.');
 
 export const readAloudCost=(script:string,config:VoiceConfig)=>config.provider==='fake'?0:Math.round(script.length*config.usdPer1kChars/10)/100;
 
@@ -25,7 +28,9 @@ export async function makeReadAloud(pool:Pool,store:ObjectStore,actor:string,id:
   const limit=await consumeLimit(pool,`read-aloud:${actor}`,20,3600);
   if(!limit.allowed) throw new ContentError('Too much audio was made in the last hour. Please try again later.',429);
   let speech;
-  try{speech=await provider.speak(script);}catch(error){throw new ContentError(error instanceof VoiceError?error.message:'The audio could not be made. Please try again.',502);}
+  const started=performance.now();
+  try{speech=await provider.speak(script);voiceTime.record((performance.now()-started)/1000,{provider:provider.name,outcome:'ok'});}
+  catch(error){voiceTime.record((performance.now()-started)/1000,{provider:provider.name,outcome:'error'});log.error('voice.provider_failed',error instanceof VoiceError?{name:'VoiceError',status:error.status}:error,{provider:provider.name});throw new ContentError(error instanceof VoiceError?error.message:'The audio could not be made. Please try again.',502);}
   if(!speech.bytes.length) throw new ContentError('The voice provider returned no audio. Please try again.',502);
   const hash=createHash('sha256').update(`${provider.name}\n${config.model}\n${config.voiceId}\n${script}`).digest('hex').slice(0,24);
   const key=`audio/${id}/${hash}.${speech.contentType==='audio/wav'?'wav':'mp3'}`;

@@ -6,7 +6,8 @@ import { readAuthConfig } from "@/config/auth";
 import { user,session,account,verification,rateLimit } from "../db/schema";
 import { enqueueEmail } from "./outbox";
 import { consumeLimit } from "./rate-limit";
-import { recordFunnel } from "../beta/funnel";
+import { track } from "../analytics/track";
+import { log } from "../observability/log";
 
 export function createParentAuth(pool: Pool, config: ReturnType<typeof readAuthConfig>, enqueuePool: Pool) {
   // Email callbacks can run inside an auth transaction. Never acquire a second
@@ -14,7 +15,7 @@ export function createParentAuth(pool: Pool, config: ReturnType<typeof readAuthC
   if(pool===enqueuePool) throw new Error("Email enqueue requires a separate connection pool.");
   async function send(user:{id:string;email:string},subject:string,text:string,expiresIn:number){
     try {await enqueueEmail(enqueuePool,config,{to:user.email,subject,text},expiresIn,user.id);}
-    catch(error) {console.error("An account email could not be queued. Check the email outbox; private details were not logged.",error instanceof Error ? error.name:"unknown",typeof error==="object"&&error&&"code" in error ? String(error.code):"");}
+    catch(error) {log.error("email.queue_failed",error);}
   }
   return betterAuth({
     appName:"Rootnest",baseURL:config.baseURL,secret:config.secret,trustedOrigins:config.trustedOrigins,
@@ -33,7 +34,7 @@ export function createParentAuth(pool: Pool, config: ReturnType<typeof readAuthC
     account:{accountLinking:{enabled:false}},
     advanced:{useSecureCookies:!config.development || config.baseURL.startsWith("https:"),defaultCookieAttributes:{httpOnly:true,sameSite:"lax"},ipAddress:{ipAddressHeaders:["x-rootnest-client-ip"]}},
     rateLimit:{enabled:true,window:60,max:120,customRules:{"/get-session":false,"/sign-in/email":{window:60,max:20},"/request-password-reset":{window:60,max:20},"/send-verification-email":{window:60,max:20},"/sign-up/email":{window:60,max:20}},customStorage:{consume:(key,rule)=>consumeLimit(pool,`auth:${key}`,rule.max,rule.window)}},
-    databaseHooks:{user:{create:{before:async data=>({data:{...data,name:data.name.trim(),email:data.email.toLowerCase()}}),after:async()=>{void recordFunnel(enqueuePool,"sign_up");}},update:{before:async data=>({data:{...data,...(data.name ? {name:data.name.trim()} : {})}})}}},
+    databaseHooks:{user:{create:{before:async data=>({data:{...data,name:data.name.trim(),email:data.email.toLowerCase()}}),after:async()=>{track(enqueuePool,"sign_up");}},update:{before:async data=>({data:{...data,...(data.name ? {name:data.name.trim()} : {})}})}}},
     logger:{disabled:true}
   });
 }

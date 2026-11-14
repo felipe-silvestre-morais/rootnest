@@ -3,7 +3,7 @@ import {narrationLimit,normalizeTag,tagLimit,tagPattern,type LessonDocument} fro
 import {pagesFor,type DetailsOutput,type UploadOutput} from './prompts';
 
 export type Details={lesson:Omit<LessonDocument,'pages'>;alts:string[];factChecks:DetailsOutput['factChecks'];concerns:string[];notes:string[]};
-export class DetailsError extends Error {}
+export class DetailsError extends Error {name='DetailsError';}
 
 const clean=(value:unknown,max:number)=>typeof value==='string'?value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim().slice(0,max):'';
 const list=(value:unknown,maxItems:number,max=600)=>Array.isArray(value)?value.map(item=>clean(item,max)).filter(Boolean).slice(0,maxItems):[];

@@ -1,4 +1,5 @@
 export class InvalidBody extends Error {
+  name='InvalidBody';
   constructor(public status:number) {super(status===413 ? "That request is too large.":"Check the form and try again.");}
 }
 export async function boundedText(request:Request,maxBytes=16384) {

@@ -8,7 +8,10 @@
 #   pwsh -File scripts/start-local.ps1           start (builds first if there is no build yet)
 #   pwsh -File scripts/start-local.ps1 -Build    rebuild the app first, for code changes
 #   pwsh -File scripts/start-local.ps1 -Stop     stop the server and workers (Docker keeps running)
-param([switch]$Build,[switch]$Stop,[ValidateSet('','server','ai','email')][string]$Run='')
+#   pwsh -File scripts/start-local.ps1 -Observability
+#                                                also start Grafana, Prometheus, Loki, Tempo and the collector, and
+#                                                send the app's traces and metrics to them (http://127.0.0.1:3001)
+param([switch]$Build,[switch]$Stop,[switch]$Observability,[ValidateSet('','server','ai','email')][string]$Run='')
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -20,7 +23,7 @@ if(($env:PATHEXT -split ';') -notcontains '.EXE'){
   $env:PATHEXT=[Environment]::GetEnvironmentVariable('PATHEXT','Machine')
   if(($env:PATHEXT -split ';') -notcontains '.EXE'){$env:PATHEXT='.COM;.EXE;.BAT;.CMD'}
   $again=@('-NoProfile','-File',$PSCommandPath)
-  if($Build){$again+='-Build'}; if($Stop){$again+='-Stop'}; if($Run){$again+=@('-Run',$Run)}
+  if($Build){$again+='-Build'}; if($Stop){$again+='-Stop'}; if($Observability){$again+='-Observability'}; if($Run){$again+=@('-Run',$Run)}
   exit (Start-Process (Join-Path $PSHOME 'pwsh.exe') -ArgumentList $again -NoNewWindow -Wait -PassThru).ExitCode
 }
 $commands=@{server='npm start';ai='npm run ai:worker -- --watch';email='npm run auth:worker'}
@@ -34,6 +37,8 @@ if($Run){
   New-Item -ItemType Directory -Force (Join-Path $repo 'logs')|Out-Null
   $log=Join-Path $repo "logs\$Run.log"
   $Host.UI.RawUI.WindowTitle=$titles[$Run]
+  # Telemetry goes to the local collector (compose profile "observability"); without it the app only logs.
+  if($Observability){$env:OTEL_EXPORTER_OTLP_ENDPOINT='http://127.0.0.1:4318'}
   while($true){
     "`n=== $(Get-Date -Format s) starting: $($commands[$Run])"|Tee-Object -FilePath $log -Append
     try{
@@ -57,7 +62,7 @@ if(Find-Rootnest){throw 'Rootnest is already running. Stop it first: pwsh -File 
 if(-not (Test-Path '.env.local')){throw 'Missing .env.local. Copy .env.example to .env.local and run npm run db:setup first.'}
 
 'Starting Docker services (PostgreSQL, storage, email)...'
-docker compose up -d --wait
+if($Observability){docker compose --profile observability up -d --wait}else{docker compose up -d --wait}
 if($LASTEXITCODE){throw 'Docker services did not start. Is Docker Desktop running?'}
 
 if($Build -or -not (Test-Path '.next/standalone/server.js')){
@@ -71,12 +76,12 @@ if($Build -or -not (Test-Path '.next/standalone/server.js')){
 $script=Join-Path $PSScriptRoot 'start-local.ps1'
 # The full path of this PowerShell: the Microsoft Store version's "pwsh" shortcut is not always found by Windows Terminal.
 $pwsh=Join-Path $PSHOME 'pwsh.exe'
-$tabs=foreach($name in 'server','ai','email'){"new-tab --title `"$($titles[$name])`" -d `"$repo`" `"$pwsh`" -NoProfile -NoExit -File `"$script`" -Run $name"}
+$tabs=foreach($name in 'server','ai','email'){"new-tab --title `"$($titles[$name])`" -d `"$repo`" `"$pwsh`" -NoProfile -NoExit -File `"$script`" -Run $name$(if($Observability){' -Observability'})"}
 Start-Process wt.exe -ArgumentList ('-w new '+($tabs -join ' ; '))
 
 'Waiting for http://127.0.0.1:3000 ...'
 foreach($i in 1..30){
-  try{if((Invoke-WebRequest 'http://127.0.0.1:3000/api/health' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200){'Rootnest is up at http://127.0.0.1:3000 (email inbox: http://127.0.0.1:8025). Logs are in logs\.';return}}catch{}
+  try{if((Invoke-WebRequest 'http://127.0.0.1:3000/api/health' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200){'Rootnest is up at http://127.0.0.1:3000 (email inbox: http://127.0.0.1:8025). Logs are in logs\.'; if($Observability){'Dashboards: http://127.0.0.1:3001 (Grafana). Alerts arrive in the email inbox.'}; return}}catch{}
   Start-Sleep -Seconds 1
 }
 'The server has not answered yet. Check the "rootnest server" tab or logs\server.log.'

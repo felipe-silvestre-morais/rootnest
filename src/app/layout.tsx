@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import {LibraryProvider} from '@/components/library/library-provider';
 import {AiActivity} from '@/components/ai/ai-activity';
+import { WebVitals } from "@/components/web-vitals";
 
 // Indexing is opt-in at launch; until then every page asks search engines to stay away.
 export function generateMetadata(): Metadata {
@@ -27,5 +28,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <LibraryProvider><SiteHeader />
     <main id="main-content" tabIndex={-1}>{children}</main>
     <SiteFooter /><AiActivity /></LibraryProvider>
+    <WebVitals />
   </body></html>;
 }

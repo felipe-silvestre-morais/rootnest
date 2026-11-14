@@ -1,5 +1,6 @@
 import type {Pool} from 'pg';
 import {withContentActor} from '../db/content-context';
+import {log} from '../observability/log';
 
 // Mirrors funnel_daily.event (migration 0020).
 export const funnelEvents={explore_view:'Explore visits',search:'Searches',lesson_view:'Lesson page views',path_view:'Path page views',download:'Downloads',save:'Saves to My Library',sign_up:'New accounts',rating:'Ratings saved',report:'Problems reported',path_create:'Paths made or adapted',plan_add:'Added to a child’s plan',path_share:'Paths shared by parents',lesson_done:'Lessons marked done'} as const;
@@ -12,7 +13,7 @@ export function countsVisit(headers:HeaderSource|null|undefined){return !(header
 export async function recordFunnel(pool:Pool,event:FunnelEvent,headers?:HeaderSource|null){
   if(!(event in funnelEvents)||!countsVisit(headers))return;
   try{await withContentActor(pool,null,client=>client.query('SELECT record_funnel_event($1)',[event]));}
-  catch{console.error('A funnel total could not be recorded. No visitor details were kept.');}
+  catch{log.warn('analytics.flush_failed',{sink:'funnel'});}
 }
 // Page views and downloads happen on every visit. Adding each one at once made every busy page wait its turn on the
 // day's counter row, so these are kept in this process for a few seconds and added together (migration 0061).
@@ -31,7 +32,7 @@ export async function flushFunnel(){
   const batches=[...pending];pending.clear();
   await Promise.all(batches.map(async([pool,events])=>{
     try{await withContentActor(pool,null,async client=>{for(const [event,amount] of events)await client.query('SELECT record_funnel_event($1,$2)',[event,amount]);});}
-    catch{console.error('Some funnel totals could not be recorded. No visitor details were kept.');}
+    catch{log.warn('analytics.flush_failed',{sink:'funnel'});}
   }));
 }
 export async function funnelTotals(pool:Pool,actor:string,days=14){
@@ -43,5 +44,5 @@ export async function funnelTotals(pool:Pool,actor:string,days=14){
 // for browsers that ask not to be tracked, and never able to fail a download.
 export async function recordLessonStat(pool:Pool,revisionId:string,kind:'download'|'print',headers:HeaderSource){
   if(!countsVisit(headers))return;
-  try{await withContentActor(pool,null,client=>client.query('SELECT record_lesson_stat($1,$2)',[revisionId,kind]));}catch{console.error('A lesson total could not be recorded.');}
+  try{await withContentActor(pool,null,client=>client.query('SELECT record_lesson_stat($1,$2)',[revisionId,kind]));}catch{log.warn('analytics.flush_failed',{sink:'lesson_stat'});}
 }

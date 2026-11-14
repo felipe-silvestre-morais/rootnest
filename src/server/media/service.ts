@@ -4,6 +4,7 @@ import {ContentError} from '@/features/authoring/document';
 import {withContentActor} from '../db/content-context';
 import {normaliseImage} from './image';
 import type {ObjectStore} from './store';
+import {log} from '../observability/log';
 type Upload={contentType:string;name:string;origin:string;rights:string;licence:string};
 function validateMetadata(value:Upload){
   if(!['human','ai','licensed'].includes(value.origin)) throw new ContentError('Choose how this image was created.');
@@ -59,7 +60,7 @@ export async function cleanupMedia(pool:Pool,store:ObjectStore){
       const row=(await client.query('SELECT id,object_key FROM media_deletion WHERE available_at<=now() ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1')).rows[0];
       if(!row){await client.query('COMMIT');break;}
       try {await store.remove(row.object_key);await client.query('DELETE FROM media_deletion WHERE id=$1',[row.id]);removed++;}
-      catch {await client.query("UPDATE media_deletion SET attempts=attempts+1,available_at=now()+least(3600,30*power(2,least(attempts,7)))*interval '1 second' WHERE id=$1",[row.id]);console.error('Asset cleanup delayed. Retry the cleanup worker; object details were not logged.');}
+      catch {await client.query("UPDATE media_deletion SET attempts=attempts+1,available_at=now()+least(3600,30*power(2,least(attempts,7)))*interval '1 second' WHERE id=$1",[row.id]);log.warn('media.cleanup_delayed');}
       await client.query('COMMIT');
     } catch(error){await client.query('ROLLBACK');throw error;} finally{client.release();}
   }

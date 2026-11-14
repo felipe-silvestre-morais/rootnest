@@ -1,3 +1,5 @@
+# One project name for every checkout, so worktrees share the same local services.
+name: rootnest
 services:
   postgres:
     image: postgres:17-alpine
@@ -5,6 +7,11 @@ services:
       POSTGRES_USER: rootnest
       POSTGRES_PASSWORD: rootnest_local_only
       POSTGRES_DB: rootnest
+    # Query statistics for monitoring: pg_stat_statements keeps normalised statements (no values), slow statements
+    # are logged without their parameters, and lock waits are logged.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top",
+      "-c", "log_min_duration_statement=500", "-c", "log_parameter_max_length=0", "-c", "log_parameter_max_length_on_error=0",
+      "-c", "log_lock_waits=on", "-c", "track_io_timing=on"]
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -30,6 +37,102 @@ services:
       - "127.0.0.1:8333:8333"
     volumes:
       - storage_data:/data
+
+  # Local observability (npm run obs:up): the same signals Grafana Cloud receives in production, on this machine.
+  # Grafana http://127.0.0.1:3001 · Prometheus :9090 · Alertmanager :9093 · alerts arrive in Mailpit :8025.
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.160.0
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    # Root inside the container only to read the Docker socket (container CPU and memory) and the log files.
+    user: "0"
+    environment:
+      ROOTNEST_MONITOR_PASSWORD: rootnest_local_monitor_only
+      # The app as seen from Docker; set ROOTNEST_APP_URL when it runs on another port.
+      ROOTNEST_APP_URL: ${ROOTNEST_APP_URL:-http://host.docker.internal:3000}
+    volumes:
+      - ./observability/collector/collector.local.yaml:/etc/otelcol/collector.yaml:ro
+      - ./logs:/var/log/rootnest:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:13133:13133"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on: [prometheus, loki, tempo]
+    healthcheck:
+      test: ["CMD", "/otelcol-contrib", "components"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d", "--web.enable-otlp-receiver",
+      "--web.enable-lifecycle"]
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  alertmanager:
+    profiles: [observability]
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./observability/alertmanager/alertmanager.local.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "127.0.0.1:9093:9093"
+    depends_on: [mailpit]
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.5.3
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+  tempo:
+    profiles: [observability]
+    image: grafana/tempo:2.8.1
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    user: "0"
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    ports:
+      - "127.0.0.1:3200:3200"
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.1.0
+    environment:
+      # Local only: bound to 127.0.0.1, signed in automatically as an admin. Never use these settings on a server.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/rootnest-overview.json
+      ROOTNEST_MONITOR_PASSWORD: rootnest_local_monitor_only
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on: [prometheus, loki, tempo]
 volumes:
   postgres_data:
   storage_data:
+  prometheus_data:
+  loki_data:
+  tempo_data:
+  grafana_data:

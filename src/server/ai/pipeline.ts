@@ -15,6 +15,19 @@ import {ProviderError,type AiProvider,type Trace} from './provider';
 import {DETAILS_SCHEMA,PATH_SCHEMA,PROMPT_VERSION,UPLOAD_SCHEMA,coverPrompt,detailsSystem,detailsUser,editPrompt,imagePrompt,pagesFor,pathSystem,pathUser,uploadSystem,uploadUser,type DetailsOutput,type PathOutput,type Review,type UploadOutput} from './prompts';
 import {detailsText,normaliseDetails,normaliseUpload,DetailsError,type Details,type UploadSubject} from './details';
 import {normaliseOutline,outlineText,OutlineError,type Outline} from './outline';
+import {counter,histogram,log,slowSecondsBuckets} from '../observability';
+
+const callTime=histogram('rootnest.ai.provider.call.duration','s',slowSecondsBuckets,'AI provider calls by stage, model and outcome.');
+const callCost=counter('rootnest.ai.provider.cost','{USD}','AI provider spend, reported by the provider or estimated.');
+const tokens=counter('rootnest.ai.tokens','{token}','AI tokens by model and type.');
+const uncertain=counter('rootnest.ai.attempts.uncertain','{attempt}','AI calls that may have been billed without a result.');
+function recordCall(meta:CallMeta,outcome:string,cost:number,basis:string,usage?:Usage,latencyMs?:number){
+  const attrs={stage:meta.stage,model:meta.model};
+  if(latencyMs!==undefined)callTime.record(latencyMs/1000,{...attrs,outcome});
+  if(cost>0)callCost.add(cost,{model:meta.model,basis});
+  if(outcome==='uncertain')uncertain.add(1,attrs);
+  if(usage)for(const [type,value] of Object.entries(usage))if(value>0)tokens.add(value,{model:meta.model,type});
+}
 
 export type PipelineContext={pool:Pool;store:ObjectStore;provider:AiProvider;config:AiConfig};
 // Each page is drawn once and checked by moderation. passed/issues, feedback and reviews come from requests made while
@@ -29,7 +42,7 @@ type Stage='input_moderation'|'page_edit'|'page_image'|'image_moderation'|'lesso
 type CallMeta={stage:Stage;page?:number;iteration?:number;model:string;system?:string;user:string;parameters:object;estimate:number;fallback?:Usage};
 
 // Ends a request with a recorded status; anything else becomes a generic failure.
-export class Stop extends Error{constructor(public status:'blocked'|'budget_stopped'|'paused'|'failed',message:string){super(message);}}
+export class Stop extends Error{name='Stop';constructor(public status:'blocked'|'budget_stopped'|'paused'|'failed',message:string){super(message);}}
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 const MAX_TRIES=3;
 
@@ -62,12 +75,16 @@ export async function processRequest(base:PipelineContext,id:string,owner:string
       });
       try{
         const result=await invoke(),usage=result.usageReported||!meta.fallback?result.usage:meta.fallback;
-        await settle(attemptId,{status:'succeeded',usage,cost:costUsd(price(meta.model),usage),basis:result.usageReported?'reported':'estimated',requestId:result.requestId,latency:result.latencyMs,response:describe(result)});
+        const cost=costUsd(price(meta.model),usage),basis=result.usageReported?'reported':'estimated';
+        await settle(attemptId,{status:'succeeded',usage,cost,basis,requestId:result.requestId,latency:result.latencyMs,response:describe(result)});
+        recordCall(meta,'succeeded',cost,basis,usage,result.latencyMs);
         return {result,attemptId};
       }catch(error){
         const known=error instanceof ProviderError?error:null;
         // Uncertain calls may have been billed: keep their reservation as the estimated cost.
         await settle(attemptId,{status:known?.uncertain?'uncertain':'failed',cost:known?.uncertain?round(meta.estimate):0,basis:known?.uncertain?'estimated':'none',requestId:known?.requestId??null,error:known?known.message:'Unexpected error while calling the provider.'});
+        recordCall(meta,known?.uncertain?'uncertain':'failed',known?.uncertain?round(meta.estimate):0,'estimated');
+        log.warn('ai.request_failed',{stage:meta.stage,model:meta.model,retryable:known?.retryable??false,uncertain:known?.uncertain??false,provider_status:known?.status,provider_request:known?.requestId??undefined,attempt});
         if(known?.retryable&&attempt<MAX_TRIES){await sleep(500*2**attempt);continue;}
         throw new Stop('failed',`${meta.stage.replace('_',' ')} failed: ${known?.message??'unexpected error'}`);
       }
@@ -267,7 +284,7 @@ export async function processRequest(base:PipelineContext,id:string,owner:string
     await as(client=>client.query("UPDATE generation_request SET status='ready_for_review',revision_id=$2,outcome=$3,completed_at=now(),locked_until=null WHERE id=$1",[id,checkpoint.revisionId,outcome]));
   }catch(error){
     const stop=error instanceof Stop?error:new Stop('failed','The pilot hit an unexpected error. The trace shows the last completed stage.');
-    if(!(error instanceof Stop)) console.error('An AI pilot request failed unexpectedly. Prompt details were not logged.');
+    if(!(error instanceof Stop)) log.error('ai.request_failed',error,{stage:'unexpected'});
     await as(client=>client.query(`UPDATE generation_request SET status=$2,outcome=$3,completed_at=CASE WHEN $2 IN ('blocked','failed') THEN now() END,locked_until=null WHERE id=$1`,[id,stop.status,stop.message.slice(0,2000)]));
   }
 }

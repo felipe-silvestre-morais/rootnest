@@ -1,9 +1,8 @@
-import {after} from 'next/server';
 import {memberRequest,apiError,documentBody,validId} from '@/server/authoring/http';
 import {consumeLimit} from '@/server/auth/rate-limit';
 import {getPool} from '@/server/db/client';
 import {addToPlan,inPlan,myPlan,removeEntry,scheduleAssignment,schedulePath} from '@/server/plans/service';
-import {recordFunnel} from '@/server/beta/funnel';
+import {track} from '@/server/analytics/track';
 import {doAgain,markDone,undoDone} from '@/server/plans/progress';
 import {planKind,validMoment,validPathSchedule} from '@/features/plans/calendar';
 import {ContentError} from '@/features/authoring/document';
@@ -20,16 +19,16 @@ export async function POST(request:Request){try{
     case 'add':{
       const result=await addToPlan(pool,parent.id,{kind:planKind(body.kind),revisionId:validId(String(body.revisionId)),position:body.position,at:body.at?validMoment(body.at):undefined});
       // Undo re-adds an entry; it is not a new plan addition.
-      if(body.undo!==true)after(()=>recordFunnel(pool,'plan_add',request.headers));
+      if(body.undo!==true)track(pool,'plan_add',{headers:request.headers,actor:parent.id,dims:{kind:planKind(body.kind)}});
       return Response.json(result,{status:201,headers});
     }
     // Specs 18–19: progress and explicit updates, per assignment or path entry.
-    case 'done':{const result=await markDone(pool,parent.id,validId(String(body.assignmentId)));after(()=>recordFunnel(pool,'lesson_done',request.headers));return Response.json(result,{headers});}
+    case 'done':{const result=await markDone(pool,parent.id,validId(String(body.assignmentId)));track(pool,'lesson_done',{headers:request.headers,actor:parent.id});return Response.json(result,{headers});}
     case 'undo-done':return Response.json(await undoDone(pool,parent.id,validId(String(body.assignmentId))),{headers});
     case 'again':return Response.json(await doAgain(pool,parent.id,validId(String(body.assignmentId))),{headers});
     case 'schedule':return Response.json(await scheduleAssignment(pool,parent.id,validId(String(body.assignmentId)),body.at===null?null:validMoment(body.at)),{headers});
     case 'schedule-path':return Response.json(await schedulePath(pool,parent.id,validId(String(body.entryId)),validPathSchedule(body)),{headers});
-    case 'remove':return Response.json(await removeEntry(pool,parent.id,validId(String(body.entryId))),{headers});
+    case 'remove':{const result=await removeEntry(pool,parent.id,validId(String(body.entryId)));track(pool,'plan_remove',{headers:request.headers,actor:parent.id});return Response.json(result,{headers});}
     default:throw new ContentError('Choose what to change in My Plan.');
   }
 }catch(error){return apiError(error);}}

@@ -11,7 +11,7 @@ export const narrationLimit=5000;
 export const tagLimit=10;
 export const tagPattern=/^[\p{L}\p{N}][\p{L}\p{N} &'’-]{1,39}$/u;
 export function normalizeTag(value:string){return value.trim().replace(/^#+/,'').replace(/\s+/g,' ').toLowerCase();}
-export class ContentError extends Error {constructor(message:string,public status=400){super(message);}}
+export class ContentError extends Error {name='ContentError';constructor(message:string,public status=400){super(message);}}
 export const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // What a new lesson form starts with.
 export function newLesson():LessonDocument {return {...emptyLesson(),ageMin:3,ageMax:13,activityType:'explain'};}

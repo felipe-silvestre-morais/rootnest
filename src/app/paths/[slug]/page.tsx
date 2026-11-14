@@ -4,7 +4,8 @@ import {notFound,permanentRedirect} from 'next/navigation';
 import {parseLessonSlug} from '@/features/catalogue/filters';
 import {publicPath,relatedPaths} from '@/server/paths/service';
 import {communityFor} from '@/server/community/service';
-import {countFunnel} from '@/server/beta/funnel';
+import {track} from '@/server/analytics/track';
+import {currentParent} from '@/server/auth/session';
 import {getPool} from '@/server/db/client';
 import {PathDetail} from '@/components/paths/path-detail';
 import {pathHref} from '@/components/paths/path-card';
@@ -22,7 +23,7 @@ export default async function PathPage({params}:{params:Promise<{slug:string}>})
   const {slug}=await params,path=await load(slug);if(!path)notFound();
   if(`/paths/${slug}`!==pathHref(path.title,path.pathId))permanentRedirect(pathHref(path.title,path.pathId));
   const [community,related]=await Promise.all([communityFor(getPool(),null,'path',path.pathId),relatedPaths(getPool(),path)]),request=await headers(),origin=siteOrigin();
-  countFunnel(getPool(),'path_view',request);
+  track(getPool(),'path_view',{headers:request,actor:(await currentParent())?.id,dims:{source:path.byParent?'parent':'curated'}});
   return <>
     <StructuredData data={{'@context':'https://schema.org','@type':'LearningResource',name:path.title,description:path.description||path.goal,url:`${origin}${pathHref(path.title,path.pathId)}`,
       keywords:path.tags.join(', '),learningResourceType:'Learning path',inLanguage:'en-GB',isAccessibleForFree:true,typicalAgeRange:`${path.ageMin}-${path.ageMax}`,timeRequired:isoMinutes(path.minutes),teaches:path.goal,
