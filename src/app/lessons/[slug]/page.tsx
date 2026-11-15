@@ -5,7 +5,9 @@ import {parseLessonSlug,slugify,lessonPath} from '@/features/catalogue/filters';
 import {publishedLesson,relatedLessons} from '@/server/catalogue/service';
 import {pathsWithLesson} from '@/server/paths/service';
 import {communityFor} from '@/server/community/service';
-import {countFunnel} from '@/server/beta/funnel';
+import {track} from '@/server/analytics/track';
+import {subjectKey} from '@/server/analytics/events';
+import {currentParent} from '@/server/auth/session';
 import {getPool} from '@/server/db/client';
 import {LessonDetail} from '@/components/catalogue/lesson-detail';
 import {StructuredData} from '@/components/structured-data';
@@ -32,7 +34,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   // Titles can change between revisions; old addresses keep working.
   if (found.parsed.titleSlug !== slugify(lesson.title)) permanentRedirect(lessonPath(lesson.title, lesson.lesson_id));
   const [community, paths, related] = await Promise.all([communityFor(getPool(), null, "lesson", lesson.lesson_id), pathsWithLesson(getPool(), lesson.lesson_id), relatedLessons(getPool(), lesson)]), request = await headers(), origin = siteOrigin();
-  countFunnel(getPool(), "lesson_view", request);
+  track(getPool(), "lesson_view", { headers: request, actor: (await currentParent())?.id, dims: { subject: subjectKey(lesson.subject), age: lesson.age_min, source: lesson.origin === "ai" ? "ai" : lesson.creator_slug ? "parent" : "curated" } });
   return <>
     <StructuredData data={{ "@context": "https://schema.org", "@type": "LearningResource", name: lesson.title, description: lesson.description, keywords: lesson.tags.join(", "), url: `${origin}${lessonPath(lesson.title, lesson.lesson_id)}`,
       image: `${origin}/api/lessons/${lesson.id}/preview?page=1`, learningResourceType: "Printable worksheet", educationalUse: "Parent-led lesson", inLanguage: "en-GB", isAccessibleForFree: true,

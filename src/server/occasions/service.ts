@@ -5,7 +5,7 @@ import {withContentActor} from '../db/content-context';
 import {assertAdmin} from '../authoring/service';
 import {sharedCache} from '../cache/shared';
 
-// The site-wide occasion theme (migration 0063). Every page asks for it, and it looks the same to everyone, so it is
+// The site-wide occasion theme (migration 0064). Every page asks for it, and it looks the same to everyone, so it is
 // shared for a few seconds. Saving clears this process's copy; other processes catch up within `freshMs`.
 const cache=sharedCache<Occasion>({freshMs:15_000,staleMs:60_000,maxEntries:1});
 

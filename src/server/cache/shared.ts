@@ -6,10 +6,13 @@
 // - Failed loads are not kept. The oldest entries are dropped past `maxEntries`.
 // Each server process keeps its own copy, so nothing extra has to run. Never put private or per-account data here,
 // and never change a returned value: every visitor gets the same object.
+import {counter} from '../observability/metrics';
+
+const requests=counter('rootnest.cache.requests','{request}','Shared cache lookups by cache and result (hit, stale, miss).');
 type Entry<T>={value?:T;loadedAt:number;pending?:Promise<T>};
 export type SharedCache<T>={get(key:string,load:()=>Promise<T>):Promise<T>;clear():void;readonly size:number};
 
-export function sharedCache<T>({freshMs,staleMs,maxEntries,now=Date.now}:{freshMs:number;staleMs:number;maxEntries:number;now?:()=>number}):SharedCache<T>{
+export function sharedCache<T>({freshMs,staleMs,maxEntries,now=Date.now,name='shared'}:{freshMs:number;staleMs:number;maxEntries:number;now?:()=>number;name?:string}):SharedCache<T>{
   const entries=new Map<string,Entry<T>>();
   function refresh(key:string,load:()=>Promise<T>,entry:Entry<T>|undefined){
     const next:Entry<T>=entry??{loadedAt:0};
@@ -26,11 +29,13 @@ export function sharedCache<T>({freshMs,staleMs,maxEntries,now=Date.now}:{freshM
   return {
     get(key,load){
       const entry=entries.get(key),age=entry?now()-entry.loadedAt:Infinity;
-      if(entry?.value!==undefined&&age<freshMs)return Promise.resolve(entry.value);
+      if(entry?.value!==undefined&&age<freshMs){requests.add(1,{cache:name,result:'hit'});return Promise.resolve(entry.value);}
       if(entry?.value!==undefined&&age<freshMs+staleMs){
+        requests.add(1,{cache:name,result:'stale'});
         if(!entry.pending)refresh(key,load,entry).catch(()=>{});
         return Promise.resolve(entry.value);
       }
+      requests.add(1,{cache:name,result:'miss'});
       return entry?.pending??refresh(key,load,entry);
     },
     clear(){entries.clear();},

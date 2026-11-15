@@ -6,18 +6,27 @@ import {withContentActor} from '../db/content-context';
 import {consumeLimit} from '../auth/rate-limit';
 import {getAuthorisedAsset} from '../media/service';
 import type {ObjectStore} from '../media/store';
+import {counter,histogram,log,slowSecondsBuckets,upDownCounter} from '../observability';
 import {RENDER_VERSION,renderLessonPdf,renderGuidePdf,renderSheetImage,printChecks,type SourcePage} from './a4';
 
 export type RenderKind='pdf'|'guide'|'page-1'|'page-2'|'preview-1'|'preview-2'|'card-1';
 type Page={number:number;key:string;width:number;height:number;sha256:string};
 type Revision={id:string;published:boolean;title:string;ageMin:number;ageMax:number;objectives:string[];prerequisites:string[];parentGuidance:string;answers:string[];pages:Page[]};
 
+const renderTime=histogram('rootnest.render.duration','s',slowSecondsBuckets,'Lesson renders by kind and whether a stored copy was reused.');
+const inflight=upDownCounter('rootnest.render.inflight','{render}','Renders running or waiting for a render slot in this process.');
+const renderLimited=counter('rootnest.render.limited','{render}','Draft renders refused by the hourly limit.');
+const family=(kind:RenderKind)=>kind.startsWith('page')?'page':kind.startsWith('preview')?'preview':kind.startsWith('card')?'card':kind;
+
 // Two renders per process keep memory bounded; others wait their turn.
 let active=0;const waiting:(()=>void)[]=[];
 async function limited<T>(run:()=>Promise<T>){
-  if(active>=2)await new Promise<void>(resolve=>waiting.push(resolve));
-  active++;
-  try{return await run();}finally{active--;waiting.shift()?.();}
+  inflight.add(1);
+  try{
+    if(active>=2)await new Promise<void>(resolve=>waiting.push(resolve));
+    active++;
+    try{return await run();}finally{active--;waiting.shift()?.();}
+  }finally{inflight.add(-1);}
 }
 
 async function loadRevision(pool:Pool,actor:string|null,id:string):Promise<Revision>{
@@ -44,6 +53,12 @@ export async function renderLesson(pool:Pool,store:ObjectStore,actor:string|null
 }
 // The fingerprint names the exact file, so a browser that already has it (If-None-Match) gets no bytes back.
 export async function renderLessonFile(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null){
+  const started=performance.now();let cache='miss';
+  try{const result=await renderLessonFileInner(pool,store,actor,id,kind,limitKey,cached,value=>{cache=value;});
+    renderTime.record((performance.now()-started)/1000,{kind:family(kind),cache,outcome:'ok'});return result;}
+  catch(error){renderTime.record((performance.now()-started)/1000,{kind:family(kind),cache,outcome:'error'});throw error;}
+}
+async function renderLessonFileInner(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null,note:(cache:'browser'|'stored'|'miss')=>void){
   const revision=await loadRevision(pool,actor,id),site=readSiteAddress();
   const pageNumber=kind.includes('-')?Number(kind.split('-')[1]):0;
   if(pageNumber&&!revision.pages.some(page=>page.number===pageNumber)) throw new ContentError('This page is not part of the lesson.',404);
@@ -51,14 +66,14 @@ export async function renderLessonFile(pool:Pool,store:ObjectStore,actor:string|
   const fingerprint=createHash('sha256').update(JSON.stringify([RENDER_VERSION,kind,site,revision.pages.length,source.map(page=>[page.number,page.sha256,page.width,page.height]),kind==='guide'?guideOf(revision):kind==='pdf'?revision.title:''])).digest('hex');
   const mimeType=kind==='pdf'||kind==='guide'?'application/pdf':kind.startsWith('page')?'image/png':'image/webp';
   const result={mimeType,filename:renderFilename(revision.title,kind),fingerprint,published:revision.published};
-  if(cached===fingerprint)return {...result,bytes:null};
+  if(cached===fingerprint){note('browser');return {...result,bytes:null};}
   const stored=(await withContentActor(pool,actor,client=>client.query('SELECT object_key FROM lesson_render WHERE revision_id=$1 AND kind=$2 AND fingerprint=$3',[id,kind,fingerprint]))).rows[0];
-  if(stored){try{return {...result,bytes:await store.get(stored.object_key)};}catch{/* A missing object is rendered again below. */}}
+  if(stored){try{const bytes=await store.get(stored.object_key);note('stored');return {...result,bytes};}catch{/* A missing object is rendered again below. */}}
   // Published revisions are a fixed, cached set, so the catalogue never hits this limit; it bounds
   // re-renders of drafts and private revisions, whose content can keep changing.
   if(!revision.published){
     const limit=await consumeLimit(pool,`lesson-render:${limitKey}`,60,3600);
-    if(!limit.allowed) throw new ContentError('Too many new downloads were prepared. Please try again later.',429);
+    if(!limit.allowed){renderLimited.add(1);throw new ContentError('Too many new downloads were prepared. Please try again later.',429);}
   }
   const bytes=await limited(async()=>{
     if(kind==='guide')return renderGuidePdf(guideOf(revision),site);
@@ -72,7 +87,7 @@ export async function renderLessonFile(pool:Pool,store:ObjectStore,actor:string|
     await withContentActor(pool,actor,client=>client.query('SELECT reserve_render_object($1,$2)',[id,key]));
     await store.put(key,bytes,mimeType);
     await withContentActor(pool,actor,client=>client.query('SELECT record_lesson_render($1,$2,$3,$4,$5,$6)',[id,kind,fingerprint,key,mimeType,bytes.length]));
-  }catch{console.error('A lesson render could not be stored. It was delivered without caching; cleanup reclaims any partial object.');}
+  }catch(error){log.warn('render.store_failed',{kind:family(kind),...(typeof error==='object'&&error&&'code' in error?{pg_code:String((error as {code:unknown}).code)}:{})});}
   return {...result,bytes};
 }
 

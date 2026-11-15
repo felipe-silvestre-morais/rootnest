@@ -2,7 +2,7 @@ import type {VoiceConfig} from '@/config/voice';
 
 export type Speech={bytes:Buffer;contentType:'audio/mpeg'|'audio/wav';requestId:string|null};
 export type VoiceProvider={name:string;speak(text:string):Promise<Speech>};
-export class VoiceError extends Error {constructor(message:string,public status=502){super(message);}}
+export class VoiceError extends Error {name='VoiceError';constructor(message:string,public status=502){super(message);}}
 
 // ElevenLabs text to speech. Eleven v3 reads audio tags such as [excited] or [whispers] as delivery cues.
 export function createElevenLabsProvider(config:VoiceConfig):VoiceProvider{

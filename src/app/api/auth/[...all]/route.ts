@@ -6,11 +6,32 @@ import { getPool } from "@/server/db/client";
 import { consumeLimit } from "@/server/auth/rate-limit";
 import { boundedText,InvalidBody } from "@/server/auth/request-body";
 import { deliverOutbox } from "@/server/auth/outbox";
+import { counter, log } from "@/server/observability";
+import { track } from "@/server/analytics/track";
+
+const authRequests=counter("rootnest.auth.requests","{request}","Account requests by operation and outcome (never the email).");
+function operation(pathname:string){
+  if(pathname==="sign-in/email") return "sign_in";
+  if(pathname==="sign-up/email") return "sign_up";
+  if(pathname.startsWith("reset-password")||pathname==="request-password-reset") return "reset";
+  if(pathname==="verify-email"||pathname==="send-verification-email") return "verify";
+  if(pathname==="sign-out") return "sign_out";
+  if(pathname==="get-session") return "session";
+  return "other";
+}
+function outcome(status:number){return status<400?"ok":status===429?"rate_limited":status===401||status===403?"denied":status<500?"invalid":"error";}
 
 const allowed = new Set(["sign-up/email","sign-in/email","sign-out","get-session","verify-email","send-verification-email","request-password-reset","reset-password","reset-password/","update-user","change-password"]);
 async function handle(request: Request) {
+  const pathname=new URL(request.url).pathname.slice("/api/auth/".length).replace(/\/+$/,"");
+  const response=await respond(request,pathname);
+  authRequests.add(1,{operation:operation(pathname),outcome:outcome(response.status)});
+  if(response.status<400&&pathname==="sign-in/email") track(getPool(),"sign_in",{headers:request.headers});
+  if(response.status<400&&pathname==="verify-email") track(getPool(),"email_verified",{headers:request.headers});
+  return response;
+}
+async function respond(request: Request, pathname: string) {
   try {
-    const pathname=new URL(request.url).pathname.slice("/api/auth/".length).replace(/\/+$/,"");
     const started=Date.now();
     // Reset links first visit /reset-password/:token before redirecting to the app.
     if (!allowed.has(pathname) && !/^reset-password\/[A-Za-z0-9_-]+$/.test(pathname)) return Response.json({message:"This account action isn't available."},{status:404});
@@ -39,7 +60,7 @@ async function handle(request: Request) {
     const response=await getAuth().handler(new Request(request.url,{method:request.method,headers:sanitizedHeaders,body:serializedBody}));
     if(config.development && request.method==="POST" && response.ok && ["sign-up/email","request-password-reset","send-verification-email"].includes(pathname)) {
       // The auth transaction has committed. Production uses the durable worker.
-      setImmediate(()=>{void deliverOutbox(getPool(),config).catch(()=>console.error("Local account email delivery needs attention."));});
+      setImmediate(()=>{void deliverOutbox(getPool(),config).catch(error=>log.error("email.local_delivery_failed",error));});
     }
     if(["request-password-reset","send-verification-email","sign-up/email"].includes(pathname)) {
       // SMTP is outside the request; flatten small database-path timing differences too.
@@ -50,7 +71,7 @@ async function handle(request: Request) {
     return response;
   } catch(error) {
     if(error instanceof InvalidBody) return Response.json({message:error.message},{status:error.status});
-    console.error("An authentication operation could not complete.");
+    log.error("auth.operation_failed",error,{operation:operation(pathname)});
     return Response.json({message:"We couldn't complete that request. Please try again shortly."},{status:503});
   }
 }

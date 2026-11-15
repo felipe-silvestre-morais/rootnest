@@ -6,7 +6,7 @@ import type {PathOutput} from './prompts';
 
 // The planned path: its details and the lessons still to be generated, in teaching order.
 export type Outline={path:{title:string;description:string;goal:string;prerequisites:string[];tags:string[]};lessons:({title:string;description:string}&PlannedOptions&PlannedPages)[];concerns:string[];notes:string[]};
-export class OutlineError extends Error {}
+export class OutlineError extends Error {name='OutlineError';}
 
 const clean=(value:unknown,max:number)=>typeof value==='string'?value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim().slice(0,max):'';
 

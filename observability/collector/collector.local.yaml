@@ -1,0 +1,280 @@
+# Local OpenTelemetry Collector (npm run obs:up). The production one is collector.grafana-cloud.yaml; both share
+# the same privacy rules and the same derived metrics, so local dashboards and alerts match production.
+#
+# In:  OTLP from the web app and workers (traces, metrics) - JSON log files in logs/ - PostgreSQL statistics and
+#      the monitoring.* aggregate functions - Docker container CPU and memory - health checks of the app.
+# Out: Prometheus (metrics) - Loki (logs) - Tempo (traces).
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # The app and workers write one JSON object per line to stdout; scripts/start-local.ps1 keeps it in logs/*.log.
+  file_log:
+    include: [/var/log/rootnest/*.log]
+    start_at: end
+    include_file_name: false
+    operators:
+      - type: json_parser
+        if: 'body matches "^\\s*\\{"'
+        parse_to: attributes
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05.999Z07:00"
+        severity:
+          parse_from: attributes.level
+      - type: trace_parser
+        if: 'attributes.trace_id != nil'
+        trace_id:
+          parse_from: attributes.trace_id
+        span_id:
+          parse_from: attributes.span_id
+      - type: move
+        if: 'attributes.msg != nil'
+        from: attributes.msg
+        to: body
+      - type: move
+        if: 'attributes.service != nil'
+        from: attributes.service
+        to: resource["service.name"]
+      - type: move
+        if: 'attributes.env != nil'
+        from: attributes.env
+        to: resource["deployment.environment.name"]
+      - type: move
+        if: 'attributes.version != nil'
+        from: attributes.version
+        to: resource["service.version"]
+      - type: remove
+        if: 'attributes.time != nil'
+        field: attributes.time
+      - type: remove
+        if: 'attributes.trace_id != nil'
+        field: attributes.trace_id
+      - type: remove
+        if: 'attributes.span_id != nil'
+        field: attributes.span_id
+
+  postgresql:
+    endpoint: postgres:5432
+    transport: tcp
+    username: rootnest_monitor
+    password: ${env:ROOTNEST_MONITOR_PASSWORD}
+    databases: [rootnest]
+    collection_interval: 30s
+    tls:
+      insecure: true
+    metrics:
+      postgresql.deadlocks:
+        enabled: true
+      postgresql.sequential_scans:
+        enabled: true
+      postgresql.database.locks:
+        enabled: true
+
+  # Aggregates only: the monitoring.* functions (migration 0063) return counts and ages, never rows.
+  sql_query:
+    driver: postgres
+    datasource: "host=postgres port=5432 user=rootnest_monitor password=${env:ROOTNEST_MONITOR_PASSWORD} dbname=rootnest sslmode=disable"
+    collection_interval: 30s
+    queries:
+      - sql: "SELECT kind, status, requests, oldest_age_seconds, expired_locks FROM monitoring.ai_queue()"
+        metrics:
+          - {metric_name: rootnest.ai.queue.requests, value_column: requests, attribute_columns: [kind, status], value_type: int}
+          - {metric_name: rootnest.ai.queue.oldest_age, value_column: oldest_age_seconds, attribute_columns: [kind, status], value_type: double, unit: s}
+          - {metric_name: rootnest.ai.queue.expired_locks, value_column: expired_locks, attribute_columns: [kind, status], value_type: int}
+      - sql: "SELECT month_usd, uncertain_last_day FROM monitoring.ai_spend()"
+        metrics:
+          - {metric_name: rootnest.ai.spend.month, value_column: month_usd, value_type: double, unit: "{USD}"}
+          - {metric_name: rootnest.ai.spend.uncertain_last_day, value_column: uncertain_last_day, value_type: int}
+      - sql: "SELECT status, messages, oldest_age_seconds FROM monitoring.email_outbox()"
+        metrics:
+          - {metric_name: rootnest.email.outbox.messages, value_column: messages, attribute_columns: [status], value_type: int}
+          - {metric_name: rootnest.email.outbox.oldest_age, value_column: oldest_age_seconds, attribute_columns: [status], value_type: double, unit: s}
+      - sql: "SELECT failed_last_hour FROM monitoring.email_outbox() LIMIT 1"
+        metrics:
+          - {metric_name: rootnest.email.outbox.failed_last_hour, value_column: failed_last_hour, value_type: int}
+      - sql: "SELECT pending, oldest_age_seconds, max_attempts FROM monitoring.media_deletion()"
+        metrics:
+          - {metric_name: rootnest.storage.deletion.pending, value_column: pending, value_type: int}
+          - {metric_name: rootnest.storage.deletion.oldest_age, value_column: oldest_age_seconds, value_type: double, unit: s}
+          - {metric_name: rootnest.storage.deletion.max_attempts, value_column: max_attempts, value_type: int}
+      - sql: "SELECT pending_reviews, held_comments, open_reports, published_lessons, published_paths FROM monitoring.content_queue()"
+        metrics:
+          - {metric_name: rootnest.content.pending_reviews, value_column: pending_reviews, value_type: int}
+          - {metric_name: rootnest.content.held_comments, value_column: held_comments, value_type: int}
+          - {metric_name: rootnest.content.open_reports, value_column: open_reports, value_type: int}
+          - {metric_name: rootnest.content.published_lessons, value_column: published_lessons, value_type: int}
+          - {metric_name: rootnest.content.published_paths, value_column: published_paths, value_type: int}
+      - sql: "SELECT accounts, verified, created_last_day FROM monitoring.accounts()"
+        metrics:
+          - {metric_name: rootnest.accounts.total, value_column: accounts, value_type: int}
+          - {metric_name: rootnest.accounts.verified, value_column: verified, value_type: int}
+          - {metric_name: rootnest.accounts.created_last_day, value_column: created_last_day, value_type: int}
+      - sql: "SELECT active, idle_in_transaction, waiting_on_locks, long_running, oldest_transaction_seconds FROM monitoring.db_activity()"
+        metrics:
+          - {metric_name: rootnest.db.sessions.active, value_column: active, value_type: int}
+          - {metric_name: rootnest.db.sessions.idle_in_transaction, value_column: idle_in_transaction, value_type: int}
+          - {metric_name: rootnest.db.sessions.waiting_on_locks, value_column: waiting_on_locks, value_type: int}
+          - {metric_name: rootnest.db.sessions.long_running, value_column: long_running, value_type: int}
+          - {metric_name: rootnest.db.oldest_transaction, value_column: oldest_transaction_seconds, value_type: double, unit: s}
+      - sql: "SELECT available, calls, total_seconds, slow_statements FROM monitoring.statements()"
+        metrics:
+          - {metric_name: rootnest.db.statements.available, value_column: available, value_type: int}
+          - {metric_name: rootnest.db.statements.calls, value_column: calls, value_type: double, data_type: sum, monotonic: true}
+          - {metric_name: rootnest.db.statements.time, value_column: total_seconds, value_type: double, data_type: sum, monotonic: true, unit: s}
+          - {metric_name: rootnest.db.statements.slow, value_column: slow_statements, value_type: int}
+
+  # Local only: CPU and memory of each container (PostgreSQL's CPU is the "database CPU" panel). In production the
+  # managed database reports its own CPU (docs/operations/observability.md).
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    api_version: "1.44"
+    collection_interval: 15s
+    container_labels_to_metric_labels:
+      com.docker.compose.service: compose_service
+    metrics:
+      container.cpu.utilization:
+        enabled: true
+      container.memory.percent:
+        enabled: true
+
+  # Is the app up? The same checks Grafana Cloud Synthetic Monitoring runs against the public site in production.
+  http_check:
+    collection_interval: 30s
+    targets:
+      - endpoint: ${env:ROOTNEST_APP_URL}/api/health
+        method: GET
+      - endpoint: ${env:ROOTNEST_APP_URL}/api/health/ready
+        method: GET
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 300
+    spike_limit_mib: 60
+  batch: {}
+
+  # Defence in depth: the app already scrubs, but nothing personal leaves the collector even if a future change slips.
+  transform/privacy:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "client.address")
+          - delete_key(attributes, "network.peer.address")
+          - delete_key(attributes, "net.peer.ip")
+          - delete_key(attributes, "user_agent.original")
+          - delete_key(attributes, "http.user_agent")
+          - delete_key(attributes, "url.query")
+          - delete_key(attributes, "enduser.id")
+          - delete_matching_keys(attributes, "^http\\.(request|response)\\.header\\.")
+          - replace_pattern(attributes["url.full"], "\\?.*$", "")
+          - replace_pattern(attributes["http.url"], "\\?.*$", "")
+          - replace_pattern(attributes["http.target"], "\\?.*$", "")
+    log_statements:
+      - context: log
+        statements:
+          - delete_matching_keys(attributes, "(?i)(^|_)(email|password|token|secret|cookie|authorization|ip|query|prompt|body)$")
+          - replace_pattern(body, "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[email]")
+          - replace_pattern(body, "\\?[^\\s\"]+", "?[query]")
+
+  resource/infra:
+    attributes:
+      - {key: service.namespace, value: rootnest, action: insert}
+      - {key: service.name, value: rootnest-monitor, action: insert}
+      - {key: deployment.environment.name, value: development, action: insert}
+  # Receivers put "which container / table" in resource attributes, which Prometheus would otherwise drop and
+  # merge into one series. Copy them onto each data point (container, database, table, index).
+  transform/infra_labels:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(attributes["container"], resource.attributes["compose_service"]) where resource.attributes["compose_service"] != nil
+          - set(attributes["database"], resource.attributes["postgresql.database.name"]) where resource.attributes["postgresql.database.name"] != nil
+          - set(attributes["table"], resource.attributes["postgresql.table.name"]) where resource.attributes["postgresql.table.name"] != nil
+          - set(attributes["index"], resource.attributes["postgresql.index.name"]) where resource.attributes["postgresql.index.name"] != nil
+
+  # Request rate, errors and latency come from Next.js's own root span for each request ("GET /lessons/[slug]").
+  # Only those spans feed the spanmetrics connector, named by method + route template so cardinality stays small.
+  filter/root_spans:
+    error_mode: ignore
+    traces:
+      span:
+        - 'attributes["next.span_type"] != "BaseServer.handleRequest"'
+  transform/route_names:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["http.route"], attributes["next.route"]) where attributes["next.route"] != nil
+          - set(attributes["http.route"], "unmatched") where attributes["http.route"] == nil
+          - set(name, Concat([attributes["http.method"], attributes["http.route"]], " ")) where attributes["http.method"] != nil
+
+connectors:
+  span_metrics:
+    namespace: rootnest.http.server
+    histogram:
+      unit: s
+      explicit:
+        buckets: [0.025s, 0.05s, 0.1s, 0.25s, 0.5s, 1s, 2s, 4s, 8s, 15s]
+    dimensions:
+      - name: http.route
+      - name: http.method
+      - name: http.status_code
+    exclude_dimensions: [span.kind]
+    metrics_flush_interval: 15s
+    metrics_expiration: 10m
+
+exporters:
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls:
+      insecure: true
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: warn
+    # The collector's own health (dropped or refused data), scraped by Prometheus for TelemetryPipelineFailing.
+    metrics:
+      level: normal
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/privacy, batch]
+      exporters: [otlp_http/tempo]
+    traces/spanmetrics:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/root_spans, transform/route_names]
+      exporters: [span_metrics]
+    metrics:
+      receivers: [otlp, span_metrics]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/prometheus]
+    metrics/infra:
+      receivers: [postgresql, sql_query, docker_stats, http_check]
+      processors: [memory_limiter, resource/infra, transform/infra_labels, batch]
+      exporters: [otlp_http/prometheus]
+    logs:
+      receivers: [file_log]
+      processors: [memory_limiter, transform/privacy, batch]
+      exporters: [otlp_http/loki]

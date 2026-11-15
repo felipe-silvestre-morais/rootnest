@@ -10,7 +10,7 @@ describe('occasion themes',()=>{
     expect(isOccasionId('toString')).toBe(false);
   });
   it('fits the name check in the database, so every theme can be saved',()=>{
-    const pattern=/occasion ~ '([^']+)'/.exec(readFileSync('migrations/0063_occasion_themes.sql','utf8'))![1];
+    const pattern=/occasion ~ '([^']+)'/.exec(readFileSync('migrations/0064_occasion_themes.sql','utf8'))![1];
     for(const id of [...occasionIds,'none'])expect(new RegExp(pattern).test(id)).toBe(true);
   });
   it('keeps the admin area plain',()=>{

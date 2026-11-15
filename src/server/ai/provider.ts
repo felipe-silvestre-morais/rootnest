@@ -20,5 +20,6 @@ export interface AiProvider{
 }
 // retryable: safe to try again. uncertain: the request may have reached the provider and been billed.
 export class ProviderError extends Error{
+  name='ProviderError';
   constructor(message:string,public retryable:boolean,public uncertain:boolean,public requestId:string|null=null,public status=0){super(message);}
 }
