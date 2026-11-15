@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Menu, X, Compass, BookHeart, Route, CircleUserRound, ShieldCheck } from "lucide-react";
+import { Menu, X, Compass, BookHeart, Route, CircleUserRound, ShieldCheck, Heart } from "lucide-react";
 import { Brand } from "./brand";
 import { authClient } from "@/lib/auth-client";
 import { OccasionDecor } from "./occasions/occasion-decor";
 
 const destinations = [{ href: "/explore", label: "Explore", icon: Compass }, { href: "/library", label: "My Library", icon: BookHeart }, { href: "/plan", label: "My Plan", icon: Route }];
-const welcomeDestinations = [{ href: "/#a-real-lesson", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }];
+const welcomeDestinations = [{ href: "/#a-real-lesson", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }, { href: "/about", label: "About us", icon: Heart }];
 
 export function SiteHeader() {
   const pathname = usePathname();

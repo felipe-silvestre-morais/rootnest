@@ -8,6 +8,12 @@ export const pageSources={
 export type PageSource=keyof typeof pageSources;
 export const freeLicences={'Public domain':'Public domain','CC0':'CC0 (no rights reserved)','CC BY':'CC BY (credit the creator)','CC BY-SA':'CC BY-SA (credit the creator and share alike)'} as const;
 export type FreeLicence=keyof typeof freeLicences;
+// The AI tools people use most for page images; ChatGPT is the default. "other" asks for the name instead.
+export const aiTools=['ChatGPT','Google Gemini','Microsoft Copilot','Midjourney','Adobe Firefly','Canva','Leonardo.Ai','Ideogram','Stable Diffusion','Grok'] as const;
+export const OTHER_AI_TOOL='other';
+export type AiToolChoice=typeof aiTools[number]|typeof OTHER_AI_TOOL;
+// The tool name stored in the rights statement: the chosen tool, or what the person typed for another one.
+export function aiToolName(choice:AiToolChoice,typed:string){return choice===OTHER_AI_TOOL?typed.trim():choice;}
 export function pageRights(source:PageSource,detail:string,free:FreeLicence):{origin:string;licence:string;rights:string}{
   const value=detail.trim();
   switch(source){

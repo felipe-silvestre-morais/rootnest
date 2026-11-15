@@ -2,7 +2,7 @@
 import {useRef,useState} from 'react';
 import {FileImage,ArrowUpDown,Plus,Upload} from 'lucide-react';
 import type {LessonPage} from '@/features/authoring/document';
-import {freeLicences,pageRights,pageSources,type FreeLicence,type PageSource} from '@/features/authoring/page-source';
+import {aiToolName,aiTools,freeLicences,OTHER_AI_TOOL,pageRights,pageSources,type AiToolChoice,type FreeLicence,type PageSource} from '@/features/authoring/page-source';
 import {Button} from '../ui/button';
 import {PageViewer} from '@/components/catalogue/page-viewer';
 import {AssetImage,assetUrl} from './asset-image';
@@ -18,7 +18,7 @@ export function PageComposer({pages,assets,onChange,onAssets,onNotice,onError,di
   </section>;
 }
 function PageSlot({index,page,assets,onChange,onUploaded,onNotice,onError,disabled,onWorking,aiDescribes,tools}:{tools?:React.ReactNode;aiDescribes:boolean;index:number;page:LessonPage;assets:StudioAsset[];onChange:(page:LessonPage)=>void;onUploaded:(asset:StudioAsset)=>void;onNotice:(message:string)=>void;onError:(message:string)=>void;disabled:boolean;onWorking:(working:boolean)=>void}){
-  const [file,setFile]=useState<File|null>(null),[source,setSource]=useState<PageSource|''>(''),[detail,setDetail]=useState(''),[free,setFree]=useState<FreeLicence>('Public domain'),[busy,setBusy]=useState(false),[over,setOver]=useState(false),input=useRef<HTMLInputElement>(null);
+  const [file,setFile]=useState<File|null>(null),[source,setSource]=useState<PageSource|''>(''),[detail,setDetail]=useState(''),[free,setFree]=useState<FreeLicence>('Public domain'),[aiTool,setAiTool]=useState<AiToolChoice>('ChatGPT'),[otherTool,setOtherTool]=useState(''),[busy,setBusy]=useState(false),[over,setOver]=useState(false),input=useRef<HTMLInputElement>(null);
   function drop(event:React.DragEvent){event.preventDefault();setOver(false);if(disabled||busy)return;const dropped=event.dataTransfer.files[0];if(!dropped)return;
     if(!['image/png','image/jpeg','image/webp'].includes(dropped.type)){onError(`Page ${index+1}: choose a PNG, JPEG or WebP image.`);return;}
     if(input.current)input.current.files=event.dataTransfer.files;setFile(dropped);onError('');}
@@ -27,8 +27,9 @@ function PageSlot({index,page,assets,onChange,onUploaded,onNotice,onError,disabl
     if(!file){onError(`Page ${number}: choose a PNG, JPEG or WebP image.`);return;}
     if(file.size>8*1024*1024){onError(`Page ${number}: choose an image up to 8 MB.`);return;}
     if(!source){onError(`Page ${number}: say where this page came from.`);return;}
-    if(source!=='own'&&!detail.trim()){onError(`Page ${number}: ${pageSources[source].detail}`);return;}
-    const {origin,rights,licence}=pageRights(source,detail,free);
+    const answer=source==='ai'?aiToolName(aiTool,otherTool):detail;
+    if(source!=='own'&&!answer.trim()){onError(`Page ${number}: ${source==='ai'?'type the name of the AI tool.':pageSources[source].detail}`);return;}
+    const {origin,rights,licence}=pageRights(source,answer,free);
     setBusy(true);onWorking(true);onError('');
     try{const response=await fetch('/api/media',{method:'POST',headers:{'Content-Type':file.type,'x-asset-metadata':encodeURIComponent(JSON.stringify({name:file.name,origin,rights,licence}))},body:file});const result=await response.json();if(!response.ok)throw new Error(result.message);
       onUploaded({id:result.id,filename:result.name,width:result.width,height:result.height,origin,rights,licence});onChange({...page,assetId:result.id});onNotice(aiDescribes?`Page ${number} uploaded.`:`Page ${number} uploaded. Save your draft to keep it.`);
@@ -42,7 +43,9 @@ function PageSlot({index,page,assets,onChange,onUploaded,onNotice,onError,disabl
         <div className="form-field studio-wide"><label htmlFor={`${id}-file`}>Page {number} file</label><input ref={input} id={`${id}-file`} type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>setFile(event.target.files?.[0]??null)}/></div>
         <fieldset className="form-field studio-wide page-source"><legend>Where did this page come from?</legend><div className="page-source-options">{Object.entries(pageSources).map(([value,option])=><label key={value}><input type="radio" name={`${id}-source`} checked={source===value} onChange={()=>setSource(value as PageSource)}/><span><strong>{option.label}</strong><small>{option.hint}</small></span></label>)}</div></fieldset>
         {source==='free'&&<div className="form-field studio-wide"><label htmlFor={`${id}-licence`}>Which licence?</label><select id={`${id}-licence`} value={free} onChange={event=>setFree(event.target.value as FreeLicence)}>{Object.entries(freeLicences).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>}
-        {source&&source!=='own'&&<div className="form-field studio-wide"><label htmlFor={`${id}-detail`}>{pageSources[source].detail}</label><input id={`${id}-detail`} value={detail} maxLength={900} onChange={event=>setDetail(event.target.value)}/></div>}
+        {source==='ai'&&<div className="form-field studio-wide"><label htmlFor={`${id}-ai-tool`}>{pageSources.ai.detail}</label><select id={`${id}-ai-tool`} value={aiTool} onChange={event=>setAiTool(event.target.value as AiToolChoice)}>{aiTools.map(tool=><option key={tool} value={tool}>{tool}</option>)}<option value={OTHER_AI_TOOL}>Another tool…</option></select></div>}
+        {source==='ai'&&aiTool===OTHER_AI_TOOL&&<div className="form-field studio-wide"><label htmlFor={`${id}-ai-other`}>Name of the AI tool</label><input id={`${id}-ai-other`} value={otherTool} maxLength={200} onChange={event=>setOtherTool(event.target.value)}/></div>}
+        {source&&source!=='own'&&source!=='ai'&&<div className="form-field studio-wide"><label htmlFor={`${id}-detail`}>{pageSources[source].detail}</label><input id={`${id}-detail`} value={detail} maxLength={900} onChange={event=>setDetail(event.target.value)}/></div>}
       </div><Button type="button" variant="secondary" onClick={upload}><Upload size={16} aria-hidden="true"/>{busy?'Uploading…':`Upload page ${number}`}</Button>
       </details>
       {!aiDescribes&&<div className="form-field page-description"><label htmlFor={`${id}-alt`}>Page {number} description</label><textarea id={`${id}-alt`} value={page.alt} maxLength={600} rows={2} onChange={event=>onChange({...page,alt:event.target.value})}/><p className="field-help">Optional. Describe the page for someone who cannot see it. This description is not printed on the image.</p></div>}
