@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, AudioLines, Backpack, BadgeCheck, Bookmark, CircleHelp, Clock3, Download, Files, Lightbulb, MessagesSquare, Printer, Shapes, Smartphone, Tag } from "lucide-react";
+import { ArrowLeft, AudioLines, Backpack, BadgeCheck, Bookmark, CircleHelp, Clock3, Copyright, Download, Files, Lightbulb, MessagesSquare, Printer, Shapes, Smartphone, Tag } from "lucide-react";
 import { PageViewer } from "@/components/catalogue/page-viewer";
 import { ShareButton } from "@/components/catalogue/share-button";
 import { LessonCard, SubjectChip } from "@/components/lesson-card";
@@ -43,6 +43,7 @@ export function LessonDetail({lesson,pages,counts,community,paths,related}:{less
         {lesson.parent_guidance.trim() && <section className="guidance-block"><h2><MessagesSquare size={20} aria-hidden="true" /> How to teach it</h2><p className="guidance-text">{lesson.parent_guidance}</p></section>}
         {lesson.answers.length > 0 && <section className="guidance-block answers-box"><h2><CircleHelp size={20} aria-hidden="true" /> Answers and discussion notes</h2>{answers(lesson.answers)}</section>}
         <p className="trust-note"><BadgeCheck size={18} aria-hidden="true" /><span>{lesson.contributed ? <>Made by {lesson.creator_slug ? <Link href={`/creators/${lesson.creator_slug}`}>{lesson.creator_name}</Link> : "a Rootnest parent"} and checked by a Rootnest editor</> : lesson.origin === "ai" ? "Made with AI assistance and checked by a Rootnest editor" : "Checked by a Rootnest editor"} on {reviewed}. Age ranges are a guide; you know your child best.</span></p>
+        <p className="trust-note use-note"><Copyright size={18} aria-hidden="true" /><span>For use at home with your own children, or free of charge with your own class. Not for resale, sharing online or other commercial use. <Link href="/copyright">Copyright and use</Link></span></p>
       </div>
     </div>
     <details className="print-help"><summary><Printer size={20} aria-hidden="true" /> Printing tips</summary>

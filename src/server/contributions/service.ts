@@ -6,7 +6,8 @@ import {submitForReview} from '../editorial/service';
 
 // Spec 20: lessons parents make and submit. Editing reuses the authoring service,
 // which lets a lesson's author (or an admin) edit it; editorial rules are unchanged.
-export const contributionTerms='rootnest-contribution-2026-10';
+// From 2026-11, rightsTransfer (stored as rights_transfer) records the parent's licence to Rootnest, not a transfer.
+export const contributionTerms='rootnest-contribution-2026-11';
 export type ContributionStatus='draft'|'waiting'|'changes'|'rejected'|'approved'|'published'|'retired'|'withdrawn';
 export type Contribution={lessonId:string;revisionId:string;revisionNumber:number;title:string;status:ContributionStatus;reason:string;published:boolean;publicRevisionId:string|null;updatedAt:string};
 export const contributionLabels:Record<ContributionStatus,string>={draft:'Draft · private to you and Rootnest admins',waiting:'Waiting for review',changes:'Changes requested',rejected:'Not accepted',approved:'Approved · not yet in Explore',published:'Published in Explore',retired:'Retired from Explore',withdrawn:'Withdrawn'};

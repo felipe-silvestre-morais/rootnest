@@ -11,7 +11,7 @@ const dynamic: Array<[RegExp, string]> = [
   [/^\/plan\/.+$/, "/plan/[...rest]"],
   [/^\/admin\/.+$/, "/admin/*"]
 ];
-export const staticRoutes = new Set(["/", "/account", "/admin", "/contribution-terms", "/explore", "/forgot-password", "/goodbye", "/help", "/library",
+export const staticRoutes = new Set(["/", "/about", "/account", "/admin", "/contribution-terms", "/copyright","/explore", "/forgot-password", "/goodbye", "/help", "/library",
   "/my-lessons", "/my-lessons/new", "/my-paths", "/my-paths/new", "/paths", "/plan", "/privacy", "/reset-password", "/sign-in", "/sign-up", "/suggest-subject", "/verify-email"]);
 export const routeTemplates = new Set([...staticRoutes, ...dynamic.map(([, template]) => template), "other"]);
 
