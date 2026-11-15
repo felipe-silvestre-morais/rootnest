@@ -315,7 +315,7 @@ describe('AI learning path planning',()=>{
     expect(PATH_SCHEMA.required).toEqual(['safety','title','summary','goal','prerequisites','tags','lessons']);
     expect((PATH_SCHEMA.properties.lessons as {items:{required:string[]}}).items.required).toEqual(['title','description','lessonType','difficulty','paperSize','orientation','pages','pageOneCovers','pageTwoActivity','pageTwoIdea']);
     expect(pathSystem()).toContain('For page 2, prefer hands-on');expect(pathSystem()).toContain('If hands-on does not suit the topic, use quiz');
-    expect(pathSystem()).toContain('the last lesson is a quiz: a short recap of the whole path');expect(pathSystem()).toContain('one main idea through 5–7 points');
+    expect(pathSystem()).toContain('the last lesson is a quiz: a short recap of the whole path');expect(pathSystem()).toContain('one main idea in 6–8 sections');expect(pathSystem()).toContain('never add a key words or glossary item');expect(defaultPathTemplate).toContain('not "Egyptian farmers grew onions" but "Farming beside the Nile"');expect(defaultPathTemplate).not.toMatch(/Key words:/);
   });
   it('trims the plan to path limits and notes lengths outside the guide',()=>{
     const ten='one two three four five six seven eight nine ten';
@@ -331,7 +331,7 @@ describe('AI learning path planning',()=>{
     expect(outline.lessons[0]).toMatchObject({pageCount:2,pageOne:'Counting one to five on fingers\nFive ducks in a row to count\nThe number five written large',pageTwoActivity:'hands-on',pageTwoIdea:ten});
     expect(outline.lessons[1]).toMatchObject({pageCount:1,pageOne:'',pageTwoActivity:null,pageTwoIdea:''});
     expect(outline.path.tags).toEqual(['numbers','counting']);
-    expect(outline.notes).toEqual(['Path title is 1 words (aim for 4–10).','Before you begin: 0 (aim for 1–4).','Tags: 2 (aim for 3–6).','Lessons: 2 (asked for 4).','Lesson 1 page 1 covers 3 ideas (aim for 5–7).','Lesson 2 description is 2 words (aim for 30–60).','Lesson 2 page 1 covers 0 ideas (aim for 5–7).','Last lesson is Hands-on play, not a recap quiz.']);
+    expect(outline.notes).toEqual(['Path title is 1 words (aim for 4–10).','Before you begin: 0 (aim for 1–4).','Tags: 2 (aim for 3–6).','Lessons: 2 (asked for 4).','Lesson 1 page 1 covers 3 ideas (aim for 6–8).','Lesson 1 page 1 section 1 is 6 words (aim for 20–55).','Lesson 1 page 1 section 2 is 7 words (aim for 20–55).','Lesson 1 page 1 section 3 is 5 words (aim for 20–55).','Lesson 2 description is 2 words (aim for 40–80).','Lesson 2 page 1 covers 0 ideas (aim for 6–8).','Last lesson is Hands-on play, not a recap quiz.']);
     expect(outlineText(outline)).toContain('Counting to ten with toys');
     expect(()=>normaliseOutline({...output,lessons:[]},pathInput)).toThrow(OutlineError);
     expect(()=>normaliseOutline({...output,title:' '},pathInput)).toThrow('The learning path had no title.');
@@ -380,7 +380,7 @@ describe('editable prompt rules',()=>{
   });
   it('keeps the default page prompt short and vivid, with no lesson number or path name',()=>{
     expect(validatePromptTemplate(defaultPromptTemplate)).toBe(defaultPromptTemplate);
-    expect(defaultPromptTemplate.split(/\s+/).length).toBeLessThan(90);expect(defaultPromptTemplate).toMatch(/\{style\}[\s\S]*\{textAmount\}[\s\S]*\{sections\}/);expect(defaultPromptTemplate).toMatch(/bright saturated colours/);expect(defaultPromptTemplate).not.toMatch(/pastel|panels/);
+    expect(defaultPromptTemplate.split(/\s+/).length).toBeLessThan(200);expect(defaultPromptTemplate).toContain('Teach like a rich illustrated encyclopedia poster');expect(defaultPromptTemplate).toContain('Header: a slim title band');expect(defaultPromptTemplate).not.toMatch(/one big eye-catching main picture/);expect(defaultPromptTemplate).toMatch(/\{style\}[\s\S]*\{textAmount\}[\s\S]*\{sections\}/);expect(defaultPromptTemplate).toMatch(/bright saturated colours/);expect(defaultPromptTemplate).not.toMatch(/pastel|panels/);
     expect(defaultPageRules).toContain('("Lesson 3", "3 of 8")');
     const prompt=plannedPrompt({title:'Dinosaur shapes',description:'How dinosaurs are grouped.',earlier:['What is a dinosaur?']});
     expect(prompt).not.toMatch(/lesson \d|learning path/i);expect(prompt).toContain('What is a dinosaur?');
@@ -414,13 +414,13 @@ describe('request-first page prompts',()=>{
   it('is far shorter than the old page prompt',()=>{
     const brief=fillPrompt(defaultPromptTemplate,{subject:'Economy',topic:'General',ageMin:'6',ageMax:'13',difficulty:'developing',lessonType:'Hands-on play and talk',paperSize:'A4',orientation:'portrait',prompt:'',...lookValues({})});
     // With the default safety rules (about 170 words); the old prompt for the same lesson was about 870 words.
-    expect(imagePrompt({...planned,brief},1).split(/\s+/).length).toBeLessThan(520);
+    expect(imagePrompt({...planned,brief},1).split(/\s+/).length).toBeLessThan(660);
   });
   it('fills the chosen look, and falls back to the defaults',()=>{
     expect(lookValues({imageStyle:'comic',textAmount:'few',sections:'one'})).toEqual({style:expect.stringMatching(/comic-book/),textAmount:expect.stringMatching(/about 30 words/),sections:expect.stringMatching(/one big illustrated scene/)});
     expect(lookValues({}).style).toMatch(/cartoon adventure/);
     expect(validateGenerationInput({...input,imageStyle:'vivid',textAmount:'more',sections:'many'})).toMatchObject({imageStyle:'vivid',textAmount:'more',sections:'many'});
-    expect(validateGenerationInput(input)).toMatchObject({imageStyle:'cartoon',textAmount:'some',sections:'auto'});
+    expect(validateGenerationInput(input)).toMatchObject({imageStyle:'cartoon',textAmount:'more',sections:'auto'});
     expect(()=>validateGenerationInput({...input,imageStyle:'neon'})).toThrow(/image style/);
     expect(()=>validateGenerationInput({...input,sections:'ten'})).toThrow(/sections/);
     expect(validateGenerationInput({...input,sections:'most'}).sections).toBe('most');expect(lookValues({sections:'most'}).sections).toMatch(/seven to nine/);

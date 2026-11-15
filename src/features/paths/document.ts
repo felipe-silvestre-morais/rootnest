@@ -1,5 +1,5 @@
 import {ContentError,lessonTypes,normalizeTag,tagLimit,tagPattern,uuidPattern,type LessonDocument,type LessonType} from '@/features/authoring/document';
-import {defaultLook,orientations,pageLook,pageTwoActivities,paperSizes,type PageLook,type PageTwoActivity} from '@/features/ai/input';
+import {defaultLook,orientations,pageLook,pageOneLimit,pageTwoActivities,paperSizes,type PageLook,type PageTwoActivity} from '@/features/ai/input';
 export type PathDocument={title:string;description:string;subjectId:string;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags?:string[];revisionIds:string[]};
 export const emptyPath=(subjectId=''):PathDocument=>({title:'',description:'',subjectId,ageMin:3,ageMax:5,goal:'',prerequisites:[],tags:[],revisionIds:[]});
 // Parent paths (Spec 16) may leave the learning goal empty.
@@ -31,7 +31,7 @@ export function plannedOptions(v:Record<string,unknown>):PlannedOptions{const d=
 // Two pages need an activity (hands-on unless another is chosen) and a lesson type with exercises.
 export function plannedDetails(v:Record<string,unknown>):PlannedOptions&PlannedPages{
   const options=plannedOptions(v),two=v.pageCount===2,text=(value:unknown,max:number,label:string)=>{if(value===undefined||value===null)return '';if(typeof value!=='string'||value.length>max)throw new ContentError(`Keep ${label} under ${max.toLocaleString('en-GB')} characters.`);return value.trim();};
-  return {...options,...(two&&options.activityStyle==='explain'?{activityStyle:'explain-practise' as const}:{}),pageCount:two?2:1,pageOne:text(v.pageOne,1200,'page 1 covers'),
+  return {...options,...(two&&options.activityStyle==='explain'?{activityStyle:'explain-practise' as const}:{}),pageCount:two?2:1,pageOne:text(v.pageOne,pageOneLimit,'page 1 covers'),
     pageTwoActivity:two?(String(v.pageTwoActivity) in pageTwoActivities?v.pageTwoActivity as PageTwoActivity:'hands-on'):null,pageTwoIdea:two?text(v.pageTwoIdea,600,'the page 2 activity idea'):''};
 }
 // The More details sent when a planned lesson is generated: only what it teaches. Its number and the path's name are left

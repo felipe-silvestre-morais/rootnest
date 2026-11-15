@@ -117,7 +117,7 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
 .together-section h2 { font-size: 27px; }.together-section p { font-size: 14px; color: #74604e; margin-top: 10px; max-width: 620px; }
 .together-section .button { margin-left: auto; flex-shrink: 0; }.together-symbol { color: #a36e3c; background: #fff8eb; border-radius: 22px; padding: 15px; transform: rotate(-6deg); }
 .site-footer { background: #fff; border-top: 1px solid var(--line); }.footer-inner { padding-block: 30px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
-.site-footer .brand { font-size: 26px; }.site-footer .brand-symbol { width: 32px; height: 32px; }.site-footer .brand-symbol svg { width: 32px; height: 32px; }
+.site-footer .brand { font-size: 26px; }.site-footer .brand-symbol { width: 32px; height: 32px; }.site-footer .brand-symbol > svg { width: 32px; height: 32px; }
 .site-footer p { font-size: 12px; color: var(--muted); margin-top: 10px; }.site-footer nav { display: flex; align-items: center; gap: 28px; font-size: 13px; }.site-footer nav a { display: flex; align-items: center; min-height: 44px; }.site-footer nav a:hover { color: var(--blue); }
 .empty-page { padding-block: 60px 80px; min-height: 65vh; text-align: center; }.empty-page h1 { font-size: clamp(2.3rem, 4vw, 3.5rem); max-width: 700px; margin-inline: auto; }.empty-page > p { max-width: 550px; margin: 22px auto 28px; color: var(--muted); }
 .section-kicker { font-size: 13px; color: #76639b; display: block; margin-bottom: 24px; font-weight: 600; }
@@ -682,9 +682,9 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
 .explore-banner { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); min-height:212px; margin-bottom:14px; border-radius:28px; background:var(--blue); color:#fff; overflow:hidden; }
 .explore-banner-copy { align-self:center; padding:26px 12px 26px 40px; }.explore-banner h1 { max-width:15em; font-size:clamp(28px,3vw,38px); line-height:1.08; color:#fff; }.explore-banner p { max-width:34em; margin-top:10px; color:#eef0ff; font-size:16px; line-height:1.5; }
 .explore-banner-photo { position:relative; min-height:212px; }.explore-banner-photo img { object-fit:cover; object-position:50% 28%; }
-.explore-banner-photo svg { position:absolute; inset:0 auto 0 -1px; width:130px; height:100%; fill:var(--blue); }.explore-banner-trail { fill:none; stroke:#ffe596; stroke-width:4; stroke-linecap:round; stroke-dasharray:1 11; vector-effect:non-scaling-stroke; }
+.explore-banner-photo > svg { position:absolute; inset:0 auto 0 -1px; width:130px; height:100%; fill:var(--blue); }.explore-banner-trail { fill:none; stroke:#ffe596; stroke-width:4; stroke-linecap:round; stroke-dasharray:1 11; vector-effect:non-scaling-stroke; }
 .resource-explainer { max-width:780px; margin:18px auto 0; color:var(--muted); font-size:15px; line-height:1.45; text-align:center; text-wrap:balance; }.resource-explainer span { display:block; }.resource-explainer strong { color:var(--ink); }.resource-explainer + .resource-switch { margin-top:10px; }
-@media (max-width:760px){ .explore-banner { grid-template-columns:1fr; border-radius:22px; }.explore-banner-photo { order:-1; min-height:130px; }.explore-banner-photo svg { display:none; }.explore-banner-photo img { object-position:50% 26%; }.explore-banner-copy { padding:18px 20px 22px; }.explore-banner p { font-size:15px; } }
+@media (max-width:760px){ .explore-banner { grid-template-columns:1fr; border-radius:22px; }.explore-banner-photo { order:-1; min-height:130px; }.explore-banner-photo > svg { display:none; }.explore-banner-photo img { object-position:50% 26%; }.explore-banner-copy { padding:18px 20px 22px; }.explore-banner p { font-size:15px; } }
 .filter-area { display:contents; }
 .filter-bar { position:sticky; top:8px; z-index:30; display:flex; align-items:stretch; gap:8px; padding:7px; border:1px solid var(--line); border-radius:20px; background:#fff; box-shadow:0 8px 22px -18px #4b52a0; }
 .filter-search { flex:1 1 300px; min-width:0; display:flex; align-items:center; gap:8px; padding-left:12px; border-radius:14px; background:#f6f4fc; color:var(--muted); }.filter-search:focus-within { outline:2px solid var(--blue); outline-offset:1px; }
@@ -1216,3 +1216,92 @@ dialog.plan-dialog:modal { margin:auto; inset:0; }
 .path-lessons-results .button { flex:none; font-size:13px; padding:8px 14px; min-height:44px; }
 @media(max-width:640px){ .path-lessons-filters { grid-template-columns:1fr 1fr; } .path-lessons-results li { flex-wrap:wrap; } .path-lessons-results .button { width:100%; justify-content:center; } }
 @media(max-width:420px){ .path-lessons-filters { grid-template-columns:1fr; } }
+
+/* Occasion themes (src/features/occasions): decorations an administrator switches on, such as Christmas. They never
+   change a colour or take up room: each piece is positioned over the page, ignores the pointer and fades in once
+   the page knows the theme, so nothing moves. Motion runs only without a reduced-motion request and settles within
+   a few seconds. Printing drops every piece. */
+.site-header, .site-footer, .brand-symbol, .explore-banner-photo { position: relative; }
+/* The hide switch sits on the footer's top edge like a tag, so it takes no room and moves nothing when it appears. */
+.occasion-toggle { position: absolute; top: 0; right: 0; transform: translateY(-50%); min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; z-index: 2; }
+.occasion-toggle:hover { color: var(--blue); border-color: #c8c5e3; }
+.occasion-decor { position: absolute; pointer-events: none; user-select: none; }
+.occasion-decor svg { display: block; }
+.occasion-garland { left: 0; right: 0; top: 100%; height: 26px; margin-top: -3px; overflow: hidden; z-index: 5; }
+.xmas-garland { display: flex; width: max-content; }
+.xmas-swag:nth-child(5n+2) .xmas-bulb { transform-origin: 32px 11px; }
+.occasion-logo { top: -11px; left: -5px; z-index: 1; transform: rotate(-14deg); }
+.site-footer .occasion-logo { top: -10px; left: -6px; transform: rotate(-14deg) scale(.85); }
+.occasion-banner { inset: 0; overflow: hidden; z-index: 1; }
+.xmas-snow { position: absolute; inset: 0; }
+.xmas-flake { position: absolute; opacity: .85; filter: drop-shadow(0 1px 1px #0002); }
+.xmas-holly { position: absolute; right: 14px; bottom: 12px; width: 84px; height: 58px; filter: drop-shadow(0 2px 2px #0003); }
+.occasion-footer { inset: 0; z-index: 0; }
+.xmas-footer { position: absolute; right: 0; bottom: 0; width: min(320px, 55%); height: auto; }
+/* The snowman stands on the footer's top edge, in the margin beside the content. */
+.xmas-snowman { position: absolute; left: max(8px, 2.5%); bottom: calc(100% - 3px); }
+.occasion-hangers { left: 0; right: 0; top: 100%; height: 0; z-index: 4; }
+.xmas-hangers { position: absolute; top: 18px; display: flex; gap: 4px; align-items: flex-start; }
+.xmas-hangers.is-left { left: 6px; }.xmas-hangers.is-right { right: 6px; flex-direction: row-reverse; }
+.xmas-hanger { transform-origin: 50% 0; }
+@media (max-width: 1339px) { .xmas-hanger:nth-child(n+2) { display: none; }.xmas-hangers.is-left { left: 2px; }.xmas-hangers.is-right { right: 2px; } }
+@media (max-width: 900px) { .occasion-hangers, .xmas-snowman { display: none; } }
+.site-footer .footer-inner { position: relative; z-index: 1; }
+/* Menu links: a snowflake drifts in beside a link you point at, and the menu button wears a sprig of holly. */
+html[data-occasion="christmas"] .nav-link { position: relative; }
+html[data-occasion="christmas"] .nav-link::after { content: ""; position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; opacity: 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9' stroke='%234f78d8' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat; }
+html[data-occasion="christmas"] .nav-link:hover::after, html[data-occasion="christmas"] .nav-link:focus-visible::after, html[data-occasion="christmas"] .nav-link[aria-current="page"]::after { opacity: 1; }
+html[data-occasion="christmas"] .menu-toggle { position: relative; }
+html[data-occasion="christmas"] .menu-toggle::after { content: ""; position: absolute; top: -7px; right: -8px; width: 22px; height: 16px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 44'%3E%3Cpath d='M30 26C24 14 14 8 2 10c3 3 2 6 5 8-2 2 0 5 3 6-1 3 2 5 5 4 1 3 4 3 6 1 3 2 6 0 9-3Z' fill='%232f7d51'/%3E%3Cpath d='M34 26C40 14 50 8 62 10c-3 3-2 6-5 8 2 2 0 5-3 6 1 3-2 5-5 4-1 3-4 3-6 1-3 2-6 0-9-3Z' fill='%23256b45'/%3E%3Ccircle cx='28' cy='31' r='5' fill='%23cf3b33'/%3E%3Ccircle cx='37' cy='31' r='5' fill='%23b82f2a'/%3E%3Ccircle cx='32.5' cy='38' r='5' fill='%23d9463b'/%3E%3C/svg%3E") center/contain no-repeat; }
+/* More small touches: a bauble under each menu link (a star on the page you are on), holly beside the logo, a bow on
+   the account button, snow on the top edge of every card and stars on the Explore banner. */
+@media (min-width: 801px) {
+  html[data-occasion="christmas"] .nav-link::before { content: ""; position: absolute; left: calc(50% - 5px); top: calc(100% - 1px); width: 10px; height: 15px; pointer-events: none; transform-origin: 50% 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18'%3E%3Cpath d='M6 0v4' stroke='%23b9bfcc'/%3E%3Crect x='4' y='3.5' width='4' height='2.5' rx='.6' fill='%239aa3b2'/%3E%3Ccircle cx='6' cy='11.5' r='5.5' fill='%23d9463b'/%3E%3Ccircle cx='4' cy='9.5' r='1.4' fill='%23fff' opacity='.6'/%3E%3C/svg%3E") center/contain no-repeat; }
+  html[data-occasion="christmas"] .main-nav > .nav-link:nth-child(3n+2)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18'%3E%3Cpath d='M6 0v4' stroke='%23b9bfcc'/%3E%3Crect x='4' y='3.5' width='4' height='2.5' rx='.6' fill='%239aa3b2'/%3E%3Ccircle cx='6' cy='11.5' r='5.5' fill='%232f8f5b'/%3E%3Ccircle cx='4' cy='9.5' r='1.4' fill='%23fff' opacity='.6'/%3E%3C/svg%3E"); }
+  html[data-occasion="christmas"] .main-nav > .nav-link:nth-child(3n)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18'%3E%3Cpath d='M6 0v4' stroke='%23b9bfcc'/%3E%3Crect x='4' y='3.5' width='4' height='2.5' rx='.6' fill='%239aa3b2'/%3E%3Ccircle cx='6' cy='11.5' r='5.5' fill='%234f78d8'/%3E%3Ccircle cx='4' cy='9.5' r='1.4' fill='%23fff' opacity='.6'/%3E%3C/svg%3E"); }
+  html[data-occasion="christmas"] .main-nav > .nav-link[aria-current="page"]::before { left: calc(50% - 7px); width: 14px; height: 14px; top: calc(100% - 1px); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-13 -13 26 26'%3E%3Cpath d='M0-12 3.5-3.8 12-3.2 5.4 2.3 7.6 11 0 6.3-7.6 11-5.4 2.3-12-3.2-3.5-3.8Z' fill='%23f2b43c' stroke='%23d99a22'/%3E%3C/svg%3E"); }
+}
+html[data-occasion="christmas"] .site-header .brand { position: relative; }
+html[data-occasion="christmas"] .site-header .brand::after { content: ""; position: absolute; right: -24px; top: -10px; width: 30px; height: 21px; pointer-events: none; transform: rotate(18deg); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 44'%3E%3Cpath d='M30 26C24 14 14 8 2 10c3 3 2 6 5 8-2 2 0 5 3 6-1 3 2 5 5 4 1 3 4 3 6 1 3 2 6 0 9-3Z' fill='%232f7d51'/%3E%3Cpath d='M34 26C40 14 50 8 62 10c-3 3-2 6-5 8 2 2 0 5-3 6 1 3-2 5-5 4-1 3-4 3-6 1-3 2-6 0-9-3Z' fill='%23256b45'/%3E%3Ccircle cx='28' cy='31' r='5' fill='%23cf3b33'/%3E%3Ccircle cx='37' cy='31' r='5' fill='%23b82f2a'/%3E%3Ccircle cx='32.5' cy='38' r='5' fill='%23d9463b'/%3E%3C/svg%3E") center/contain no-repeat; }
+html[data-occasion="christmas"] .header-account .button { position: relative; }
+html[data-occasion="christmas"] .header-account .button::after { content: ""; position: absolute; right: -9px; top: -11px; width: 30px; height: 21px; pointer-events: none; transform: rotate(14deg); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath d='M20 12C12 0 2 2 4 10s10 6 16 2Zm0 0c8-12 18-10 16-2s-10 6-16 2Z' fill='%23d23c35' stroke='%23a82b26'/%3E%3Cpath d='M18 13l-6 13 5-2 3 4 1-15Zm4 0 6 13-5-2-3 4-1-15Z' fill='%23b82f2a'/%3E%3Ccircle cx='20' cy='12' r='4' fill='%23e04a40' stroke='%23a82b26'/%3E%3C/svg%3E") center/contain no-repeat; }
+html[data-occasion="christmas"] .lesson-card::after, html[data-occasion="christmas"] .path-card::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 13px; z-index: 3; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16'%3E%3Cpath d='M0 0h120v6c-6 0-7 7-13 7s-6-5-12-5-7 8-14 8-7-6-13-6-6 5-12 5-8-7-14-7-6 6-12 6-7-4-12-4-6 3-10 3-6-3-8-3Z' fill='%23fff'/%3E%3Cpath d='M0 6c2 0 4 3 8 3s6-3 10-3 7 4 12 4 6-6 12-6 8 7 14 7 6-5 12-5 7 6 13 6 7-8 14-8 6 5 12 5 7-7 13-7' fill='none' stroke='%23dfe5f3' stroke-width='1.5'/%3E%3C/svg%3E") 0 0/120px 13px repeat-x; filter: drop-shadow(0 1px 1px #2b304b22); }
+html[data-occasion="christmas"] .explore-banner-copy { position: relative; }
+html[data-occasion="christmas"] .explore-banner-copy::after { content: ""; position: absolute; right: 8px; top: 8px; width: 90px; height: 50px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 50'%3E%3Cpath d='M14 8l2.4 6.6L23 17l-6.6 2.4L14 26l-2.4-6.6L5 17l6.6-2.4Z' fill='%23ffe596'/%3E%3Cpath d='M60 2l1.6 4.4L66 8l-4.4 1.6L60 14l-1.6-4.4L54 8l4.4-1.6Z' fill='%23fff'/%3E%3Cpath d='M78 26l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2Z' fill='%23ffe596'/%3E%3Ccircle cx='40' cy='30' r='2' fill='%23fff'/%3E%3Ccircle cx='30' cy='44' r='1.5' fill='%23ffe596'/%3E%3C/svg%3E") center/contain no-repeat; }
+@media (prefers-reduced-motion: no-preference) {
+  .occasion-decor { animation: occasion-in .6s ease-out both; }
+  .xmas-hanger { animation: xmas-swing 2.4s ease-in-out 3; }.xmas-hanger:nth-child(2) { animation-delay: .4s; }.xmas-hanger:nth-child(3) { animation-delay: .8s; }
+  @keyframes xmas-swing { 25% { transform: rotate(5deg); } 75% { transform: rotate(-5deg); } }
+  .xmas-snowman { transform-origin: 50% 100%; animation: xmas-swing 1.8s ease-in-out 2; }
+  html[data-occasion="christmas"] .nav-link::before { transition: transform .5s ease; }
+  html[data-occasion="christmas"] .nav-link:hover::before, html[data-occasion="christmas"] .nav-link:focus-visible::before { transform: rotate(12deg); }
+  html[data-occasion="christmas"] .explore-banner-copy::after { animation: xmas-sparkle 1.5s ease-in-out 3; }
+  @keyframes xmas-sparkle { 50% { opacity: .35; transform: scale(.94); } }
+  @keyframes occasion-in { from { opacity: 0; } }
+  /* The lights twinkle three times, then stay lit. */
+  .xmas-bulb { animation: xmas-twinkle 1.4s ease-in-out 3; }
+  .xmas-swag:nth-child(3n+2) .xmas-bulb { animation-delay: .45s; }.xmas-swag:nth-child(3n) .xmas-bulb { animation-delay: .9s; }
+  @keyframes xmas-twinkle { 50% { opacity: .35; } }
+  .xmas-hat { transform-origin: 30% 90%; animation: xmas-hat 1.2s ease-in-out 2; }
+  @keyframes xmas-hat { 50% { transform: rotate(-8deg); } }
+  /* Snow falls once over the picture and melts away. */
+  .xmas-flake { opacity: 0; animation: xmas-fall 6.5s ease-in both; }
+  @keyframes xmas-fall { from { opacity: 0; transform: translate(0, -60px) rotate(0); } 15% { opacity: .9; } 85% { opacity: .8; } to { opacity: 0; transform: translate(18px, 140px) rotate(160deg); } }
+  .xmas-star { transform-box: fill-box; transform-origin: center; animation: xmas-star 1.6s ease-in-out 2; }
+  @keyframes xmas-star { 50% { transform: scale(1.25); } }
+  html[data-occasion="christmas"] .nav-link::after { transition: opacity .2s ease, transform .4s ease; transform: translateY(-4px) rotate(-30deg); }
+  html[data-occasion="christmas"] .nav-link:hover::after, html[data-occasion="christmas"] .nav-link:focus-visible::after, html[data-occasion="christmas"] .nav-link[aria-current="page"]::after { transform: none; }
+}
+@media (max-width: 560px) { .occasion-garland { height: 22px; }.xmas-swag { width: 52px; height: 21px; }.xmas-holly { width: 48px; height: 33px; right: 10px; bottom: 8px; } }
+@media print { .occasion-decor, .occasion-toggle { display: none !important; } html[data-occasion] .nav-link::after, html[data-occasion] .nav-link::before, html[data-occasion] .menu-toggle::after, html[data-occasion] .brand::after, html[data-occasion] .header-account .button::after, html[data-occasion] .lesson-card::after, html[data-occasion] .path-card::after, html[data-occasion] .explore-banner-copy::after { content: none; } }
+/* The admin page's theme choices. */
+.occasion-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.occasion-option { position: relative; }.occasion-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.occasion-option > span { display: grid; gap: 6px; height: 100%; padding: 16px; border: 2px solid #e3e1ef; border-radius: 16px; background: #fff; cursor: pointer; }
+.occasion-option > span > span:last-child { color: var(--muted); font-size: 13px; }
+.occasion-option input:checked + span { border-color: var(--blue); background: #f3f3ff; }
+.occasion-option input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 3px; }
+.occasion-option-art { display: block; }
+.occasion-actions { margin-top: 20px; }
