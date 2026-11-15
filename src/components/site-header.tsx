@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Menu, X, Compass, BookHeart, Route, CircleUserRound, ShieldCheck } from "lucide-react";
 import { Brand } from "./brand";
 import { authClient } from "@/lib/auth-client";
+import { OccasionDecor } from "./occasions/occasion-decor";
 
 const destinations = [{ href: "/explore", label: "Explore", icon: Compass }, { href: "/library", label: "My Library", icon: BookHeart }, { href: "/plan", label: "My Plan", icon: Route }];
 const welcomeDestinations = [{ href: "/#a-real-lesson", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }];
@@ -46,5 +47,6 @@ export function SiteHeader() {
       </nav>
       <div className="header-account">{session ? <Link href="/account" className="button button-secondary"><CircleUserRound size={18} aria-hidden="true" />My account</Link> : <><Link href="/sign-in" className="header-sign-in">Sign in</Link><Link href="/sign-up" className="button button-primary">Join Rootnest</Link></>}</div>
     </div>
+    <OccasionDecor slot="garland" /><OccasionDecor slot="hangers" />
   </header>;
 }

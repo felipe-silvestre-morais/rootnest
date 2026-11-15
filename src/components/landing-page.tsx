@@ -6,6 +6,7 @@ import { LessonStory, ParentGuide, PathStory, type ShowcaseLesson } from "@/comp
 import type { PathView } from "@/server/paths/service";
 import { LandingJourney } from "@/components/landing-journey";
 import styles from "./landing-page.module.css";
+import { OccasionDecor } from "@/components/occasions/occasion-decor";
 
 const subjects = [{ label: "Maths", id: "maths", symbol: "123" }, { label: "Science", id: "science", symbol: "✳" }, { label: "Geography", id: "geography", symbol: "◎" }, { label: "Art", id: "art", symbol: "✎" }, { label: "History", id: "history", symbol: "⌛" }, { label: "Music", id: "music", symbol: "♫" }];
 
@@ -30,7 +31,7 @@ export function LandingPage({ lesson = null, path = null }: { lesson?: ShowcaseL
       </div>
       <div className={styles.heroVisual}>
         <svg className={styles.sunDoodle} viewBox="0 0 100 100" fill="none" aria-hidden="true"><circle cx="50" cy="50" r="22" fill="#ffe596" /><path d="m50 8 1 10m28 2-7 9m20 20-11 1M77 79l-7-8M50 91l-1-10M20 79l9-8M8 50l11-1m2-28 8 8" stroke="#ca8c55" strokeWidth="3" strokeLinecap="round" /></svg>
-        <div className={styles.heroPhoto}><Image src="/images/landing/learning-together.webp" alt="A mother and daughter sharing a delighted smile as they plant a little seedling together" fill sizes="(max-width: 760px) 92vw, 48vw" preload /></div>
+        <div className={styles.heroPhoto}><Image src="/images/landing/learning-together.webp" alt="A mother and daughter sharing a delighted smile as they plant a little seedling together" fill sizes="(max-width: 760px) 92vw, 48vw" preload /><OccasionDecor slot="banner" /></div>
         <div className={styles.memoryNote}><span className={styles.noteHeart}><Heart size={23} aria-hidden="true" /></span><span>The best part?<strong>You get to be there.</strong></span></div>
         <span className={styles.photoCaption}>Small discoveries. Memories that stay.</span>
       </div>

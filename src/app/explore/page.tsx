@@ -15,6 +15,7 @@ import { currentParent } from "@/server/auth/session";
 import { getPool } from "@/server/db/client";
 import { headers } from "next/headers";
 import { countFunnel } from "@/server/beta/funnel";
+import { OccasionDecor } from "@/components/occasions/occasion-decor";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const view = parseCatalogueFilters(await searchParams).view, paths = view === "paths";
@@ -42,6 +43,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <div className="explore-banner-copy"><h1 id="discovery-title">Lessons you can lead, moments they’ll remember.</h1><p>Print a simple, step-by-step lesson and learn side by side with a child aged 3–13. Every lesson is checked by our editors, and no teaching experience is needed.</p></div>
         <div className="explore-banner-photo">
           <Image src="/images/landing/learning-together.webp" alt="A mother and daughter sharing a delighted smile as they plant a little seedling together" fill sizes="(max-width: 760px) 92vw, 44vw" preload />
+          <OccasionDecor slot="banner" />
           <svg viewBox="0 0 120 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H72C104 46 46 92 66 142C80 178 98 204 84 240H0Z" /><path className="explore-banner-trail" d="M84 0C116 46 58 92 78 142C92 178 110 204 96 240" /></svg>
         </div>
       </header>

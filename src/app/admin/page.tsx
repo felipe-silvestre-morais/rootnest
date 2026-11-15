@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import {BarChart3,BookOpenCheck,ClipboardCheck,Flag,PenTool,Route,Shapes,Sparkles} from 'lucide-react';
+import {BarChart3,BookOpenCheck,ClipboardCheck,Flag,PartyPopper,PenTool,Route,Shapes,Sparkles} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import {requireReviewer} from '@/server/authoring/http';
 import {adminOverview} from '@/server/admin/overview';
 import {getPool} from '@/server/db/client';
+import {occasions} from '@/features/occasions/registry';
 export const metadata={title:'Admin control centre',robots:{index:false,follow:false}};
 export const dynamic='force-dynamic';
 type Tool={href:string;title:string;text:string;icon:LucideIcon;badge?:string;adminOnly?:boolean};
@@ -21,7 +22,8 @@ export default async function AdminHome(){
       {href:'/admin/paths',title:'Path workshop',text:'Arrange reviewed lessons into curated learning paths.',icon:Route,badge:count(o.curatedDrafts,'draft','drafts')},
       {href:'/admin/ai',title:'AI lesson pilot',text:'Generate draft lessons with AI, trace how they were made and evaluate them.',icon:Sparkles,adminOnly:true}]},
     {title:'Running the beta',tools:[
-      {href:'/admin/beta',title:'Beta readiness',text:'Catalogue coverage by age and subject, open items and anonymous daily totals.',icon:BarChart3}]},
+      {href:'/admin/beta',title:'Beta readiness',text:'Catalogue coverage by age and subject, open items and anonymous daily totals.',icon:BarChart3},
+      {href:'/admin/occasions',title:'Site theme',text:'Dress the site up for an occasion such as Christmas, or turn the theme off.',icon:PartyPopper,badge:o.occasion==='none'?undefined:occasions[o.occasion].label+' on',adminOnly:true}]},
   ];
   return <div className="container admin-home">
     <header className="admin-home-heading"><span className="studio-book" aria-hidden="true"><BookOpenCheck size={38}/></span><div><p className="section-kicker">Rootnest admin</p><h1>Control centre</h1><p>Signed in as {actor.name} · {admin?'Administrator':'Moderator'}. Families never see these pages.</p></div></header>
