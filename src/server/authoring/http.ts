@@ -14,6 +14,14 @@ export async function adminRequest(request:Request,write=false){
   if(parent.role!=='admin') throw new ContentError('Administrator access is required.',403);
   return parent;
 }
+// Moderators and administrators, such as for the blog.
+export async function reviewerRequest(request:Request,write=false){
+  if(write&&!readAuthConfig(process.env).trustedOrigins.includes(request.headers.get('origin')??'')) throw new ContentError('Please use the Rootnest admin area to make this change.',403);
+  const parent=await currentParent(request.headers);
+  if(!parent) throw new ContentError('Please sign in first.',401);
+  if(parent.role!=='admin'&&parent.role!=='moderator') throw new ContentError('This needs a moderator or administrator account.',403);
+  return parent;
+}
 // Any signed-in account; services and RLS decide what it may do.
 export async function memberRequest(request:Request,write=false){
   if(write&&!readAuthConfig(process.env).trustedOrigins.includes(request.headers.get('origin')??'')) throw new ContentError('Please use Rootnest to make this change.',403);

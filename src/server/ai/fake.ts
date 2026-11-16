@@ -69,6 +69,12 @@ Tip: ask your child to teach the idea back to you tomorrow.`,
             description:`Your child explores ${about} through ${steps[i%steps.length]}. The page shows a large friendly picture with clear labels and one short activity. Together you talk about what you see, try the activity with safe things from home, and say one thing your child learned today.`};})};
         return {...trace(call.user,700),output:output as T,refusal:null};
       }
+      if(call.schemaName==='blog_post'){
+        const request=call.user.split('<<REQUEST>>')[1]?.split('<<END REQUEST>>')[0].trim()??'',about=request.split(/[.!?\n]/)[0].slice(0,60).trim().toLowerCase();
+        const marker=/\[\[(?:lesson|path):[0-9a-f-]{36}\]\]/i.exec(call.user)?.[0];
+        const body=[`We have some news to share about ${about}.`,`## What is new`,`- Something to **print** and try at home\n- A short activity for a quiet afternoon`,...(marker?[marker]:[]),`## Try it this week`,`Have a look on [Explore](/explore) and pick one to start with.`,`![no pictures](image:00000000-0000-0000-0000-000000000000)`,`[[lesson:11111111-1111-1111-1111-111111111111]]`].join('\n\n');
+        return {...trace(call.user,600),output:{title:`News about ${about}`,summary:`A quick look at ${about}, and how to try it at home this week.`,category:'news',body} as T,refusal:null};
+      }
       throw new ProviderError(`The fake provider has no answer for ${call.schemaName}.`,false,false,'fake-unknown',400);
     },
     async image(call){

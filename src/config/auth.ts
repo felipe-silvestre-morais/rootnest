@@ -26,5 +26,7 @@ export function readAuthConfig(env: Record<string, string | undefined>) {
   };
 }
 export function safeReturnPath(destination: string | undefined) {
+  // Blog posts too, so a family who signed in to give a heart lands back on the post. Only our own simple paths.
+  if (destination && /^\/blog(\/[a-z0-9-]{1,220})?$/.test(destination)) return destination;
   return ["/account", "/library", "/plan"].includes(destination ?? "") ? destination! : "/account";
 }

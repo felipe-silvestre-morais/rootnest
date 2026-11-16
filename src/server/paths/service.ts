@@ -44,6 +44,11 @@ async function views(client:PoolClient,ids:string[]):Promise<PathView[]>{
 }
 async function view(client:PoolClient,id:string):Promise<PathView|null>{return (await views(client,[id]))[0]??null;}
 export {view as pathView,views as pathViews};
+// The current public revision of each path, for cards elsewhere (such as blog posts); paths no longer public are left out.
+export async function currentPathViews(client:PoolClient,pathIds:string[]){
+  if(!pathIds.length)return [];
+  return views(client,(await client.query(`SELECT latest.id FROM (${LATEST}) latest WHERE latest.path_id=ANY($1::uuid[])`,[pathIds])).rows.map(row=>row.id as string));
+}
 export async function publicPath(pool:Pool,id:string){return withContentActor(pool,null,async client=>{const revision=(await client.query('SELECT id FROM path_revision WHERE path_id=$1 AND status=\'approved\' AND visibility=\'public\' ORDER BY revision_number DESC LIMIT 1',[id])).rows[0];return revision?view(client,revision.id):null;});}
 export async function readablePath(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{const row=(await client.query("SELECT status FROM path_revision WHERE id=$1 AND status='approved'",[id])).rows[0];return row?view(client,id):null;});}
 // Shared parent paths (Spec 16) appear alongside curated ones; `from` narrows by source.

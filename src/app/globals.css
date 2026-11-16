@@ -1306,3 +1306,11 @@ html[data-occasion="christmas"] .explore-banner-copy::after { content: ""; posit
 .occasion-option input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 3px; }
 .occasion-option-art { display: block; }
 .occasion-actions { margin-top: 20px; }
+/* Blog menu badge: a new post from the last week that this browser has not opened yet */
+.nav-link { position: relative; }
+.nav-badge { position: absolute; top: 8px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: #f26b4f; box-shadow: 0 0 0 2px #fff; animation: nav-badge-pop .5s ease-out; }
+.menu-toggle { position: relative; }
+.menu-badge { top: 7px; right: 7px; }
+@media (max-width: 800px) { .main-nav .nav-badge { position: static; margin-left: 2px; box-shadow: none; } }
+@keyframes nav-badge-pop { from { transform: scale(0); } 70% { transform: scale(1.3); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .nav-badge { animation: none; } }

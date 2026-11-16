@@ -178,7 +178,7 @@ export async function pilotOverview(pool:Pool,actor:string,config:AiConfig){
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
     const control=(await client.query('SELECT paused FROM ai_pilot_control')).rows[0],prompts=await currentPrompts(client);
-    const spend=(await client.query(`SELECT coalesce(sum(coalesce(cost_usd,estimated_usd)),0)::float AS month FROM generation_attempt WHERE provider=$1 AND created_at>=date_trunc('month',now())`,[config.provider])).rows[0];
+    const spend=(await client.query('SELECT ai_month_spend($1)::float AS month',[config.provider])).rows[0];
     const stats=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE status='ready_for_review')::int AS ready,count(*) FILTER (WHERE status='blocked')::int AS blocked,
       count(*) FILTER (WHERE status IN ('failed','budget_stopped'))::int AS failed,
       avg(total_cost_usd) FILTER (WHERE status='ready_for_review' AND kind='lesson')::float AS avg_cost,

@@ -65,8 +65,9 @@ export async function processRequest(base:PipelineContext,id:string,owner:string
       const attemptId=await as(async client=>{
         await client.query("SELECT pg_advisory_xact_lock(hashtext('rootnest-ai-spend'))");
         if(!ctx.config.enabled||(await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused) throw new Stop('paused','The AI pilot is paused. Resume it to continue this request.');
-        const spend=(await client.query(`SELECT coalesce(sum(coalesce(cost_usd,estimated_usd)) FILTER (WHERE created_at>=date_trunc('month',now())),0) AS month,
+        const spend=(await client.query(`SELECT ai_month_spend($1) AS month,
           coalesce(sum(coalesce(cost_usd,estimated_usd)) FILTER (WHERE request_id=$2),0) AS request FROM generation_attempt WHERE provider=$1`,[ctx.provider.name,id])).rows[0];
+        if(spend.month==null) throw new Stop('budget_stopped',`Stopped before ${meta.stage}: this month's AI spend could not be read.`);
         if(Number(spend.month)+meta.estimate>ctx.config.monthlyBudgetUsd) throw new Stop('budget_stopped',`Stopped before ${meta.stage}: this month's AI budget of $${ctx.config.monthlyBudgetUsd} would be exceeded.`);
         if(Number(spend.request)+meta.estimate>ctx.config.requestMaxUsd) throw new Stop('budget_stopped',`Stopped before ${meta.stage}: this request would exceed its $${ctx.config.requestMaxUsd} limit.`);
         await client.query("UPDATE generation_request SET locked_until=now()+interval '15 minutes' WHERE id=$1",[id]);

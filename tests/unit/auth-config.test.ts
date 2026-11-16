@@ -15,6 +15,8 @@ describe("parent account configuration", () => {
   });
   it("never follows externally supplied return destinations", () => {
     expect(safeReturnPath("/account")).toBe("/account");
+    expect(safeReturnPath("/blog/hello-parents-cc4ac532-3f90-45f8-a860-e0b74295e1f5")).toBe("/blog/hello-parents-cc4ac532-3f90-45f8-a860-e0b74295e1f5");
+    for (const destination of ["/blog//evil.test", "/blog/../admin", "/blog/a?b=1", "/blogs", "/blog/x/y"]) expect(safeReturnPath(destination)).toBe("/account");
     for (const destination of ["https://evil.test", "//evil.test", "/\\evil.test", "/sign-in?next=https://evil.test", undefined]) {
       expect(safeReturnPath(destination)).toBe("/account");
     }

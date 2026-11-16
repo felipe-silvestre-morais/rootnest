@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Menu, X, Compass, BookHeart, Route, CircleUserRound, ShieldCheck, Heart } from "lucide-react";
+import { Menu, X, Compass, BookHeart, Route, CircleUserRound, ShieldCheck, Heart, Newspaper } from "lucide-react";
 import { Brand } from "./brand";
 import { authClient } from "@/lib/auth-client";
 import { OccasionDecor } from "./occasions/occasion-decor";
 
-const destinations = [{ href: "/explore", label: "Explore", icon: Compass }, { href: "/library", label: "My Library", icon: BookHeart }, { href: "/plan", label: "My Plan", icon: Route }];
-const welcomeDestinations = [{ href: "/#a-real-lesson", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }, { href: "/about", label: "About us", icon: Heart }];
+const destinations = [{ href: "/explore", label: "Explore", icon: Compass }, { href: "/library", label: "My Library", icon: BookHeart }, { href: "/plan", label: "My Plan", icon: Route }, { href: "/blog", label: "Blog", icon: Newspaper }];
+const welcomeDestinations = [{ href: "/#a-real-lesson", label: "Our approach", icon: Compass }, { href: "/#how-it-works", label: "How it works", icon: BookHeart }, { href: "/#for-teachers", label: "For teachers", icon: Route }, { href: "/blog", label: "Blog", icon: Newspaper }, { href: "/about", label: "About us", icon: Heart }];
+
+const BLOG_SEEN = "rootnest-blog-seen";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -29,6 +31,27 @@ export function SiteHeader() {
     return () => controller.abort();
   }, [actor]);
   const isStaff = !!actor && staff?.actor === actor && staff.allowed;
+  // A small badge on Blog while the newest post is less than a week old, until this browser opens the blog.
+  const [newPost, setNewPost] = useState<string | null>(null);
+  const onBlog = pathname === "/blog" || pathname.startsWith("/blog/");
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/blog/latest", { signal: controller.signal }).then(response => response.ok ? response.json() : null).then(data => {
+      const id = data?.post?.id as string | undefined;
+      if (!id) return;
+      let seen: string | null = null;
+      try { seen = localStorage.getItem(BLOG_SEEN); } catch { /* Private windows may block storage. */ }
+      if (seen !== id) setNewPost(id);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    if (!onBlog || !newPost) return;
+    try { localStorage.setItem(BLOG_SEEN, newPost); } catch { /* The badge then just hides for this visit. */ }
+    const timer = setTimeout(() => setNewPost(null));
+    return () => clearTimeout(timer);
+  }, [onBlog, newPost]);
+  const blogBadge = !!newPost && !onBlog;
   return <header className="site-header">
     <div className="container header-inner" onKeyDown={event => {
       if (event.key === "Escape" && open) { setOpen(false); trigger.current?.focus(); }
@@ -37,10 +60,11 @@ export function SiteHeader() {
       <button ref={trigger} type="button" className="menu-toggle" aria-expanded={open} aria-controls="main-navigation"
         aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen(!open)}>
         {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+        {blogBadge && !open && <span className="nav-badge menu-badge" aria-hidden="true" />}
       </button>
       <nav id="main-navigation" aria-label="Main navigation" className={`main-nav ${open ? "is-open" : ""}`}>
         {(isWelcome ? welcomeDestinations : destinations).map(item => <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
-          aria-current={pathname === item.href ? "page" : undefined} className="nav-link">{!isWelcome && <item.icon size={18} aria-hidden="true" />}{item.label}</Link>)}
+          aria-current={pathname === item.href || (item.href === "/blog" && pathname.startsWith("/blog/")) ? "page" : undefined} className="nav-link">{!isWelcome && <item.icon size={18} aria-hidden="true" />}{item.label}{item.href === "/blog" && blogBadge && <span className="nav-badge"><span className="sr-only">, new post</span></span>}</Link>)}
         {isStaff && <Link href="/admin" onClick={() => setOpen(false)} aria-current={pathname.startsWith("/admin") ? "page" : undefined} className="nav-link nav-admin"><ShieldCheck size={18} aria-hidden="true" />Admin</Link>}
         <Link href={isWelcome ? "/explore" : "/help"} className="mobile-help" aria-current={pathname === "/help" ? "page" : undefined} onClick={() => setOpen(false)}>{isWelcome ? "Explore lessons" : "How it works"}</Link>
         <div className="mobile-account-actions">{session ? <Link href="/account" className="button button-secondary" onClick={()=>setOpen(false)}>My account</Link> : <><Link href="/sign-in" className="button button-secondary" onClick={()=>setOpen(false)}>Sign in</Link><Link href="/sign-up" className="button button-primary" onClick={()=>setOpen(false)}>Join Rootnest</Link></>}</div>

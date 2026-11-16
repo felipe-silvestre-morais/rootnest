@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {BarChart3,BookOpenCheck,ClipboardCheck,Flag,PartyPopper,PenTool,Route,Shapes,Sparkles} from 'lucide-react';
+import {BarChart3,BookOpenCheck,ClipboardCheck,Flag,Newspaper,PartyPopper,PenTool,Route,Shapes,Sparkles} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import {requireReviewer} from '@/server/authoring/http';
 import {adminOverview} from '@/server/admin/overview';
@@ -20,6 +20,7 @@ export default async function AdminHome(){
       {href:'/admin/lessons',title:'Lesson Studio',text:'Create and refine Rootnest lessons and their page images.',icon:PenTool,adminOnly:true},
       {href:'/admin/subjects',title:'Subjects',text:'Add subjects and topics, and decide what parents suggest.',icon:Shapes,badge:count(o.openSuggestions,'suggestion','suggestions'),adminOnly:true},
       {href:'/admin/paths',title:'Path workshop',text:'Arrange reviewed lessons into curated learning paths.',icon:Route,badge:count(o.curatedDrafts,'draft','drafts')},
+      {href:'/admin/blog',title:'Blog',text:'Write posts for families about new lessons, paths and features, with pictures and lesson cards.',icon:Newspaper},
       {href:'/admin/ai',title:'AI lesson pilot',text:'Generate draft lessons with AI, trace how they were made and evaluate them.',icon:Sparkles,adminOnly:true}]},
     {title:'Running the beta',tools:[
       {href:'/admin/beta',title:'Beta readiness',text:'Catalogue coverage by age and subject, open items and anonymous daily totals.',icon:BarChart3},
