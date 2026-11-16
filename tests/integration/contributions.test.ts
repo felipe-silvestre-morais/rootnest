@@ -49,7 +49,7 @@ describe('parent lessons (Spec 20)',()=>{
     await expect(submitContribution(pool,alice,lesson.revisionId,{editVersion:0,ownWork:true})).rejects.toMatchObject({status:400});
     await expect(submitContribution(pool,bob,lesson.revisionId,{editVersion:0,ownWork:true,rightsTransfer:true})).rejects.toMatchObject({status:404});
     await submitContribution(pool,alice,lesson.revisionId,{editVersion:0,ownWork:true,rightsTransfer:true});
-    expect(await rows(moderator,'SELECT terms_version,own_work,rights_transfer FROM contribution_agreement WHERE revision_id=$1',[lesson.revisionId])).toEqual([{terms_version:'rootnest-contribution-2026-10',own_work:true,rights_transfer:true}]);
+    expect(await rows(moderator,'SELECT terms_version,own_work,rights_transfer FROM contribution_agreement WHERE revision_id=$1',[lesson.revisionId])).toEqual([{terms_version:'rootnest-contribution-2026-11',own_work:true,rights_transfer:true}]);
     expect(await rows(moderator,'SELECT id FROM lesson_revision WHERE id=$1',[lesson.revisionId])).toHaveLength(1);
     expect((await myLessons(pool,alice))[0].status).toBe('waiting');
     await decide(pool,moderator,lesson.revisionId,{decision:'changes',reason:'Please describe page 1 in more detail.',editVersion:0});

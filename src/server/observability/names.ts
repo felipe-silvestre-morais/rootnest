@@ -22,6 +22,7 @@ export const logEvents = {
   "ai.config_problem": "The AI pilot is not configured.",
   "ai.disabled": "AI pilot is switched off (AI_PILOT_ENABLED is not true). No requests were processed.",
   "ai.request_failed": "An AI pilot request failed unexpectedly. Prompt details were not logged.",
+  "blog.ai_draft_failed": "The blog's AI writer could not draft a post. The request was not logged.",
   "ai.requests_processed": "AI pilot requests were processed.",
   "worker.started": "A background worker started.",
   "worker.stopped": "A background worker stopped.",

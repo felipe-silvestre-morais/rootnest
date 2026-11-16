@@ -120,6 +120,12 @@ export async function publishedLesson(pool:Pool,lessonId:string){
 export async function lessonCards(client:PoolClient,revisionIds:string[]){
   return (await client.query(`SELECT ${CARD} FROM lesson_revision c JOIN lesson l ON l.id=c.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id LEFT JOIN LATERAL rating_summary('lesson',c.lesson_id) rs ON true WHERE c.id=ANY($1::uuid[])`,[revisionIds])).rows.map(cardFrom);
 }
+// Cards for the current public revision of each lesson; lessons that are no longer public are left out.
+export async function currentLessonCards(client:PoolClient,lessonIds:string[]){
+  if(!lessonIds.length)return [];
+  const rows=(await client.query(`SELECT c.id FROM (${CURRENT}) c WHERE c.lesson_id=ANY($1::uuid[])`,[lessonIds])).rows;
+  return lessonCards(client,rows.map(row=>row.id as string));
+}
 // "You might also like": public lessons that share a tag or the subject. Shared tags count most, because
 // they are the closest match; a lesson for the same ages beats one the child has outgrown. Ratings break ties.
 export async function relatedLessons(pool:Pool,lesson:{lesson_id:string;tags:string[];subject_id:string;topic_slug:string;age_min:number;age_max:number},limit=3){

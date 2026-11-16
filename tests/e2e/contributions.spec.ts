@@ -45,9 +45,9 @@ test('a parent makes and submits a lesson, an editor publishes it, and it is cre
   await main.getByRole('button',{name:'Save draft'}).click();await expect(page).toHaveURL(/\/my-lessons\/[0-9a-f-]{36}\?saved=1/);
   await expect(main.getByText('Draft saved. Only you and Rootnest admins can see it until you submit it.')).toBeVisible();
   await main.locator('.studio-toolbar').getByRole('button',{name:'Submit for review'}).click();
-  const terms=main.locator('.contribution-terms');await expect(terms).toContainText('all rights in it pass to Rootnest');
+  const terms=main.locator('.contribution-terms');await expect(terms).toContainText('You keep the copyright in your lesson');
   await expect(terms.getByRole('button',{name:'Submit for review'})).toBeDisabled();
-  await terms.getByLabel(/I made these pages/).check();await terms.getByLabel(/rights in this lesson pass to Rootnest/).check();
+  await terms.getByLabel(/I made these pages/).check();await terms.getByLabel(/I give Rootnest a licence/).check();
   await axe(page);await terms.getByRole('button',{name:'Submit for review'}).click();
   await expect(main.getByText(/Submitted\. A Rootnest editor will review it/)).toBeVisible();
   const revisionId=new URL(page.url()).pathname.split('/').at(-1)!;
