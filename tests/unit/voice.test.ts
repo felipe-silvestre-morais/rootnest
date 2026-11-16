@@ -42,9 +42,9 @@ describe('read-aloud voice',()=>{
     const speech=await createFakeVoiceProvider().speak('Hello!','Be cheerful.');
     expect(speech.contentType).toBe('audio/wav');expect(speech.bytes.subarray(0,4).toString()).toBe('RIFF');expect(speech.transcript).toBe('Hello!');
     const live=readVoiceConfig({APP_ENV:'production',OPENAI_API_KEY:'key'});
-    // 450 words is three minutes: 9,000 audio tokens, plus a quarter for safety, at $20 per million.
+    // 450 words is three minutes: 3,600 audio tokens, plus a quarter for safety, at $20 per million.
     const estimate=readAloudEstimate(Array(450).fill('word').join(' '),live);
-    expect(estimate).toBeGreaterThan(0.22);expect(estimate).toBeLessThan(0.24);
+    expect(estimate).toBeGreaterThan(0.09);expect(estimate).toBeLessThan(0.095);
     expect(readAloudEstimate('[warmly] Hello',readVoiceConfig({APP_ENV:'development'}))).toBe(0);
   });
   it('asks both AI flows for a plain spoken script, and keeps it on the lesson',()=>{
