@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, AudioLines, Backpack, BadgeCheck, Bookmark, CircleHelp, Clock3, Copyright, Download, Files, Lightbulb, MessagesSquare, Printer, Shapes, Smartphone, Tag } from "lucide-react";
+import { ArrowLeft, Backpack, BadgeCheck, Bookmark, CircleHelp, Clock3, Copyright, Download, Files, Lightbulb, MessagesSquare, Printer, Shapes, Smartphone, Tag } from "lucide-react";
 import { PageViewer } from "@/components/catalogue/page-viewer";
 import { ShareButton } from "@/components/catalogue/share-button";
 import { LessonCard, SubjectChip } from "@/components/lesson-card";
@@ -10,6 +10,7 @@ import { catalogueHref, difficulties, lessonPath, noFilters, type Difficulty } f
 import { renderFilename } from "@/server/render/service";
 import { SheetImage } from "@/components/studio/lesson-preview";
 import { DownloadButton } from "@/components/catalogue/download-button";
+import { ListenPlayer } from "@/components/catalogue/listen-player";
 
 import {SaveButton} from '@/components/library/save-button';
 import {AddToPlan} from '@/components/plans/add-to-plan';
@@ -31,7 +32,7 @@ export function LessonDetail({lesson,pages,counts,community,paths,related}:{less
       <div className="detail-copy"><div className="lesson-subject"><SubjectChip name={lesson.subject} icon={lesson.subject_icon} /><span>{lesson.topic}</span></div><h1>{lesson.title}</h1>{lesson.description && <p className="detail-intro">{lesson.description}</p>}
         <div className="detail-meta"><span>Ages {lesson.age_min}–{lesson.age_max}</span><span><Clock3 size={16} aria-hidden="true" />About {lesson.minutes} min</span><span><Files size={16} aria-hidden="true" />{pages.length} A4 {pages.length === 1 ? "page" : "pages"}</span><span><Shapes size={16} aria-hidden="true" />{lessonTypes[lesson.activity_type as LessonType]}</span><span>{difficulties[lesson.difficulty as Difficulty]}</span><RatingBadge average={community.summary.average} total={community.summary.total}/></div>
         <div className="resource-actions lesson-actions">{lesson.status === "approved" && lesson.visibility === "public" && <ShareButton path={lessonPath(lesson.title, lesson.lesson_id)} title={lesson.title} />}<SaveButton kind="lesson" id={lesson.lesson_id} revisionId={lesson.id}/><AddToPlan kind="lesson" id={lesson.lesson_id} revisionId={lesson.id}/></div>
-        {lesson.read_aloud_at && <section className="lesson-listen" aria-labelledby="listen-title"><span className="lesson-listen-icon"><AudioLines size={22} aria-hidden="true" /></span><div className="lesson-listen-body"><h2 id="listen-title">Listen to this lesson</h2><audio controls preload="none" src={`/api/lessons/${lesson.id}/read-aloud?v=${encodeURIComponent(new Date(lesson.read_aloud_at).toISOString())}`}>Your browser cannot play this audio.</audio></div></section>}
+        {lesson.read_aloud_at && <section className="lesson-listen" aria-labelledby="listen-title"><ListenPlayer seed={lesson.id} src={`/api/lessons/${lesson.id}/read-aloud?v=${encodeURIComponent(new Date(lesson.read_aloud_at).toISOString())}`} /></section>}
         {lesson.tags.length > 0 && <section className="lesson-tags" aria-labelledby="tags-title"><h2 id="tags-title"><Tag size={17} aria-hidden="true" />Tags</h2><ul>{lesson.tags.map((tag: string) => <li key={tag}><Link href={catalogueHref({ ...noFilters, tag })}>{tag}</Link></li>)}</ul></section>}
         <section className="download-panel" aria-labelledby="download-title"><h2 id="download-title">Print and teach</h2>
           <div className="download-primary"><a className="button button-primary" href={`${base}?format=pdf&intent=print`} target="_blank" rel="noopener"><Printer size={17} aria-hidden="true" />Print lesson</a><DownloadButton href={`${base}?format=pdf`} label="Download PDF" filename={renderFilename(lesson.title, "pdf")} /></div>

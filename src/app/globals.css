@@ -985,7 +985,7 @@ dialog.plan-dialog:modal { margin:auto; inset:0; }
 .read-aloud-state.is-stale { background:#fff1d6; color:#6e4b12; }
 .read-aloud .studio-help { margin:8px 0 14px; }
 .read-aloud-player { margin-bottom:12px; }
-.read-aloud-player audio, .lesson-listen audio { width:100%; height:44px; }
+.read-aloud-player audio { width:100%; height:44px; }
 .read-aloud-toggle { display:inline-flex; align-items:center; gap:6px; padding:6px 0; border:0; background:none; color:var(--blue); font:inherit; font-weight:650; cursor:pointer; }
 .read-aloud-toggle svg { transition:transform .2s ease; }
 .read-aloud-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
@@ -993,12 +993,28 @@ dialog.plan-dialog:modal { margin:auto; inset:0; }
 .read-aloud-script textarea { font-size:15px; line-height:1.7; }
 .read-aloud-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:16px; }
 .read-aloud-actions .field-help { margin:0; }
-.lesson-listen { display:flex; align-items:center; gap:14px; padding:16px 18px; margin:0 0 22px; border:1px solid #d3dafa; border-radius:18px; background:#f3f4ff; }
-.lesson-listen-icon { display:grid; place-items:center; flex-shrink:0; width:46px; height:46px; border-radius:14px; background:var(--blue); color:#fff; }
-.lesson-listen-body { flex:1; min-width:0; }
-.lesson-listen h2 { margin:0 0 6px; font-size:18px; }
-@media (prefers-reduced-motion:reduce){.read-aloud-toggle svg { transition:none; }}
-@media(max-width:560px){.lesson-listen { align-items:flex-start; padding:14px; }.lesson-listen-icon { width:38px; height:38px; }}
+/* The lesson page's read-aloud player: a round play button and sound bars that fill as the lesson is heard. */
+.lesson-listen { margin:26px 0 24px; }
+.listen-player { display:flex; align-items:center; gap:18px; padding:18px 20px 14px; border:1px solid #d3dafa; border-radius:22px; background:linear-gradient(135deg,#f3f4ff 0%,#eae4ff 100%); }
+.listen-play { display:grid; place-items:center; flex-shrink:0; width:64px; height:64px; border:0; border-radius:50%; background:var(--blue); color:#fff; cursor:pointer; box-shadow:0 6px 16px rgba(64,87,214,.28); transition:transform .15s ease, background .15s ease; }
+.listen-play svg { margin-left:3px; }.is-playing .listen-play svg { margin-left:0; }
+.listen-play:hover { background:#3448bd; }.listen-play:active { transform:scale(.94); }
+.listen-play:focus-visible, .listen-speed:focus-visible, .listen-track:focus-visible { outline:3px solid #ffb38f; outline-offset:3px; }
+.listen-main { flex:1; min-width:0; }
+.listen-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.listen-head h2 { display:flex; align-items:center; gap:7px; margin:0; font-size:17px; }
+.listen-head h2 svg { color:var(--blue); }
+.listen-speed { min-width:52px; min-height:32px; padding:2px 10px; border:1px solid #c5ccf5; border-radius:999px; background:#fff; color:var(--ink); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.listen-speed:hover { border-color:var(--blue); color:var(--blue); }
+.listen-track { display:flex; align-items:center; gap:3px; height:44px; margin:10px 0 4px; cursor:pointer; touch-action:none; border-radius:8px; }
+.listen-track span { flex:1; min-width:2px; border-radius:99px; background:#c3c9ef; transition:background .2s ease; }
+.listen-track span.is-heard { background:var(--blue); }
+.is-playing .listen-track span.is-heard:has(+ span:not(.is-heard)) { background:#ff8a5c; animation:listen-beat 1s ease-in-out infinite; transform-origin:center; }
+@keyframes listen-beat { 50% { transform:scaleY(1.25); } }
+.listen-time { display:flex; justify-content:space-between; gap:12px; font-size:12px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; }
+.listen-error { color:#b42318; }
+@media (prefers-reduced-motion:reduce){.read-aloud-toggle svg, .listen-play, .listen-track span { transition:none; }.is-playing .listen-track span { animation:none !important; }}
+@media(max-width:560px){.listen-player { gap:14px; padding:14px 14px 10px; }.listen-play { width:54px; height:54px; }.listen-head h2 { font-size:15px; }}
 .review-read-aloud { width:100%; max-width:420px; height:40px; margin-bottom:4px; }
 .review-read-aloud-script summary { cursor:pointer; color:var(--blue); font-weight:650; }
 .review-read-aloud-script .guidance-text { white-space:pre-wrap; margin-top:8px; }
