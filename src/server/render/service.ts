@@ -13,9 +13,9 @@ export type RenderKind='pdf'|'guide'|'page-1'|'page-2'|'preview-1'|'preview-2'|'
 type Page={number:number;key:string;width:number;height:number;sha256:string};
 type Revision={id:string;published:boolean;title:string;ageMin:number;ageMax:number;objectives:string[];prerequisites:string[];parentGuidance:string;answers:string[];pages:Page[]};
 
-const renderTime=histogram('rootnest.render.duration','s',slowSecondsBuckets,'Lesson renders by kind and whether a stored copy was reused.');
-const inflight=upDownCounter('rootnest.render.inflight','{render}','Renders running or waiting for a render slot in this process.');
-const renderLimited=counter('rootnest.render.limited','{render}','Draft renders refused by the hourly limit.');
+const renderTime=histogram('entrello.render.duration','s',slowSecondsBuckets,'Lesson renders by kind and whether a stored copy was reused.');
+const inflight=upDownCounter('entrello.render.inflight','{render}','Renders running or waiting for a render slot in this process.');
+const renderLimited=counter('entrello.render.limited','{render}','Draft renders refused by the hourly limit.');
 const family=(kind:RenderKind)=>kind.startsWith('page')?'page':kind.startsWith('preview')?'preview':kind.startsWith('card')?'card':kind;
 
 // Two renders per process keep memory bounded; others wait their turn.
@@ -44,7 +44,7 @@ async function loadRevision(pool:Pool,actor:string|null,id:string):Promise<Revis
 function guideOf(revision:Revision){const {title,ageMin,ageMax,objectives,prerequisites,parentGuidance,answers}=revision;return {title,ageMin,ageMax,objectives,prerequisites,parentGuidance,answers};}
 export function renderFilename(title:string,kind:RenderKind){
   const slug=title.normalize('NFKD').replace(/[^\w\s-]/g,'').trim().toLowerCase().replace(/[\s_-]+/g,'-').slice(0,60).replace(/-$/,'')||'lesson';
-  return kind==='pdf'?`${slug}-rootnest.pdf`:kind==='guide'?`${slug}-parent-guide-rootnest.pdf`:`${slug}-${kind}-rootnest.${kind.startsWith('page')?'png':'webp'}`;
+  return kind==='pdf'?`${slug}-entrello.pdf`:kind==='guide'?`${slug}-parent-guide-entrello.pdf`:`${slug}-${kind}-entrello.${kind.startsWith('page')?'png':'webp'}`;
 }
 
 // Serve the stored render when its fingerprint still matches; otherwise render, store and record it.

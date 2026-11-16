@@ -84,7 +84,7 @@ async function adminJourney(page:Page,request:APIRequestContext,browser:Browser)
   await visit.goto('/explore');await expect(visit.locator('.site-header .occasion-garland')).toBeVisible();
   await visitor.close();
   await page.goto('/admin/occasions');await main.getByRole('radio',{name:/^No theme/}).check();await main.getByRole('button',{name:'Turn the theme off'}).click();
-  await expect(main.getByRole('status')).toHaveText('The theme is off. Families see the usual Rootnest within about a minute.');
+  await expect(main.getByRole('status')).toHaveText('The theme is off. Families see the usual Entrello within about a minute.');
   const later=await browser.newContext(),again=await later.newPage();await again.goto('/explore');await expect(again.locator('.site-header')).toBeVisible();
   await again.waitForLoadState('networkidle');await expect(decor(again)).toHaveCount(0);await later.close();
 }

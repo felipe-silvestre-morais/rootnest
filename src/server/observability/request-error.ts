@@ -1,7 +1,7 @@
 import { log } from "./log";
 import { counter } from "./metrics";
 
-const unhandled = counter("rootnest.http.unhandled_errors", "{error}", "Uncaught errors in pages, route handlers and server actions.");
+const unhandled = counter("entrello.http.unhandled_errors", "{error}", "Uncaught errors in pages, route handlers and server actions.");
 
 type RequestInfo = { path: string; method: string };
 type ContextInfo = { routePath: string; routeType: string; renderSource?: string };

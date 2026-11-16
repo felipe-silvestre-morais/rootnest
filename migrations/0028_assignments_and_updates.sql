@@ -29,12 +29,12 @@ CREATE FUNCTION owns_assignment(target uuid) RETURNS boolean LANGUAGE sql STABLE
 $$;
 ALTER TABLE assigned_lesson ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lesson_completion ENABLE ROW LEVEL SECURITY;
-CREATE POLICY assigned_lesson_own ON assigned_lesson FOR SELECT TO rootnest_content USING(owns_assignment(id));
-CREATE POLICY lesson_completion_read ON lesson_completion FOR SELECT TO rootnest_content USING(owns_assignment(assignment_id));
-CREATE POLICY lesson_completion_add ON lesson_completion FOR INSERT TO rootnest_content WITH CHECK(owns_assignment(assignment_id));
-CREATE POLICY lesson_completion_undo ON lesson_completion FOR DELETE TO rootnest_content USING(owns_assignment(assignment_id));
-GRANT SELECT ON assigned_lesson TO rootnest_content;
-GRANT SELECT,INSERT,DELETE ON lesson_completion TO rootnest_content;
+CREATE POLICY assigned_lesson_own ON assigned_lesson FOR SELECT TO entrello_content USING(owns_assignment(id));
+CREATE POLICY lesson_completion_read ON lesson_completion FOR SELECT TO entrello_content USING(owns_assignment(assignment_id));
+CREATE POLICY lesson_completion_add ON lesson_completion FOR INSERT TO entrello_content WITH CHECK(owns_assignment(assignment_id));
+CREATE POLICY lesson_completion_undo ON lesson_completion FOR DELETE TO entrello_content USING(owns_assignment(assignment_id));
+GRANT SELECT ON assigned_lesson TO entrello_content;
+GRANT SELECT,INSERT,DELETE ON lesson_completion TO entrello_content;
 
 -- A completion is for the assignment's current version, now, on an active assignment.
 CREATE FUNCTION guard_completion() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -42,7 +42,7 @@ DECLARE a assigned_lesson;
 BEGIN
  SELECT * INTO a FROM assigned_lesson WHERE id=NEW.assignment_id FOR UPDATE;
  IF a.id IS NULL OR a.retired_at IS NOT NULL THEN RAISE EXCEPTION 'This lesson is no longer in the plan' USING ERRCODE='23514'; END IF;
- IF NOT EXISTS(SELECT FROM lesson_revision WHERE id=a.lesson_revision_id AND status='approved') THEN RAISE EXCEPTION 'rootnest:unavailable' USING ERRCODE='23514'; END IF;
+ IF NOT EXISTS(SELECT FROM lesson_revision WHERE id=a.lesson_revision_id AND status='approved') THEN RAISE EXCEPTION 'entrello:unavailable' USING ERRCODE='23514'; END IF;
  NEW.lesson_revision_id=a.lesson_revision_id;NEW.completed_at=now();
  RETURN NEW;
 END $$;
@@ -103,11 +103,11 @@ BEGIN
     (p.kind='parent' AND p.owner_id=parent AND r.sealed_at IS NOT NULL AND p.removed_at IS NULL)
     OR (r.status='approved' AND r.visibility='public' AND NOT EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id AND (l.status<>'approved' OR l.visibility<>'public'))));
   END IF;
-  IF label IS NULL THEN RAISE EXCEPTION 'rootnest:no-update' USING ERRCODE='23514'; END IF;
+  IF label IS NULL THEN RAISE EXCEPTION 'entrello:no-update' USING ERRCODE='23514'; END IF;
   NEW.title=label;RETURN NEW;
  END IF;
  IF parent IS NULL OR parent IS DISTINCT FROM app_actor() THEN RAISE EXCEPTION 'Plan only for your own children' USING ERRCODE='42501'; END IF;
- IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'rootnest:entry-limit' USING ERRCODE='23514'; END IF;
+ IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'entrello:entry-limit' USING ERRCODE='23514'; END IF;
  IF NEW.lesson_revision_id IS NOT NULL THEN
   SELECT title INTO label FROM lesson_revision WHERE id=NEW.lesson_revision_id AND lesson_id=NEW.lesson_id AND status='approved' AND visibility='public';
  ELSE
@@ -115,7 +115,7 @@ BEGIN
    (p.kind='parent' AND p.owner_id=parent AND r.sealed_at IS NOT NULL AND p.removed_at IS NULL)
    OR (r.status='approved' AND r.visibility='public' AND NOT EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id AND (l.status<>'approved' OR l.visibility<>'public'))));
  END IF;
- IF label IS NULL THEN RAISE EXCEPTION 'rootnest:unavailable' USING ERRCODE='23514'; END IF;
+ IF label IS NULL THEN RAISE EXCEPTION 'entrello:unavailable' USING ERRCODE='23514'; END IF;
  NEW.title=label;NEW.added_at=now();
  RETURN NEW;
 END $$;
@@ -126,7 +126,7 @@ BEGIN
  IF NOT owns_assignment(target) THEN RAISE EXCEPTION 'Update only your own plans' USING ERRCODE='42501'; END IF;
  UPDATE assigned_lesson a SET lesson_revision_id=n.id FROM lesson_revision n, lesson_revision o
   WHERE a.id=target AND a.retired_at IS NULL AND o.id=a.lesson_revision_id AND n.id=revision AND n.lesson_id=a.lesson_id AND n.revision_number>o.revision_number AND n.status='approved' AND n.visibility='public';
- IF NOT FOUND THEN RAISE EXCEPTION 'rootnest:no-update' USING ERRCODE='23514'; END IF;
+ IF NOT FOUND THEN RAISE EXCEPTION 'entrello:no-update' USING ERRCODE='23514'; END IF;
  UPDATE curriculum_entry e SET lesson_revision_id=revision FROM assigned_lesson a WHERE a.id=target AND e.id=a.entry_id AND e.lesson_id IS NOT NULL;
 END $$;
 CREATE FUNCTION reopen_assignment(target uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -135,7 +135,7 @@ BEGIN
  UPDATE assigned_lesson SET reopened_at=now() WHERE id=target AND retired_at IS NULL;
 END $$;
 REVOKE ALL ON FUNCTION update_assignment(uuid,uuid),reopen_assignment(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION update_assignment(uuid,uuid),reopen_assignment(uuid) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION update_assignment(uuid,uuid),reopen_assignment(uuid) TO entrello_content;
 
 -- Approved lessons stay readable through any of the parent's assignments, including
 -- ones a lesson update moved beyond the path's pinned version.
@@ -156,7 +156,7 @@ $$;
 -- Erasure keeps lesson revisions that another family's progress still refers to.
 CREATE OR REPLACE FUNCTION erase_parent_private_content() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
- PERFORM set_config('rootnest.erasing_user',OLD.id,true);
+ PERFORM set_config('entrello.erasing_user',OLD.id,true);
  DELETE FROM child_profile WHERE parent_id=OLD.id;
  UPDATE path_revision SET visibility='private' WHERE visibility='public' AND path_id IN (SELECT id FROM learning_path WHERE owner_id=OLD.id AND kind='parent');
  DELETE FROM path_revision r WHERE path_id IN (SELECT id FROM learning_path WHERE owner_id=OLD.id) AND visibility='private'
@@ -168,7 +168,7 @@ BEGIN
  AND NOT EXISTS(SELECT FROM assigned_lesson a WHERE a.lesson_revision_id=r.id) AND NOT EXISTS(SELECT FROM lesson_completion c WHERE c.lesson_revision_id=r.id);
  DELETE FROM lesson WHERE owner_id=OLD.id AND NOT EXISTS(SELECT FROM lesson_revision WHERE lesson_id=lesson.id);
  DELETE FROM auth_verification WHERE value=OLD.id OR identifier=OLD.email;
- PERFORM set_config('rootnest.erasing_user','',true);RETURN OLD;
+ PERFORM set_config('entrello.erasing_user','',true);RETURN OLD;
 END $$;
 
 ALTER TABLE funnel_daily DROP CONSTRAINT funnel_daily_event_check;

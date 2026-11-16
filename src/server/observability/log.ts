@@ -29,7 +29,7 @@ function clean(fields: LogFields | undefined) {
 }
 
 let base: pino.Logger | undefined;
-let service = process.env.OTEL_SERVICE_NAME ?? "rootnest";
+let service = process.env.OTEL_SERVICE_NAME ?? "entrello";
 export function setLogService(name: string) { service = name; base = undefined; }
 
 function root() {
@@ -52,7 +52,7 @@ function root() {
   return base;
 }
 
-const records = counter("rootnest.log.records", "{record}");
+const records = counter("entrello.log.records", "{record}");
 
 function make(bound: LogFields): Logger {
   const write = (level: "debug" | "info" | "warn" | "error", event: LogEvent, fields: Record<string, unknown>) => {

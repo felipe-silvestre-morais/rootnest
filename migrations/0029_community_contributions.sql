@@ -5,11 +5,11 @@ CREATE INDEX lesson_contributed_owner ON lesson(owner_id) WHERE contributed;
 CREATE FUNCTION guard_contributed_lesson() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='INSERT' THEN
-  IF current_user='rootnest_content' AND NOT app_is_admin() THEN
+  IF current_user='entrello_content' AND NOT app_is_admin() THEN
    NEW.contributed=true;
    IF NEW.origin<>'human' THEN RAISE EXCEPTION 'Parent lessons are made by people' USING ERRCODE='42501'; END IF;
-   PERFORM pg_advisory_xact_lock(hashtext('rootnest:lessons:'||coalesce(NEW.owner_id,'')));
-   IF (SELECT count(*) FROM lesson WHERE owner_id=NEW.owner_id AND contributed)>=40 THEN RAISE EXCEPTION 'rootnest:lesson-limit' USING ERRCODE='23514'; END IF;
+   PERFORM pg_advisory_xact_lock(hashtext('entrello:lessons:'||coalesce(NEW.owner_id,'')));
+   IF (SELECT count(*) FROM lesson WHERE owner_id=NEW.owner_id AND contributed)>=40 THEN RAISE EXCEPTION 'entrello:lesson-limit' USING ERRCODE='23514'; END IF;
   END IF;
  ELSIF NEW.contributed IS DISTINCT FROM OLD.contributed THEN RAISE EXCEPTION 'Contribution status is fixed' USING ERRCODE='23514';
  END IF;
@@ -25,15 +25,15 @@ $$;
 CREATE TABLE contribution_agreement (
  revision_id uuid PRIMARY KEY REFERENCES lesson_revision(id) ON DELETE CASCADE,
  user_id text REFERENCES auth_user(id) ON DELETE SET NULL,
- terms_version text NOT NULL CHECK(terms_version='rootnest-contribution-2026-10'),
+ terms_version text NOT NULL CHECK(terms_version='entrello-contribution-2026-10'),
  own_work boolean NOT NULL CHECK(own_work),
  rights_transfer boolean NOT NULL CHECK(rights_transfer),
  accepted_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE contribution_agreement ENABLE ROW LEVEL SECURITY;
-CREATE POLICY agreement_read ON contribution_agreement FOR SELECT TO rootnest_content USING(user_id=app_actor() OR app_can_review());
-CREATE POLICY agreement_add ON contribution_agreement FOR INSERT TO rootnest_content WITH CHECK(user_id=app_actor() AND EXISTS(SELECT FROM lesson_revision r WHERE r.id=revision_id AND owns_lesson(r.lesson_id) AND r.status='draft'));
-GRANT SELECT,INSERT ON contribution_agreement TO rootnest_content;
+CREATE POLICY agreement_read ON contribution_agreement FOR SELECT TO entrello_content USING(user_id=app_actor() OR app_can_review());
+CREATE POLICY agreement_add ON contribution_agreement FOR INSERT TO entrello_content WITH CHECK(user_id=app_actor() AND EXISTS(SELECT FROM lesson_revision r WHERE r.id=revision_id AND owns_lesson(r.lesson_id) AND r.status='draft'));
+GRANT SELECT,INSERT ON contribution_agreement TO entrello_content;
 CREATE FUNCTION guard_agreement() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='UPDATE' AND NEW.user_id IS NOT NULL THEN RAISE EXCEPTION 'Agreements are a fixed record' USING ERRCODE='42501'; END IF;
@@ -45,7 +45,7 @@ CREATE TRIGGER guard_agreement BEFORE INSERT OR UPDATE ON contribution_agreement
 CREATE FUNCTION require_contribution_agreement() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
  IF OLD.status='draft' AND NEW.status='pending' AND lesson_is_contributed(NEW.lesson_id) AND NOT EXISTS(SELECT FROM contribution_agreement WHERE revision_id=NEW.id) THEN
-  RAISE EXCEPTION 'rootnest:agreement-required' USING ERRCODE='23514';
+  RAISE EXCEPTION 'entrello:agreement-required' USING ERRCODE='23514';
  END IF;
  RETURN NEW;
 END $$;
@@ -73,27 +73,27 @@ CREATE OR REPLACE FUNCTION can_use_asset(target uuid) RETURNS boolean LANGUAGE s
  SELECT EXISTS(SELECT FROM media_asset WHERE id=target AND state='ready' AND (owner_id=app_actor() OR (app_can_review() AND (asset_is_public(id) OR reviewer_can_see_asset(id)))))
 $$;
 DROP POLICY lesson_revision_write ON lesson_revision;
-CREATE POLICY lesson_revision_write ON lesson_revision FOR ALL TO rootnest_content USING(owns_lesson(lesson_id) OR reviewer_can_see_revision(id)) WITH CHECK(owns_lesson(lesson_id) OR reviewer_can_see_revision(id));
+CREATE POLICY lesson_revision_write ON lesson_revision FOR ALL TO entrello_content USING(owns_lesson(lesson_id) OR reviewer_can_see_revision(id)) WITH CHECK(owns_lesson(lesson_id) OR reviewer_can_see_revision(id));
 DROP POLICY lesson_update ON lesson;
-CREATE POLICY lesson_update ON lesson FOR UPDATE TO rootnest_content USING(owns_lesson(id) OR (app_can_review() AND can_read_lesson(id))) WITH CHECK(owner_id=app_actor() OR app_can_review());
+CREATE POLICY lesson_update ON lesson FOR UPDATE TO entrello_content USING(owns_lesson(id) OR (app_can_review() AND can_read_lesson(id))) WITH CHECK(owner_id=app_actor() OR app_can_review());
 DROP POLICY media_read ON media_asset;
-CREATE POLICY media_read ON media_asset FOR SELECT TO rootnest_content USING(owner_id=app_actor() OR reviewer_can_see_asset(id) OR (state='ready' AND (asset_is_public(id) OR EXISTS(SELECT FROM revision_asset a WHERE a.asset_id=media_asset.id AND saved_lesson_access(a.revision_id)))));
+CREATE POLICY media_read ON media_asset FOR SELECT TO entrello_content USING(owner_id=app_actor() OR reviewer_can_see_asset(id) OR (state='ready' AND (asset_is_public(id) OR EXISTS(SELECT FROM revision_asset a WHERE a.asset_id=media_asset.id AND saved_lesson_access(a.revision_id)))));
 DROP POLICY media_insert ON media_asset;
-CREATE POLICY media_insert ON media_asset FOR INSERT TO rootnest_content WITH CHECK(owner_id=app_actor());
+CREATE POLICY media_insert ON media_asset FOR INSERT TO entrello_content WITH CHECK(owner_id=app_actor());
 DROP POLICY media_update ON media_asset;
-CREATE POLICY media_update ON media_asset FOR UPDATE TO rootnest_content USING(owner_id=app_actor() OR app_is_admin()) WITH CHECK(owner_id=app_actor() OR app_is_admin());
+CREATE POLICY media_update ON media_asset FOR UPDATE TO entrello_content USING(owner_id=app_actor() OR app_is_admin()) WITH CHECK(owner_id=app_actor() OR app_is_admin());
 CREATE FUNCTION guard_media_quota() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
  IF NOT EXISTS(SELECT FROM app_profile WHERE user_id=NEW.owner_id AND role IN ('moderator','admin')) THEN
-  PERFORM pg_advisory_xact_lock(hashtext('rootnest:media:'||coalesce(NEW.owner_id,'')));
-  IF (SELECT count(*) FROM media_asset WHERE owner_id=NEW.owner_id)>=100 THEN RAISE EXCEPTION 'rootnest:media-limit' USING ERRCODE='23514'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('entrello:media:'||coalesce(NEW.owner_id,'')));
+  IF (SELECT count(*) FROM media_asset WHERE owner_id=NEW.owner_id)>=100 THEN RAISE EXCEPTION 'entrello:media-limit' USING ERRCODE='23514'; END IF;
  END IF;
  RETURN NEW;
 END $$;
 CREATE TRIGGER guard_media_quota BEFORE INSERT ON media_asset FOR EACH ROW EXECUTE FUNCTION guard_media_quota();
 -- Editorial history about a parent's unsubmitted drafts stays with the parent.
 DROP POLICY editorial_event_read ON editorial_event;
-CREATE POLICY editorial_event_read ON editorial_event FOR SELECT TO rootnest_content USING((lesson_id IS NOT NULL AND owns_lesson(lesson_id)) OR (app_can_review() AND (revision_id IS NULL OR reviewer_can_see_revision(revision_id) OR NOT lesson_is_contributed(lesson_id))));
+CREATE POLICY editorial_event_read ON editorial_event FOR SELECT TO entrello_content USING((lesson_id IS NOT NULL AND owns_lesson(lesson_id)) OR (app_can_review() AND (revision_id IS NULL OR reviewer_can_see_revision(revision_id) OR NOT lesson_is_contributed(lesson_id))));
 
 -- Optional, public-only-when-chosen creator names.
 CREATE TABLE creator_profile (
@@ -109,7 +109,7 @@ CREATE TABLE creator_profile (
 CREATE UNIQUE INDEX creator_profile_name ON creator_profile(lower(name));
 CREATE FUNCTION guard_creator_profile() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
- IF review_text_flagged(NEW.name) OR lower(regexp_replace(NEW.name,'[^a-zA-Z]','','g')) ~ '^(rootnest|admin|administrator|moderator|editor|support|official|staff)' THEN RAISE EXCEPTION 'rootnest:creator-name' USING ERRCODE='23514'; END IF;
+ IF review_text_flagged(NEW.name) OR lower(regexp_replace(NEW.name,'[^a-zA-Z]','','g')) ~ '^(entrello|admin|administrator|moderator|editor|support|official|staff)' THEN RAISE EXCEPTION 'entrello:creator-name' USING ERRCODE='23514'; END IF;
  IF TG_OP='UPDATE' THEN
   IF NEW.user_id<>OLD.user_id OR NEW.created_at<>OLD.created_at THEN RAISE EXCEPTION 'A creator name stays with its account' USING ERRCODE='42501'; END IF;
   IF (NEW.hidden_at,NEW.hidden_reason) IS DISTINCT FROM (OLD.hidden_at,OLD.hidden_reason) AND NOT app_can_review() THEN
@@ -123,11 +123,11 @@ BEGIN
 END $$;
 CREATE TRIGGER guard_creator_profile BEFORE INSERT OR UPDATE ON creator_profile FOR EACH ROW EXECUTE FUNCTION guard_creator_profile();
 ALTER TABLE creator_profile ENABLE ROW LEVEL SECURITY;
-CREATE POLICY creator_read ON creator_profile FOR SELECT TO rootnest_content USING(user_id=app_actor() OR app_can_review() OR (public AND hidden_at IS NULL));
-CREATE POLICY creator_own ON creator_profile FOR INSERT TO rootnest_content WITH CHECK(user_id=app_actor());
-CREATE POLICY creator_edit ON creator_profile FOR UPDATE TO rootnest_content USING(user_id=app_actor()) WITH CHECK(user_id=app_actor());
-CREATE POLICY creator_delete ON creator_profile FOR DELETE TO rootnest_content USING(user_id=app_actor());
-GRANT SELECT,INSERT,UPDATE,DELETE ON creator_profile TO rootnest_content;
+CREATE POLICY creator_read ON creator_profile FOR SELECT TO entrello_content USING(user_id=app_actor() OR app_can_review() OR (public AND hidden_at IS NULL));
+CREATE POLICY creator_own ON creator_profile FOR INSERT TO entrello_content WITH CHECK(user_id=app_actor());
+CREATE POLICY creator_edit ON creator_profile FOR UPDATE TO entrello_content USING(user_id=app_actor()) WITH CHECK(user_id=app_actor());
+CREATE POLICY creator_delete ON creator_profile FOR DELETE TO entrello_content USING(user_id=app_actor());
+GRANT SELECT,INSERT,UPDATE,DELETE ON creator_profile TO entrello_content;
 CREATE FUNCTION hide_creator(target text,reason text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
  IF NOT app_can_review() THEN RAISE EXCEPTION 'Only moderators hide creator names' USING ERRCODE='42501'; END IF;
@@ -136,4 +136,4 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'This creator could not be found' USING ERRCODE='23503'; END IF;
 END $$;
 REVOKE ALL ON FUNCTION hide_creator(text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION hide_creator(text,text) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION hide_creator(text,text) TO entrello_content;

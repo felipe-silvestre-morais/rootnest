@@ -93,7 +93,7 @@ test('admin can author two pages, upload an image, reopen it and find it in the 
   await expect(preview.getByRole('region',{name:'Print check'})).toContainText('DPI');
   const pdfHref=await preview.getByRole('link',{name:'Download PDF'}).getAttribute('href');
   const pdf=await page.request.get(pdfHref!);
-  expect(pdf.status()).toBe(200);expect(pdf.headers()['content-type']).toBe('application/pdf');expect(pdf.headers()['content-disposition']).toMatch(/^attachment; filename="a-circle-adventure-rootnest\.pdf"/);
+  expect(pdf.status()).toBe(200);expect(pdf.headers()['content-type']).toBe('application/pdf');expect(pdf.headers()['content-disposition']).toMatch(/^attachment; filename="a-circle-adventure-entrello\.pdf"/);
   expect((await pdf.body()).subarray(0,5).toString()).toBe('%PDF-');
   expect((await page.request.get(await preview.getByRole('link',{name:'Parent guide PDF'}).getAttribute('href')??'')).headers()['content-type']).toBe('application/pdf');
   expect((await page.request.get(await preview.getByRole('link',{name:'Page 2 image'}).getAttribute('href')??'')).headers()['content-type']).toBe('image/png');

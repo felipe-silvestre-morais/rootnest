@@ -9,7 +9,7 @@ import { cleanDims, type DimsOf, type ProductEvent } from "./events";
 
 // Product analytics, first-party. Every event goes to the sinks named in ANALYTICS_SINKS (default postgres,otel):
 //   postgres → analytics_event rows (migration 0063), read by staff dashboards in Grafana and /admin/beta
-//   otel     → the rootnest.product.events counter, next to system health in Grafana
+//   otel     → the entrello.product.events counter, next to system health in Grafana
 //   console  → development only
 // A signed-in parent is recorded as a pseudonymous reference (an HMAC of the account id), so behaviour over
 // time can be studied without storing who it is. Visitors who aren't signed in are counted with no reference.
@@ -23,8 +23,8 @@ export interface AnalyticsSink {
 }
 export type AnalyticsRow = { at: string; event: ProductEvent; actor_ref: string | null; dims: Record<string, string> };
 
-const events = counter("rootnest.product.events", "{event}", "Product analytics events (no visitor details).");
-const rejected = counter("rootnest.analytics.rejected", "{dimension}", "Analytics dimensions dropped because they are not in the catalogue.");
+const events = counter("entrello.product.events", "{event}", "Product analytics events (no visitor details).");
+const rejected = counter("entrello.analytics.rejected", "{dimension}", "Analytics dimensions dropped because they are not in the catalogue.");
 
 const postgresSink: AnalyticsSink = {
   name: "postgres",

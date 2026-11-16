@@ -20,9 +20,9 @@ BEGIN
 END $$;
 CREATE TRIGGER revision_source_frozen BEFORE INSERT OR UPDATE OR DELETE ON revision_source FOR EACH ROW EXECUTE FUNCTION guard_revision_source();
 ALTER TABLE revision_source ENABLE ROW LEVEL SECURITY;
-CREATE POLICY revision_source_read ON revision_source FOR SELECT TO rootnest_content USING(can_read_lesson_revision(revision_id));
-CREATE POLICY revision_source_write ON revision_source FOR ALL TO rootnest_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
-GRANT SELECT,INSERT,DELETE ON revision_source TO rootnest_content;
+CREATE POLICY revision_source_read ON revision_source FOR SELECT TO entrello_content USING(can_read_lesson_revision(revision_id));
+CREATE POLICY revision_source_write ON revision_source FOR ALL TO entrello_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
+GRANT SELECT,INSERT,DELETE ON revision_source TO entrello_content;
 
 CREATE TABLE editorial_event (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -57,11 +57,11 @@ BEGIN
 END $$;
 CREATE TRIGGER editorial_event_append_only BEFORE UPDATE OR DELETE ON editorial_event FOR EACH ROW EXECUTE FUNCTION guard_editorial_event();
 ALTER TABLE editorial_event ENABLE ROW LEVEL SECURITY;
-CREATE POLICY editorial_event_read ON editorial_event FOR SELECT TO rootnest_content USING(app_can_review() OR (lesson_id IS NOT NULL AND owns_lesson(lesson_id)));
-GRANT SELECT ON editorial_event TO rootnest_content;
+CREATE POLICY editorial_event_read ON editorial_event FOR SELECT TO entrello_content USING(app_can_review() OR (lesson_id IS NOT NULL AND owns_lesson(lesson_id)));
+GRANT SELECT ON editorial_event TO entrello_content;
 
--- The decision note travels with the transaction: set_config('rootnest.editorial', json, true).
-CREATE FUNCTION editorial_note() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('rootnest.editorial',true),'')::jsonb,'{}'::jsonb) $$;
+-- The decision note travels with the transaction: set_config('entrello.editorial', json, true).
+CREATE FUNCTION editorial_note() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('entrello.editorial',true),'')::jsonb,'{}'::jsonb) $$;
 CREATE FUNCTION checklist_complete(checklist jsonb,ai boolean) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
  SELECT bool_and(coalesce((checklist->>item)::boolean,false)) FROM unnest(ARRAY['facts','ageFit','content','safety','rights','print','guidance','accessibility']||CASE WHEN ai THEN ARRAY['aiChecked'] ELSE ARRAY[]::text[] END) AS item
 $$;

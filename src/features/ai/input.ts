@@ -72,7 +72,7 @@ export type PageEditInput={kind:'page_edit';revisionId:string;page:number;assetI
 export type DetailsRefreshInput={kind:'details_refresh';revisionId:string;assetIds:string[];goal:string;notes:'';topicId:string;ageMin:number;ageMax:number;difficulty:Difficulty;activityStyle:ActivityStyle;pageCount:1|2;detailsBrief?:string;safetyRules?:string;rules?:PromptRules};
 // A new cover for a learning path: brief is the cover template merged with the path as it is when the request is made.
 export type PathCoverInput={kind:'path_cover';pathRevisionId:string;goal:string;notes:'';brief?:string;safetyRules?:string};
-// The rules Rootnest adds around the editable templates. Each request keeps the ones it used; older requests use the defaults.
+// The rules Entrello adds around the editable templates. Each request keeps the ones it used; older requests use the defaults.
 export type PromptRules={page?:string;writing?:string;narration?:string;path?:string};
 export const lessonCounts=[1,10] as const;
 export const lessonCountText=(count?:number)=>count?String(count):`you choose, from ${lessonCounts[0]} to ${lessonCounts[1]}, as many as the topic needs`;
@@ -97,7 +97,7 @@ export type PathValues=Record<keyof typeof pathFields,string>;
 // Stands in for {prompt} when the creator adds no details.
 export const noDetails='No extra details.';
 // The safety rules sent with every text and image call. An admin can edit them on the AI pilot page; safetyRules keeps
-// the text on each request. Rootnest always wraps them with a heading and the lines that keep request text as data.
+// the text on each request. Entrello always wraps them with a heading and the lines that keep request text as data.
 export const defaultSafetyRules=`- The audience is children aged 3 to 13 learning with a parent. Everything must be suitable for the youngest age requested.
 - Never include violence, weapons, blood, injury, frightening or horror imagery, sexual or romantic content, nudity, hate or stereotypes, self-harm, drugs, alcohol, tobacco, gambling, crime or dangerous stunts.
 - Never depict or name real or identifiable people, children's names, faces resembling real people, personal data, addresses, schools, brands, logos, trademarks, copyrighted or franchise characters, websites, QR codes or watermarks.
@@ -129,7 +129,7 @@ export const uploadFields={pageCount:'Number of pages',prompt:"The creator's not
 export type UploadValues=Record<keyof typeof uploadFields,string>;
 // Shorter than the generated-lesson details: a parent reads these beside pages that already say a lot.
 export const uploadLengthGuide={title:{words:[4,12]},summary:{words:[25,60]},objectives:{items:[3,6],words:[6,20]},prerequisites:{items:[1,3],words:[5,18]},tags:{items:[4,8],words:[1,3]},pages:{words:[8,25]},parentGuidance:{words:[40,110]},answers:{items:[4,6],words:[4,25]},narration:{words:[250,450]}} as const;
-export const defaultUploadTemplate=`Attached are the {pageCount} finished, printable page image(s) of a Rootnest lesson that an editor uploaded. Write every detail Rootnest needs to publish it. The editor's notes: {prompt}
+export const defaultUploadTemplate=`Attached are the {pageCount} finished, printable page image(s) of a Entrello lesson that an editor uploaded. Write every detail Entrello needs to publish it. The editor's notes: {prompt}
 
 Read the pages to learn what the lesson teaches. Use only what the pages teach. Never invent facts that are not there.
 
@@ -150,9 +150,9 @@ Write in warm, plain English for a busy parent. Keep everything short.
 - Answers and discussion notes: 4–6 simple questions a parent can ask in conversation about what the child learned, not a quiz. Each is the question followed by a very short answer, such as "What is lava? Melted rock from inside a volcano."
 - Minutes: a realistic time for a parent and child together.
 - Facts to check: every factual claim printed on the pages, with how sure you are that it is correct.`;
-// How long each lesson detail should be. The model is asked for these; Rootnest counts afterwards.
+// How long each lesson detail should be. The model is asked for these; Entrello counts afterwards.
 export const lengthGuide={title:{words:[6,14]},summary:{words:[25,60]},objectives:{items:[3,5],words:[6,20]},prerequisites:{items:[1,3],words:[5,20]},tags:{items:[4,8],words:[1,3]},pages:{words:[8,25]},parentGuidance:{words:[40,110]},answers:{items:[4,6],words:[4,25]},narration:{words:[250,450]}} as const;
-export const defaultDetailsTemplate=`You are writing the lesson details for a finished Rootnest lesson. Attached are the {pageCount} printable page image(s) of a {lessonType} lesson about {topic} ({subject}) for children aged {ageMin} to {ageMax}, at the {difficulty} level. The creator asked for: {prompt}
+export const defaultDetailsTemplate=`You are writing the lesson details for a finished Entrello lesson. Attached are the {pageCount} printable page image(s) of a {lessonType} lesson about {topic} ({subject}) for children aged {ageMin} to {ageMax}, at the {difficulty} level. The creator asked for: {prompt}
 
 Read the pages to learn what the lesson teaches. Use only what the pages teach. Never invent facts that are not there.
 
@@ -226,7 +226,7 @@ export const defaultPathRules=`- Each lesson must be teachable with one or two p
 // A redraw: the image model edits the current page, changing only what the admin asked for.
 export const editFields={page:'Page number',paperSize:'Paper size',orientation:'Orientation',ageMin:'Youngest age',ageMax:'Oldest age'} as const;
 export type EditValues=Record<keyof typeof editFields,string>;
-export const defaultEditTemplate=`The attached image is page {page} of a printable {paperSize} {orientation} Rootnest lesson for children aged {ageMin}–{ageMax} learning with a parent.
+export const defaultEditTemplate=`The attached image is page {page} of a printable {paperSize} {orientation} Entrello lesson for children aged {ageMin}–{ageMax} learning with a parent.
 Edit this page as the editor asks below. Keep everything else exactly as it is: the layout, style, colours, characters, pictures and every word that does not need to change. Keep the whole page inside the image.`;
 // A learning path cover, drawn once the path is planned or when an admin asks for a new one. It never has words in it.
 export const coverFields={title:'Path title',subject:'Subject',topic:'Topic',ageMin:'Youngest age',ageMax:'Oldest age',summary:'Path summary',goal:'Learning goal',lessons:'Lesson titles',prompt:"The admin's notes"} as const;

@@ -13,8 +13,8 @@ export type MyPlan={entries:PlanEntry[]};
 
 const code=(error:unknown)=>typeof error==='object'&&error?{code:'code' in error?error.code:'',message:'message' in error?String(error.message):''}:{code:'',message:''};
 async function friendly<T>(run:()=>Promise<T>):Promise<T>{try{return await run();}catch(error){const {code:c,message}=code(error);
-  if(message.includes('rootnest:entry-limit'))throw new ContentError(`My Plan can hold up to ${entryLimit} lessons and paths.`,409);
-  if(message.includes('rootnest:unavailable'))throw new ContentError('This is no longer available to add to My Plan.',409);
+  if(message.includes('entrello:entry-limit'))throw new ContentError(`My Plan can hold up to ${entryLimit} lessons and paths.`,409);
+  if(message.includes('entrello:unavailable'))throw new ContentError('This is no longer available to add to My Plan.',409);
   if(c==='23505')throw new ContentError('This is already in My Plan.',409);
   throw error;}}
 const planOf=async(client:PoolClient)=>(await client.query('SELECT id FROM curriculum')).rows[0]?.id as string|undefined;

@@ -9,7 +9,7 @@ import { deliverOutbox } from "@/server/auth/outbox";
 import { counter, log } from "@/server/observability";
 import { track } from "@/server/analytics/track";
 
-const authRequests=counter("rootnest.auth.requests","{request}","Account requests by operation and outcome (never the email).");
+const authRequests=counter("entrello.auth.requests","{request}","Account requests by operation and outcome (never the email).");
 function operation(pathname:string){
   if(pathname==="sign-in/email") return "sign_in";
   if(pathname==="sign-up/email") return "sign_up";
@@ -38,7 +38,7 @@ async function respond(request: Request, pathname: string) {
     const config=readAuthConfig(process.env);
     let serializedBody: string | undefined;
     if(request.method==="POST") {
-      if(!config.trustedOrigins.includes(request.headers.get("origin") ?? "")) return Response.json({message:"Please use Rootnest to make this request."},{status:403});
+      if(!config.trustedOrigins.includes(request.headers.get("origin") ?? "")) return Response.json({message:"Please use Entrello to make this request."},{status:403});
       const raw=await boundedText(request);
       serializedBody=raw;
       let body: Record<string,unknown>;
@@ -53,10 +53,10 @@ async function respond(request: Request, pathname: string) {
     }
     const sanitizedHeaders=new Headers(request.headers);
     // Forwarded headers are only trusted when explicitly configured at deployment.
-    sanitizedHeaders.delete("x-rootnest-client-ip");
+    sanitizedHeaders.delete("x-entrello-client-ip");
     const ip=trustedClientIp(request.headers) ?? (config.development ? "127.0.0.1" : null);
     if(!ip) return Response.json({message:"Account access is temporarily unavailable. Please try again shortly."},{status:503});
-    sanitizedHeaders.set("x-rootnest-client-ip",ip);
+    sanitizedHeaders.set("x-entrello-client-ip",ip);
     const response=await getAuth().handler(new Request(request.url,{method:request.method,headers:sanitizedHeaders,body:serializedBody}));
     if(config.development && request.method==="POST" && response.ok && ["sign-up/email","request-password-reset","send-verification-email"].includes(pathname)) {
       // The auth transaction has committed. Production uses the durable worker.

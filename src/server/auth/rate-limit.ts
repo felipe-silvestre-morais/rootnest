@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { counter } from "../observability/metrics";
 
-const hits = counter("rootnest.rate_limit.hits", "{request}", "Requests stopped by a rate limit, by bucket (never the identifier).");
+const hits = counter("entrello.rate_limit.hits", "{request}", "Requests stopped by a rate limit, by bucket (never the identifier).");
 
 export async function consumeLimit(pool: Pool, identifier: string, max: number, windowSeconds: number) {
   const key = createHash("sha256").update(identifier).digest("hex");

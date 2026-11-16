@@ -106,7 +106,7 @@ A cover that fails isn't fatal. The path is still ready, and the outcome says to
 
 ## 3.5 Prompts
 
-Admins edit the prompts on the **AI pilot → Prompts** tab. Each is a column of `ai_pilot_control`, and a null column means Rootnest's default (`promptSettings` in `service.ts`).
+Admins edit the prompts on the **AI pilot → Prompts** tab. Each is a column of `ai_pilot_control`, and a null column means Entrello's default (`promptSettings` in `service.ts`).
 
 | Setting | Used for |
 |---|---|
@@ -152,7 +152,7 @@ There are several layers, and each one can stop the request as `blocked`:
 
 ```mermaid
 flowchart TD
-  S[Before a call] --> L[Take global advisory lock<br/>rootnest-ai-spend]
+  S[Before a call] --> L[Take global advisory lock<br/>entrello-ai-spend]
   L --> P{Pilot paused or disabled?}
   P -- yes --> SP[status paused]
   P -- no --> M{Month spend + worst-case<br/>> monthly budget?}

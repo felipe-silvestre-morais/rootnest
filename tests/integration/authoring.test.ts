@@ -12,7 +12,7 @@ import {approveForTest,withdrawForTest} from './editorial-helpers';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`studio-${randomUUID()}`,parent=`reader-${randomUUID()}`;
 let topicId:string,assetId:string,revisionId:string,lessonId:string;
 beforeAll(async()=>{
@@ -53,7 +53,7 @@ describe('real storage and transactional authoring',()=>{
     expect((await store.get(visible.key)).length).toBeGreaterThan(0);
     await expect(getAuthorisedAsset(pool,parent,assetId,'preview')).rejects.toMatchObject({status:404});
     await expect(getAuthorisedAsset(pool,null,assetId,'preview')).rejects.toMatchObject({status:404});
-    expect((await fetch(`${process.env.S3_ENDPOINT}/rootnest-test/${visible.key}`)).status).toBe(403);
+    expect((await fetch(`${process.env.S3_ENDPOINT}/entrello-test/${visible.key}`)).status).toBe(403);
   });
   it('restricts authoring to admins and rejects an invalid whole document before writing',async()=>{
     const doc=emptyLesson(topicId);doc.title='Discovering circles';doc.objectives=['Recognise a circle'];doc.pages=[{assetId,alt:'A complete circle worksheet'}];

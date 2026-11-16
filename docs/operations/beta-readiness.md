@@ -20,7 +20,7 @@ What the seed creates (development databases only, through the real editorial an
 | Lessons | 74 published lessons in seven subjects and 28 topics; ages 3–13; 9–34 lessons per age; play-based lessons for ages 3–5 |
 | Paths | 15 published paths; at least two for ages 3–5 and at least three for every other age |
 | Feedback | About 170 ratings with some comments, one comment held for a link, two open reports (a printing problem and a comment) |
-| Images | One generic, wordless A4 placeholder page (`rootnest-placeholder-page.png`) shared by every lesson page. Page descriptions say it is a placeholder. |
+| Images | One generic, wordless A4 placeholder page (`entrello-placeholder-page.png`) shared by every lesson page. Page descriptions say it is a placeholder. |
 
 Answers that refer to page details (for example a grid square or a decoded word) describe the intended artwork, not the placeholder. When real artwork is ready, open each lesson in Lesson Studio as an admin, replace the page and choose **Save changes**; families see it straight away and ratings stay with the lesson.
 
@@ -36,7 +36,7 @@ With lessons in My Plan, use **Mark done**, **Undo** and **Do it again** on the 
 
 ## Try parent lessons (Spec 20)
 
-As a parent, open **My Library → My lessons → Make a lesson**, upload a page image, save, and choose **Submit for review**. As a moderator or admin, open **Editorial review**: the lesson is labelled "From a parent". Approve and publish it, then set a creator name under **My account → Creator name** and open the lesson in Explore. Before public launch, have the [contribution terms](/contribution-terms) reviewed by a lawyer; the terms version is `rootnest-contribution-2026-10`.
+As a parent, open **My Library → My lessons → Make a lesson**, upload a page image, save, and choose **Submit for review**. As a moderator or admin, open **Editorial review**: the lesson is labelled "From a parent". Approve and publish it, then set a creator name under **My account → Creator name** and open the lesson in Explore. Before public launch, have the [contribution terms](/contribution-terms) reviewed by a lawyer; the terms version is `entrello-contribution-2026-10`.
 
 ## Readiness check
 
@@ -56,16 +56,16 @@ Add `-- --render` to render every published lesson PDF.
 - `GET /api/health`: liveness only.
 - `GET /api/health/ready`: database `SELECT 1` (2 s) and private bucket check (3 s). It returns `{"status":"ok"}` or HTTP 503 `{"status":"unavailable"}`, with no details. Point the uptime monitor here, every minute, and alert after two failures.
 - Logs are JSON lines on stdout (one `event` name each, no request bodies, emails, network addresses or search text). Metrics, traces, dashboards and alert rules are described in [observability.md](observability.md); production sends them to Grafana Cloud.
-- Schedule `npm run storage:cleanup` hourly and `npm run auth:prune` daily. Both report `rootnest.job.last_success`, and `ScheduledJobMissed` fires if one stops.
+- Schedule `npm run storage:cleanup` hourly and `npm run auth:prune` daily. Both report `entrello.job.last_success`, and `ScheduledJobMissed` fires if one stops.
 
 ## Backups and restore
 
 - `npm run backup` writes `backups/<timestamp>/`: `database.dump` (pg_dump custom format), `media/` (every object in the bucket) and `manifest.json` (checksums, row counts, migrations). Locally, pg_dump runs inside the Compose container when it is not installed. Set `BACKUP_DIR` to change the location.
 - Backups contain personal data. Encrypt them at rest, keep them off the web server and delete them after 30 days.
-- `npm run backup:verify` is the restore drill. It checks every checksum, restores the dump into a scratch database `rootnest_restore_drill`, compares row counts, migrations and row-level security, then drops the scratch database. Run it weekly and after every schema change.
+- `npm run backup:verify` is the restore drill. It checks every checksum, restores the dump into a scratch database `entrello_restore_drill`, compares row counts, migrations and row-level security, then drops the scratch database. Run it weekly and after every schema change.
 - Restoring for real (manual, with the site in maintenance):
   1. Stop the app and workers.
-  2. `pg_restore --clean --if-exists --dbname=$MIGRATION_DATABASE_URL backups/<timestamp>/database.dump`. The `rootnest_content` and runtime roles must already exist on a new server; run `npm run db:setup` against an empty database first.
+  2. `pg_restore --clean --if-exists --dbname=$MIGRATION_DATABASE_URL backups/<timestamp>/database.dump`. The `entrello_content` and runtime roles must already exist on a new server; run `npm run db:setup` against an empty database first.
   3. Upload `media/` back to the private bucket with the same keys.
   4. `npm run beta:check -- --render`, then start the app.
 
@@ -101,5 +101,5 @@ Success before opening the beta wider: at least 80% find a suitable lesson in un
 - [ ] real artwork has replaced the placeholder for every lesson shown
 - [ ] privacy notice completed (operator, purposes, legal bases, providers, retention, rights)
 - [ ] moderators named, with a target of answering reports within two working days
-- [ ] contribution terms (rights pass to Rootnest) reviewed by a lawyer
+- [ ] contribution terms (rights pass to Entrello) reviewed by a lawyer
 - [ ] `AUTH_PUBLIC_REGISTRATION=true` and `SEARCH_INDEXING=true` when the beta opens

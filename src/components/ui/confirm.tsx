@@ -3,7 +3,7 @@ import {useEffect,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {X} from 'lucide-react';
 
-// Rootnest's own "Are you sure?" dialog. Never use window.confirm, alert or prompt: they look like the browser, not Rootnest.
+// Entrello's own "Are you sure?" dialog. Never use window.confirm, alert or prompt: they look like the browser, not Entrello.
 // `await confirmAction({...})` resolves true only when the person chooses the confirm button.
 export type ConfirmOptions={title:string;message?:string;confirmLabel:string;cancelLabel?:string;danger?:boolean};
 export function confirmAction({confirmLabel,danger,...options}:ConfirmOptions):Promise<boolean>{

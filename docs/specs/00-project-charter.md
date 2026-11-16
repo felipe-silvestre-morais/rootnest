@@ -6,7 +6,7 @@ The original roadmap begins at 01. Spec 00 names the project baseline requested 
 
 ## Binding requirements
 
-- Rootnest is an internet web app operated by parents of children aged **3–13**, from MVP onward. Catalogue, paths, personalisation, UX and AI must serve that whole range.
+- Entrello is an internet web app operated by parents of children aged **3–13**, from MVP onward. Catalogue, paths, personalisation, UX and AI must serve that whole range.
 - Lessons are independent educational units reused in ordered learning paths. Classification and sequencing remain separate.
 - Printable lessons contain one or two A4 pages. Parent guidance and answers can be separate. Ages 3–5 include conversation, play and hands-on learning rather than requiring independent reading.
 - Text and illustrations will be AI-assisted, structured, reviewed and rendered into controlled layouts. Generated material is never automatically trusted or published.

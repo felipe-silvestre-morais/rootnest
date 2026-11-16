@@ -20,7 +20,7 @@ async function Landing() {
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Learning starts together", description: "Turn everyday curiosity into moments that matter. Discover reviewed, printable lessons for parents, teachers and curious children aged 3–13.", alternates: { canonical: "/" } };
-// Visitors meet Rootnest; parents with an active plan pick up where they left off.
+// Visitors meet Entrello; parents with an active plan pick up where they left off.
 export default async function HomePage() {
   const parent = await currentParent();
   if (!parent) return <Landing />;

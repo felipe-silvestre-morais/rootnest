@@ -9,7 +9,7 @@ import {confirmAction} from '@/components/ui/confirm';
 import {pathCoverSrc} from '@/features/paths/cover';
 type Cover={assetId:string|null;request:{id:string;status:string;outcome:string}|null};
 const drawing=(cover:Cover)=>!!cover.request&&['queued','running'].includes(cover.request.status);
-// A Rootnest path's cover: upload a picture, make one with AI, or remove it. Changes apply at once, even on a published path.
+// A Entrello path's cover: upload a picture, make one with AI, or remove it. Changes apply at once, even on a published path.
 export function PathCoverEditor({revisionId,initial,canEdit}:{revisionId:string;initial:Cover;canEdit:boolean}){
   const router=useRouter(),file=useRef<HTMLInputElement>(null),[cover,setCover]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[asking,setAsking]=useState(false),[notes,setNotes]=useState('');
   const active=drawing(cover),failed=cover.request&&['failed','blocked','budget_stopped','paused'].includes(cover.request.status);

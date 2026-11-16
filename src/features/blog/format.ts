@@ -16,7 +16,7 @@ export type Block=
 
 const IMAGE=/^!\[([^\]]*)\]\(image:([0-9a-f-]{36})(?:\s+"([^"]*)")?\)$/i;
 const CARD=/^\[\[(lesson|path):([0-9a-f-]{36})\]\]$/i;
-// Links may go to Rootnest pages or to secure (or plain) web addresses and email. Anything else stays as words.
+// Links may go to Entrello pages or to secure (or plain) web addresses and email. Anything else stays as words.
 export function safeHref(href:string){
   const value=href.trim();
   if(/^\/(?!\/)[^\s]*$/.test(value))return value;

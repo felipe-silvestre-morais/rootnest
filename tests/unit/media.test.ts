@@ -38,7 +38,7 @@ describe('safe image storage',()=>{
   });
   it('requires private storage credentials and HTTPS for remote endpoints',()=>{
     expect(()=>readStorageConfig({})).toThrow();
-    expect(()=>readStorageConfig({APP_ENV:'production',S3_BUCKET:'rootnest',S3_ENDPOINT:'http://remote.example'})).toThrow();
-    expect(readStorageConfig({APP_ENV:'development',S3_BUCKET:'rootnest',S3_ENDPOINT:'http://127.0.0.1:8333',S3_ACCESS_KEY_ID:'local',S3_SECRET_ACCESS_KEY:'local-secret'}).forcePathStyle).toBe(true);
+    expect(()=>readStorageConfig({APP_ENV:'production',S3_BUCKET:'entrello',S3_ENDPOINT:'http://remote.example'})).toThrow();
+    expect(readStorageConfig({APP_ENV:'development',S3_BUCKET:'entrello',S3_ENDPOINT:'http://127.0.0.1:8333',S3_ACCESS_KEY_ID:'local',S3_SECRET_ACCESS_KEY:'local-secret'}).forcePathStyle).toBe(true);
   });
 });

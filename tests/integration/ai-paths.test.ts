@@ -15,7 +15,7 @@ import {approveForTest} from './editorial-helpers';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`ai-paths-admin-${randomUUID()}`,parent=`ai-paths-parent-${randomUUID()}`,subject=`ai-paths-${randomUUID().slice(0,8)}`;
 const config=readAiConfig({APP_ENV:'development',AI_PROVIDER:'fake',AI_PILOT_ENABLED:'true',AI_PILOT_MONTHLY_BUDGET_USD:'1000',AI_REQUEST_MAX_USD:'50'});
 const ctx=()=>({pool,store,provider:createFakeProvider(),config});
@@ -176,8 +176,8 @@ describe('AI-first learning paths',()=>{
     await generatePlannedLesson(pool,admin,config,two.id);await runQueuedRequests(ctx(),2);
     path=await getAdminPath(pool,admin,revisionId);const drafts=path.planned.map(item=>item.draftRevisionId as string);
     // A rejected lesson stops Publish until it is generated again or removed.
-    await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'submit'})]);await client.query("UPDATE lesson_revision SET status='pending' WHERE id=$1",[drafts[1]]);
-      await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'reject',reason:'Not right for this path.'})]);await client.query("UPDATE lesson_revision SET status='rejected' WHERE id=$1",[drafts[1]]);});
+    await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('entrello.editorial',$1,true)",[JSON.stringify({action:'submit'})]);await client.query("UPDATE lesson_revision SET status='pending' WHERE id=$1",[drafts[1]]);
+      await client.query("SELECT set_config('entrello.editorial',$1,true)",[JSON.stringify({action:'reject',reason:'Not right for this path.'})]);await client.query("UPDATE lesson_revision SET status='rejected' WHERE id=$1",[drafts[1]]);});
     await expect(publishPath(pool,admin,revisionId)).rejects.toMatchObject({status:409,message:`A reviewer rejected “${two.title}”. Generate it again, or remove it.`});
     expect((await withContentActor(pool,admin,client=>client.query('SELECT status FROM lesson_revision WHERE id=$1',[drafts[0]]))).rows[0].status).toBe('draft');
     await generatePlannedLesson(pool,admin,config,two.id);await runQueuedRequests(ctx(),1);

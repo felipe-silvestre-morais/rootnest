@@ -9,7 +9,7 @@ export async function PUT(request:Request,{params}:Context){try{const actor=awai
 export async function POST(request:Request,{params}:Context){try{const actor=await memberRequest(request,true),body=await documentBody(request),id=validId((await params).id);if(body.action==='duplicate')return Response.json(await duplicatePath(getPool(),actor.id,id),{status:201});
   if(body.action==='publish')return Response.json(await publishPath(getPool(),actor.id,id));
   if(body.action==='stop-waiting'){await stopWaitingPath(getPool(),actor.id,id);return Response.json({updated:true});}await decidePath(getPool(),actor.id,id,body);return Response.json({updated:true});}catch(error){return apiError(error);}}
-// DELETE removes a Rootnest path, and with {lessons:true} its lessons too (read-aloud files included).
+// DELETE removes a Entrello path, and with {lessons:true} its lessons too (read-aloud files included).
 export async function DELETE(request:Request,{params}:Context){try{const actor=await adminRequest(request,true),body=await documentBody(request),store=getObjectStore();
   const {audio,...result}=await deletePath(getPool(),actor.id,validId((await params).id),body.lessons===true);
   for(const key of audio)await store.remove(key).catch(()=>{});

@@ -1,5 +1,5 @@
 {
-  "name": "rootnest",
+  "name": "entrello",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -20,7 +20,7 @@
     "db:down": "docker compose down",
     "obs:up": "docker compose --profile observability up -d --wait",
     "obs:down": "docker compose --profile observability down",
-    "obs:test-rules": "docker compose --profile observability run --rm --no-deps --entrypoint promtool prometheus test rules /etc/prometheus/rules/rootnest.rules.test.yaml",
+    "obs:test-rules": "docker compose --profile observability run --rm --no-deps --entrypoint promtool prometheus test rules /etc/prometheus/rules/entrello.rules.test.yaml",
     "db:check": "node --env-file-if-exists=.env.local --import tsx scripts/check-database.ts",
     "db:setup": "node --env-file-if-exists=.env.local --import tsx scripts/setup-local.ts",
     "db:migrate": "node --env-file-if-exists=.env.local --import tsx scripts/migrate.ts",

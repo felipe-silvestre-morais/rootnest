@@ -45,7 +45,7 @@ export function iconAt(x:number,y:number,size:number):Shape[]{return icon.map(sh
 export const SLIM_HEIGHT=12;
 export function slimWatermark(width:number,site:Address,label=''):Watermark{
   const iconSize=11,brandSize=9.5,size=7.5,baseline=9.5,markX=iconSize+4;
-  const shapes:Shape[]=[...iconAt(0,0.5,iconSize),text('rootnest','brand',brandSize,markX,baseline,BRAND.blue),text('.','brand',brandSize,markX+textWidth('rootnest','brand',brandSize),baseline,BRAND.peach)];
+  const shapes:Shape[]=[...iconAt(0,0.5,iconSize),text('entrello','brand',brandSize,markX,baseline,BRAND.blue),text('.','brand',brandSize,markX+textWidth('entrello','brand',brandSize),baseline,BRAND.peach)];
   const lead='Free printable lessons at ',promoWidth=textWidth(lead+site.address,'body',size),promoX=width-promoWidth;
   shapes.push(text(lead,'body',size,promoX,baseline,BRAND.ink),text(site.address,'body',size,promoX+textWidth(lead,'body',size),baseline,BRAND.blue));
   if(label)shapes.push(text(label,'body',size,(width-textWidth(label,'body',size))/2,baseline,BRAND.muted));
@@ -55,7 +55,7 @@ export function slimWatermark(width:number,site:Address,label=''):Watermark{
 export function watermark(width:number,site:Address,label=''):Watermark{
   const top=8,iconSize=20,markX=iconSize+6,baseline=top+15;
   const shapes:Shape[]=[{d:`M0 0.5H${width}`,stroke:BRAND.line,width:1},...iconAt(0,top,iconSize)];
-  shapes.push(text('rootnest','brand',15,markX,baseline,BRAND.blue),text('.','brand',15,markX+textWidth('rootnest','brand',15),baseline,BRAND.peach));
+  shapes.push(text('entrello','brand',15,markX,baseline,BRAND.blue),text('.','brand',15,markX+textWidth('entrello','brand',15),baseline,BRAND.peach));
   const lead='Free printable lessons at ',size=9.5,promoWidth=textWidth(lead+site.address,'body',size),promoX=width-promoWidth;
   shapes.push(text(lead,'body',size,promoX,top+13.5,BRAND.ink),text(site.address,'body',size,promoX+textWidth(lead,'body',size),top+13.5,BRAND.blue));
   if(label)shapes.push(text(label,'body',8,(width-textWidth(label,'body',8))/2,top+13,BRAND.muted));

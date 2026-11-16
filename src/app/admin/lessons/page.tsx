@@ -29,7 +29,7 @@ export default async function StudioPage({searchParams}:{searchParams:Promise<Re
   const [{items,counts},topics]=await Promise.all([searchStudio(pool,actor.id,query),listTopics(pool,actor.id)]);
   const total=counts[query.state]??0,pages=Math.max(1,Math.ceil(total/studioPageSize));
   const filtered=!!(query.q||query.subject||query.topic||query.age||query.kind||query.made);
-  return <div className="container studio-page studio-shelf"><header className="studio-title"><div><Link className="text-link" href="/admin">← Control centre</Link><h1>The Lesson Studio</h1><p>Every lesson on Rootnest, from first draft to published. Find one, see where it stands, and open it.</p></div><span className="studio-book"><BookOpen size={44} aria-hidden="true"/></span></header>
+  return <div className="container studio-page studio-shelf"><header className="studio-title"><div><Link className="text-link" href="/admin">← Control centre</Link><h1>The Lesson Studio</h1><p>Every lesson on Entrello, from first draft to published. Find one, see where it stands, and open it.</p></div><span className="studio-book"><BookOpen size={44} aria-hidden="true"/></span></header>
     <div className="studio-list-actions studio-shelf-actions"><ButtonLink href="/admin/lessons/new"><Plus size={18} aria-hidden="true"/>Create a lesson</ButtonLink><ButtonLink href="/admin/review" variant="secondary"><ClipboardCheck size={18} aria-hidden="true"/>Review queue</ButtonLink><ButtonLink href="/admin/ai" variant="secondary"><Sparkles size={18} aria-hidden="true"/>AI pilot</ButtonLink></div>
     <nav className="studio-states" aria-label="Lesson states"><ul>{studioStates.map(state=><li key={state}><Link href={href(query,{state:state==='all'?null:state})} aria-current={query.state===state?'page':undefined} className={`state-${state}`}>
       {attention.includes(state)&&(counts[state]??0)>0&&<span className="studio-state-dot" aria-hidden="true"/>}{stateLabels[state]}<span className="studio-state-count">{(counts[state]??0).toLocaleString('en-GB')}</span></Link></li>)}</ul></nav>
@@ -44,7 +44,7 @@ export default async function StudioPage({searchParams}:{searchParams:Promise<Re
 }
 function StudioCard({lesson}:{lesson:StudioLesson}){
   const open=lesson.state==='review'?`/admin/review/${lesson.id}`:`/admin/lessons/${lesson.id}`;
-  const maker=lesson.contributed?'From a parent':lesson.origin==='ai'?'Made with AI':'Rootnest team';
+  const maker=lesson.contributed?'From a parent':lesson.origin==='ai'?'Made with AI':'Entrello team';
   return <li className={`studio-card state-${lesson.state}`}>
     <Link className="studio-card-sheet" href={open} tabIndex={-1} aria-hidden="true">{lesson.image?<img src={lesson.image} alt="" decoding="async"/>:<span className="studio-card-art"><SubjectArt subject={artFor(lesson.subject,lesson.subjectIcon)}/></span>}</Link>
     <span className="studio-card-state">{badgeLabels[lesson.state]}</span>

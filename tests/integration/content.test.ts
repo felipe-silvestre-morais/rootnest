@@ -16,8 +16,8 @@ const admin = `admin-${randomUUID()}`;
 let topic: string;
 
 async function asActor(client: PoolClient, id: string | null) {
-  await client.query("SET LOCAL ROLE rootnest_content");
-  await client.query("SELECT set_config('rootnest.user_id', $1, true)", [id ?? ""]);
+  await client.query("SET LOCAL ROLE entrello_content");
+  await client.query("SELECT set_config('entrello.user_id', $1, true)", [id ?? ""]);
 }
 async function transaction(run: (client: PoolClient) => Promise<void>) {
   const client = await pool.connect();
@@ -47,10 +47,10 @@ async function draft(client: PoolClient, owner = alice, min = 3, max = 5) {
 
 describe("real PostgreSQL ownership and revision rules", () => {
   it("clears actor context on reused runtime connections after success and failure",async()=>{
-    await withContentActor(runtime,alice,async client=>{expect((await client.query("SELECT current_setting('rootnest.user_id') AS actor")).rows[0].actor).toBe(alice);});
+    await withContentActor(runtime,alice,async client=>{expect((await client.query("SELECT current_setting('entrello.user_id') AS actor")).rows[0].actor).toBe(alice);});
     await expect(withContentActor(runtime,bob,async()=>{throw new Error("Abort transaction");})).rejects.toThrow("Abort transaction");
-    const state=(await runtime.query("SELECT current_user AS role,current_setting('rootnest.user_id',true) AS actor")).rows[0];
-    expect(state.role).toBe("rootnest_test_runtime");expect(state.actor || "").toBe("");
+    const state=(await runtime.query("SELECT current_user AS role,current_setting('entrello.user_id',true) AS actor")).rows[0];
+    expect(state.role).toBe("entrello_test_runtime");expect(state.actor || "").toBe("");
   });
   // Admins may use any lesson (migration 0047); publishing the path still needs every lesson published.
   it("lets an admin put another parent's private lesson in a draft path",async()=>{

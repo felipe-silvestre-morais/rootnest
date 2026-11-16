@@ -27,7 +27,7 @@ export default async function PathPage({params}:{params:Promise<{slug:string}>})
   return <>
     <StructuredData data={{'@context':'https://schema.org','@type':'LearningResource',name:path.title,description:path.description||path.goal,url:`${origin}${pathHref(path.title,path.pathId)}`,
       keywords:path.tags.join(', '),learningResourceType:'Learning path',inLanguage:'en-GB',isAccessibleForFree:true,typicalAgeRange:`${path.ageMin}-${path.ageMax}`,timeRequired:isoMinutes(path.minutes),teaches:path.goal,
-      hasPart:path.items.map(item=>({'@type':'LearningResource',name:item.title,timeRequired:isoMinutes(item.minutes)})),publisher:{'@type':'Organization',name:'Rootnest'},
+      hasPart:path.items.map(item=>({'@type':'LearningResource',name:item.title,timeRequired:isoMinutes(item.minutes)})),publisher:{'@type':'Organization',name:'Entrello'},
       ...(community.summary.total&&community.summary.average!=null?{aggregateRating:{'@type':'AggregateRating',ratingValue:community.summary.average,ratingCount:community.summary.total,bestRating:5,worstRating:1}}:{})}}/>
     <PathDetail path={path} community={community} related={related} shared/>
   </>;

@@ -72,7 +72,7 @@ export function AuthForm({mode,next="/account",token,notice}:{mode:Mode;next?:st
       <Button type="submit" disabled={pending}>{pending ? "Please wait…" : signin ? "Sign in" : signup ? "Create my account" : mode==="forgot" ? "Send reset link" : reset ? "Save new password":"Send verification email"}</Button>
     </form>}
     <div className="auth-links">
-      {signin&&<><Link href="/forgot-password">Forgot your password?</Link><Link href="/verify-email">Need a new verification email?</Link><p>New to Rootnest? <Link href="/sign-up">Create a parent account</Link></p></>}
+      {signin&&<><Link href="/forgot-password">Forgot your password?</Link><Link href="/verify-email">Need a new verification email?</Link><p>New to Entrello? <Link href="/sign-up">Create a parent account</Link></p></>}
       {signup&&<><p>Already have an account? <Link href="/sign-in">Sign in</Link></p><Link href="/privacy">How we look after your information</Link></>}
       {(!signin&&!signup)&&<><Link href="/sign-in">Back to sign in</Link>{reset&&<Link href="/forgot-password">Request a new reset link</Link>}</>}
     </div>

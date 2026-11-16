@@ -1,6 +1,6 @@
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rootnest_content') THEN
-    CREATE ROLE rootnest_content NOLOGIN NOSUPERUSER NOBYPASSRLS;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='entrello_content') THEN
+    CREATE ROLE entrello_content NOLOGIN NOSUPERUSER NOBYPASSRLS;
   END IF;
 END $$;
 CREATE TYPE content_status AS ENUM('draft','pending','approved','rejected','withdrawn');
@@ -92,7 +92,7 @@ CREATE TABLE path_item (
 );
 CREATE INDEX path_item_lesson_revision ON path_item(lesson_revision_id);
 
-CREATE FUNCTION app_actor() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('rootnest.user_id',true),'') $$;
+CREATE FUNCTION app_actor() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('entrello.user_id',true),'') $$;
 CREATE FUNCTION app_can_review() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT EXISTS(SELECT FROM app_profile WHERE user_id=app_actor() AND role IN ('moderator','admin'))
 $$;
@@ -179,32 +179,32 @@ CREATE TRIGGER guard_path_item BEFORE INSERT OR UPDATE OR DELETE ON path_item FO
 
 ALTER TABLE subject ENABLE ROW LEVEL SECURITY;
 ALTER TABLE topic ENABLE ROW LEVEL SECURITY;
-CREATE POLICY subject_read ON subject FOR SELECT TO rootnest_content USING(true);
-CREATE POLICY subject_write ON subject FOR ALL TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
-CREATE POLICY topic_read ON topic FOR SELECT TO rootnest_content USING(true);
-CREATE POLICY topic_write ON topic FOR ALL TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+CREATE POLICY subject_read ON subject FOR SELECT TO entrello_content USING(true);
+CREATE POLICY subject_write ON subject FOR ALL TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+CREATE POLICY topic_read ON topic FOR SELECT TO entrello_content USING(true);
+CREATE POLICY topic_write ON topic FOR ALL TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
 ALTER TABLE lesson ENABLE ROW LEVEL SECURITY;
-CREATE POLICY lesson_read ON lesson FOR SELECT TO rootnest_content USING(can_read_lesson(id));
-CREATE POLICY lesson_insert ON lesson FOR INSERT TO rootnest_content WITH CHECK(owner_id=app_actor() OR app_is_admin());
-CREATE POLICY lesson_update ON lesson FOR UPDATE TO rootnest_content USING(owns_lesson(id) OR app_can_review()) WITH CHECK(owner_id=app_actor() OR app_can_review());
-CREATE POLICY lesson_delete ON lesson FOR DELETE TO rootnest_content USING(owns_lesson(id) OR app_is_admin());
+CREATE POLICY lesson_read ON lesson FOR SELECT TO entrello_content USING(can_read_lesson(id));
+CREATE POLICY lesson_insert ON lesson FOR INSERT TO entrello_content WITH CHECK(owner_id=app_actor() OR app_is_admin());
+CREATE POLICY lesson_update ON lesson FOR UPDATE TO entrello_content USING(owns_lesson(id) OR app_can_review()) WITH CHECK(owner_id=app_actor() OR app_can_review());
+CREATE POLICY lesson_delete ON lesson FOR DELETE TO entrello_content USING(owns_lesson(id) OR app_is_admin());
 ALTER TABLE lesson_revision ENABLE ROW LEVEL SECURITY;
-CREATE POLICY lesson_revision_read ON lesson_revision FOR SELECT TO rootnest_content USING(can_read_lesson_revision(id));
-CREATE POLICY lesson_revision_write ON lesson_revision FOR ALL TO rootnest_content USING(owns_lesson(lesson_id) OR app_can_review()) WITH CHECK(owns_lesson(lesson_id) OR app_can_review());
+CREATE POLICY lesson_revision_read ON lesson_revision FOR SELECT TO entrello_content USING(can_read_lesson_revision(id));
+CREATE POLICY lesson_revision_write ON lesson_revision FOR ALL TO entrello_content USING(owns_lesson(lesson_id) OR app_can_review()) WITH CHECK(owns_lesson(lesson_id) OR app_can_review());
 ALTER TABLE lesson_page ENABLE ROW LEVEL SECURITY;
-CREATE POLICY lesson_page_read ON lesson_page FOR SELECT TO rootnest_content USING(can_read_lesson_revision(revision_id));
-CREATE POLICY lesson_page_write ON lesson_page FOR ALL TO rootnest_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
+CREATE POLICY lesson_page_read ON lesson_page FOR SELECT TO entrello_content USING(can_read_lesson_revision(revision_id));
+CREATE POLICY lesson_page_write ON lesson_page FOR ALL TO entrello_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
 ALTER TABLE learning_path ENABLE ROW LEVEL SECURITY;
-CREATE POLICY path_read ON learning_path FOR SELECT TO rootnest_content USING(can_read_path(id));
-CREATE POLICY path_insert ON learning_path FOR INSERT TO rootnest_content WITH CHECK(owner_id=app_actor() OR app_is_admin());
-CREATE POLICY path_update ON learning_path FOR UPDATE TO rootnest_content USING(owns_path(id) OR app_can_review()) WITH CHECK(owner_id=app_actor() OR app_can_review());
-CREATE POLICY path_delete ON learning_path FOR DELETE TO rootnest_content USING(owns_path(id) OR app_is_admin());
+CREATE POLICY path_read ON learning_path FOR SELECT TO entrello_content USING(can_read_path(id));
+CREATE POLICY path_insert ON learning_path FOR INSERT TO entrello_content WITH CHECK(owner_id=app_actor() OR app_is_admin());
+CREATE POLICY path_update ON learning_path FOR UPDATE TO entrello_content USING(owns_path(id) OR app_can_review()) WITH CHECK(owner_id=app_actor() OR app_can_review());
+CREATE POLICY path_delete ON learning_path FOR DELETE TO entrello_content USING(owns_path(id) OR app_is_admin());
 ALTER TABLE path_revision ENABLE ROW LEVEL SECURITY;
-CREATE POLICY path_revision_read ON path_revision FOR SELECT TO rootnest_content USING(can_read_path_revision(id));
-CREATE POLICY path_revision_write ON path_revision FOR ALL TO rootnest_content USING(owns_path(path_id) OR app_can_review()) WITH CHECK(owns_path(path_id) OR app_can_review());
+CREATE POLICY path_revision_read ON path_revision FOR SELECT TO entrello_content USING(can_read_path_revision(id));
+CREATE POLICY path_revision_write ON path_revision FOR ALL TO entrello_content USING(owns_path(path_id) OR app_can_review()) WITH CHECK(owns_path(path_id) OR app_can_review());
 ALTER TABLE path_item ENABLE ROW LEVEL SECURITY;
-CREATE POLICY path_item_read ON path_item FOR SELECT TO rootnest_content USING(can_read_path_revision(path_revision_id));
-CREATE POLICY path_item_write ON path_item FOR ALL TO rootnest_content USING(can_edit_path_revision(path_revision_id)) WITH CHECK(can_edit_path_revision(path_revision_id) AND can_read_lesson_revision(lesson_revision_id));
+CREATE POLICY path_item_read ON path_item FOR SELECT TO entrello_content USING(can_read_path_revision(path_revision_id));
+CREATE POLICY path_item_write ON path_item FOR ALL TO entrello_content USING(can_edit_path_revision(path_revision_id)) WITH CHECK(can_edit_path_revision(path_revision_id) AND can_read_lesson_revision(lesson_revision_id));
 
-GRANT USAGE ON SCHEMA public TO rootnest_content;
-GRANT SELECT,INSERT,UPDATE,DELETE ON subject,topic,lesson,lesson_revision,lesson_page,learning_path,path_revision,path_item TO rootnest_content;
+GRANT USAGE ON SCHEMA public TO entrello_content;
+GRANT SELECT,INSERT,UPDATE,DELETE ON subject,topic,lesson,lesson_revision,lesson_page,learning_path,path_revision,path_item TO entrello_content;

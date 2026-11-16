@@ -1,4 +1,4 @@
-name: Rootnest unit tests
+name: Entrello unit tests
 on:
   pull_request:
   push:

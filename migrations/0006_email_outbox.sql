@@ -17,4 +17,4 @@ CREATE FUNCTION can_reuse_lesson_revision(target uuid) RETURNS boolean LANGUAGE 
   SELECT EXISTS(SELECT FROM lesson_revision WHERE id=target AND (owns_lesson(lesson_id) OR (visibility='public' AND status='approved')))
 $$;
 DROP POLICY path_item_write ON path_item;
-CREATE POLICY path_item_write ON path_item FOR ALL TO rootnest_content USING(can_edit_path_revision(path_revision_id)) WITH CHECK(can_edit_path_revision(path_revision_id) AND can_reuse_lesson_revision(lesson_revision_id));
+CREATE POLICY path_item_write ON path_item FOR ALL TO entrello_content USING(can_edit_path_revision(path_revision_id)) WITH CHECK(can_edit_path_revision(path_revision_id) AND can_reuse_lesson_revision(lesson_revision_id));

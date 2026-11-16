@@ -3,13 +3,13 @@ import type { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createPool } from "./connection";
 
-const globalDb = globalThis as unknown as { rootnestPool?: Pool };
+const globalDb = globalThis as unknown as { entrelloPool?: Pool };
 
 // Lazy by design: building or browsing the foundation never opens a database connection.
 export function getPool() {
-  if (!globalDb.rootnestPool) {
-    globalDb.rootnestPool = createPool();
+  if (!globalDb.entrelloPool) {
+    globalDb.entrelloPool = createPool();
   }
-  return globalDb.rootnestPool;
+  return globalDb.entrelloPool;
 }
 export function getDatabase() { return drizzle(getPool()); }

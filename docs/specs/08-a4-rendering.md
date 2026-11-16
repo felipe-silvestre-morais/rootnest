@@ -1,6 +1,6 @@
 # Spec 08 — A4 rendering, previews and PDF downloads
 
-Implements roadmap 08 at the owner's request of 28 October 2026, with an owner addition: **every rendered preview, page image and PDF carries a Rootnest watermark — the icon and the website address — to promote the product.** PostgreSQL, no Supabase, ages 3–13, complete image pages (Spec 07) and deferred hosting remain fixed.
+Implements roadmap 08 at the owner's request of 28 October 2026, with an owner addition: **every rendered preview, page image and PDF carries a Entrello watermark — the icon and the website address — to promote the product.** PostgreSQL, no Supabase, ages 3–13, complete image pages (Spec 07) and deferred hosting remain fixed.
 
 ## What is rendered
 
@@ -13,11 +13,11 @@ A lesson revision has one or two complete page images. Rendering never composes 
 
 ## Watermark (owner requirement)
 
-Every A4 sheet — PDF pages, PNG page images, previews and the parent guide — has a slim one-line footer in the bottom margin (revised 30 October 2026; a taller band remains on public thumbnails), below the lesson image area, containing the Rootnest icon, the `rootnest.` wordmark and "Free printable lessons at ‹address›". It sits in reserved space outside the image placement box, so it can never cover lesson content. It uses the brand blue and slate ink at moderate weight so it stays legible in greyscale and on low-ink printers. Watermark text is drawn as vector outlines from the bundled DM Sans/Bricolage fonts, identical in PDF and raster output and independent of server-installed fonts.
+Every A4 sheet — PDF pages, PNG page images, previews and the parent guide — has a slim one-line footer in the bottom margin (revised 30 October 2026; a taller band remains on public thumbnails), below the lesson image area, containing the Entrello icon, the `entrello.` wordmark and "Free printable lessons at ‹address›". It sits in reserved space outside the image placement box, so it can never cover lesson content. It uses the brand blue and slate ink at moderate weight so it stays legible in greyscale and on low-ink printers. Watermark text is drawn as vector outlines from the bundled DM Sans/Bricolage fonts, identical in PDF and raster output and independent of server-installed fonts.
 
 Anonymous delivery of a public approved page's thumbnail through `/api/media/{id}/file` is also watermarked (an added footer strip). Owners and editors still see the raw upload in the authoring page slot, because they need the original file to judge it.
 
-The address is `SITE_ADDRESS` when set (a bare host such as `rootnest.app`, validated), otherwise the host of `APP_URL`. The production domain is not yet an owner decision; set `SITE_ADDRESS` before launch.
+The address is `SITE_ADDRESS` when set (a bare host such as `entrello.app`, validated), otherwise the host of `APP_URL`. The production domain is not yet an owner decision; set `SITE_ADDRESS` before launch.
 
 ## Print checks
 

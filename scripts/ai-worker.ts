@@ -7,12 +7,12 @@ import {flushAnalytics} from '../src/server/analytics/track';
 
 // Background worker for the admin AI pilot. Use --watch to keep polling; without it, drain the queue once.
 const config=readAiConfig(),pool=createPool(process.env,8,'ai-worker'),store=createObjectStore();
-const failures=counter('rootnest.worker.loop.failures','{failure}','Worker loop or job failures.');
+const failures=counter('entrello.worker.loop.failures','{failure}','Worker loop or job failures.');
 // The heartbeat: AiWorkerDown fires when this stops moving while the pilot is switched on.
 let lastRun=Date.now()/1000;
-gauge('rootnest.worker.loop.last_run','s',()=>[[lastRun,{worker:'ai'}]],'When the worker last finished a polling loop (Unix seconds).');
-gauge('rootnest.ai.enabled','',()=>[[config.enabled&&!config.problem?1:0]],'1 when the AI pilot is configured and switched on.');
-gauge('rootnest.ai.budget','{USD}',()=>[[config.monthlyBudgetUsd]],'The configured monthly AI budget; alerts compare spend against it.');
+gauge('entrello.worker.loop.last_run','s',()=>[[lastRun,{worker:'ai'}]],'When the worker last finished a polling loop (Unix seconds).');
+gauge('entrello.ai.enabled','',()=>[[config.enabled&&!config.problem?1:0]],'1 when the AI pilot is configured and switched on.');
+gauge('entrello.ai.budget','{USD}',()=>[[config.monthlyBudgetUsd]],'The configured monthly AI budget; alerts compare spend against it.');
 let stopping=false;
 process.on('SIGINT',()=>{stopping=true;});process.on('SIGTERM',()=>{stopping=true;});
 if(config.problem) log.error('ai.config_problem',undefined,{problem:config.problem});

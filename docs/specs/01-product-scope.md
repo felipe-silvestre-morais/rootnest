@@ -28,7 +28,7 @@ Geography and Maths are a provisional initial subject choice, not an age restric
 
 ## Research protocol (pending)
 
-Recruit 9–12 parents with at least three representing each age band, including parents with low confidence online and a mix of home educators and school-supplementing families. Interview about the last real learning activity and current resources before showing Rootnest.
+Recruit 9–12 parents with at least three representing each age band, including parents with low confidence online and a mix of home educators and school-supplementing families. Interview about the last real learning activity and current resources before showing Entrello.
 
 Give each participant an age-relevant reviewed sample and ask them to find a lesson, explain what it teaches, locate preparation and show how they would print it. Observe without coaching; record stumbling points without collecting child identities. Offer two follow-up weeks to report actual use and whether they returned. Ask willingness to pay with a concrete generation allowance only after measuring cost; do not treat hypothetical enthusiasm as a purchase.
 

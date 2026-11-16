@@ -21,9 +21,9 @@ BEGIN
   IF NEW.user_id IS DISTINCT FROM app_actor() OR NEW.status<>'open' OR NEW.subject_id IS NOT NULL OR NEW.decided_at IS NOT NULL OR NEW.decided_by IS NOT NULL OR NEW.decision_note<>'' THEN
    RAISE EXCEPTION 'Suggest subjects only for yourself' USING ERRCODE='42501';
   END IF;
-  IF review_text_flagged(NEW.name||' '||NEW.note) THEN RAISE EXCEPTION 'rootnest:suggestion-text' USING ERRCODE='23514'; END IF;
-  PERFORM pg_advisory_xact_lock(hashtext('rootnest:suggestions:'||NEW.user_id));
-  IF (SELECT count(*) FROM subject_suggestion WHERE user_id=NEW.user_id AND status='open')>=10 THEN RAISE EXCEPTION 'rootnest:suggestion-limit' USING ERRCODE='23514'; END IF;
+  IF review_text_flagged(NEW.name||' '||NEW.note) THEN RAISE EXCEPTION 'entrello:suggestion-text' USING ERRCODE='23514'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('entrello:suggestions:'||NEW.user_id));
+  IF (SELECT count(*) FROM subject_suggestion WHERE user_id=NEW.user_id AND status='open')>=10 THEN RAISE EXCEPTION 'entrello:suggestion-limit' USING ERRCODE='23514'; END IF;
   NEW.created_at=now();RETURN NEW;
  END IF;
  -- Account erasure only unlinks the suggestion; every other change is an administrator's decision.
@@ -39,8 +39,8 @@ BEGIN
 END $$;
 CREATE TRIGGER guard_subject_suggestion BEFORE INSERT OR UPDATE ON subject_suggestion FOR EACH ROW EXECUTE FUNCTION guard_subject_suggestion();
 ALTER TABLE subject_suggestion ENABLE ROW LEVEL SECURITY;
-CREATE POLICY suggestion_read ON subject_suggestion FOR SELECT TO rootnest_content USING(user_id=app_actor() OR app_is_admin());
-CREATE POLICY suggestion_add ON subject_suggestion FOR INSERT TO rootnest_content WITH CHECK(user_id=app_actor());
-CREATE POLICY suggestion_decide ON subject_suggestion FOR UPDATE TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
-CREATE POLICY suggestion_withdraw ON subject_suggestion FOR DELETE TO rootnest_content USING(user_id=app_actor() AND status='open');
-GRANT SELECT,INSERT,UPDATE,DELETE ON subject_suggestion TO rootnest_content;
+CREATE POLICY suggestion_read ON subject_suggestion FOR SELECT TO entrello_content USING(user_id=app_actor() OR app_is_admin());
+CREATE POLICY suggestion_add ON subject_suggestion FOR INSERT TO entrello_content WITH CHECK(user_id=app_actor());
+CREATE POLICY suggestion_decide ON subject_suggestion FOR UPDATE TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+CREATE POLICY suggestion_withdraw ON subject_suggestion FOR DELETE TO entrello_content USING(user_id=app_actor() AND status='open');
+GRANT SELECT,INSERT,UPDATE,DELETE ON subject_suggestion TO entrello_content;

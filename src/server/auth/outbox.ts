@@ -5,12 +5,12 @@ import { createMailer } from "./email";
 import { log } from "../observability/log";
 import { counter, histogram, slowSecondsBuckets } from "../observability/metrics";
 
-const deliveries = counter("rootnest.email.deliveries", "{email}", "Account emails by outcome: sent, retry, failed (gave up), expired.");
-const sendTime = histogram("rootnest.email.send.duration", "s", slowSecondsBuckets, "Time to hand one email to SMTP.");
+const deliveries = counter("entrello.email.deliveries", "{email}", "Account emails by outcome: sent, retry, failed (gave up), expired.");
+const sendTime = histogram("entrello.email.send.duration", "s", slowSecondsBuckets, "Time to hand one email to SMTP.");
 
 type Config=ReturnType<typeof readAuthConfig>;
 type Mail={to:string;subject:string;text:string};
-function key(secret:string){return createHash("sha256").update(`rootnest-email-outbox:${secret}`).digest();}
+function key(secret:string){return createHash("sha256").update(`entrello-email-outbox:${secret}`).digest();}
 function encrypt(mail:Mail,secret:string){
   const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",key(secret),iv);
   const payload=Buffer.concat([cipher.update(JSON.stringify(mail),"utf8"),cipher.final()]);

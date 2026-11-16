@@ -6,7 +6,7 @@ import {boundedText,InvalidBody} from '../auth/request-body';
 import {redirect} from 'next/navigation';
 import {counter,log} from '../observability';
 
-const apiErrors=counter('rootnest.api.errors','{error}','API errors by kind: validation (4xx we expected), conflict, forbidden, unexpected.');
+const apiErrors=counter('entrello.api.errors','{error}','API errors by kind: validation (4xx we expected), conflict, forbidden, unexpected.');
 export async function adminRequest(request:Request,write=false){
   if(write&&!readAuthConfig(process.env).trustedOrigins.includes(request.headers.get('origin')??'')) throw new ContentError('Please use Lesson Studio to make this change.',403);
   const parent=await currentParent(request.headers);
@@ -16,7 +16,7 @@ export async function adminRequest(request:Request,write=false){
 }
 // Moderators and administrators, such as for the blog.
 export async function reviewerRequest(request:Request,write=false){
-  if(write&&!readAuthConfig(process.env).trustedOrigins.includes(request.headers.get('origin')??'')) throw new ContentError('Please use the Rootnest admin area to make this change.',403);
+  if(write&&!readAuthConfig(process.env).trustedOrigins.includes(request.headers.get('origin')??'')) throw new ContentError('Please use the Entrello admin area to make this change.',403);
   const parent=await currentParent(request.headers);
   if(!parent) throw new ContentError('Please sign in first.',401);
   if(parent.role!=='admin'&&parent.role!=='moderator') throw new ContentError('This needs a moderator or administrator account.',403);
@@ -24,7 +24,7 @@ export async function reviewerRequest(request:Request,write=false){
 }
 // Any signed-in account; services and RLS decide what it may do.
 export async function memberRequest(request:Request,write=false){
-  if(write&&!readAuthConfig(process.env).trustedOrigins.includes(request.headers.get('origin')??'')) throw new ContentError('Please use Rootnest to make this change.',403);
+  if(write&&!readAuthConfig(process.env).trustedOrigins.includes(request.headers.get('origin')??'')) throw new ContentError('Please use Entrello to make this change.',403);
   const parent=await currentParent(request.headers);
   if(!parent) throw new ContentError('Please sign in first.',401);
   return parent;

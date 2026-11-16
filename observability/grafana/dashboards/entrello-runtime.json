@@ -1,9 +1,9 @@
 {
-  "uid": "rootnest-runtime",
-  "title": "Rootnest runtime",
+  "uid": "entrello-runtime",
+  "title": "Entrello runtime",
   "description": "CPU, memory and the Node.js event loop of the web app and the workers.",
   "tags": [
-    "rootnest",
+    "entrello",
     "runtime"
   ],
   "timezone": "browser",
@@ -335,7 +335,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "changes(rootnest_process_start_time_seconds[30m])",
+          "expr": "changes(entrello_process_start_time_seconds[30m])",
           "legendFormat": "{{service_name}}",
           "datasource": {
             "type": "prometheus",
@@ -577,10 +577,10 @@
     {
       "type": "dashboards",
       "tags": [
-        "rootnest"
+        "entrello"
       ],
       "asDropdown": true,
-      "title": "Rootnest dashboards",
+      "title": "Entrello dashboards",
       "includeVars": false,
       "keepTime": true
     }

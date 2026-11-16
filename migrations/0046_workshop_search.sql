@@ -72,4 +72,4 @@ BEGIN
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,integer,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,integer,integer) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,integer,integer) TO entrello_content;

@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Lightbulb} from 'lucide-react';
 import {Button} from '../ui/button';
-// Parents suggest a subject; Rootnest administrators decide.
+// Parents suggest a subject; Entrello administrators decide.
 export function SuggestSubjectForm(){
   const router=useRouter(),[name,setName]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
   async function submit(event:React.FormEvent){event.preventDefault();setBusy(true);setError('');setStatus('');

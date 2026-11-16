@@ -26,7 +26,7 @@ test("parent can verify, manage, export, recover and delete their account",async
   await page.getByRole("checkbox",{name:/I am a parent/}).check();
   await page.getByRole("button",{name:"Create my account",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Check your inbox"})).toBeVisible();
-  await page.goto(await inboxLink(request,email,"Confirm your Rootnest email"));
+  await page.goto(await inboxLink(request,email,"Confirm your Entrello email"));
   await expect(page.getByText("Your email is confirmed. You can sign in now.")).toBeVisible();
   await page.getByLabel("Email address",{exact:true}).fill(email);
   await page.getByLabel("Password",{exact:true}).fill(password);
@@ -51,7 +51,7 @@ test("parent can verify, manage, export, recover and delete their account",async
   await page.getByLabel("Email address",{exact:true}).fill(email);
   await page.getByRole("button",{name:"Send reset link"}).click();
   await expect(page.getByText("If an account uses that email, a reset link is on its way.")).toBeVisible();
-  await page.goto(await inboxLink(request,email,"Reset your Rootnest password"));
+  await page.goto(await inboxLink(request,email,"Reset your Entrello password"));
   await page.getByLabel("New password",{exact:true}).fill(newPassword);
   await page.getByRole("button",{name:"Save new password"}).click();
   await expect(page.getByText("Your password is reset. You can sign in now.")).toBeVisible();

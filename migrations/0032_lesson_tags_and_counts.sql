@@ -46,4 +46,4 @@ CREATE FUNCTION lesson_counts(target uuid) RETURNS TABLE(downloads bigint,prints
  WHERE can_read_lesson(target)
 $$;
 REVOKE ALL ON FUNCTION record_lesson_stat(uuid,text),lesson_counts(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION record_lesson_stat(uuid,text),lesson_counts(uuid) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION record_lesson_stat(uuid,text),lesson_counts(uuid) TO entrello_content;

@@ -3,8 +3,8 @@ import { readDatabaseConfig } from "@/config/database";
 
 describe("database configuration boundary", () => {
   it("accepts a local development PostgreSQL connection without TLS", () => {
-    expect(readDatabaseConfig({ DATABASE_URL: "postgresql://parent:secret@localhost:5432/rootnest" })).toEqual({
-      connectionString: "postgresql://parent:secret@localhost:5432/rootnest", ssl: false
+    expect(readDatabaseConfig({ DATABASE_URL: "postgresql://parent:secret@localhost:5432/entrello" })).toEqual({
+      connectionString: "postgresql://parent:secret@localhost:5432/entrello", ssl: false
     });
   });
   it("refuses missing or wrong-protocol URLs without leaking their contents", () => {

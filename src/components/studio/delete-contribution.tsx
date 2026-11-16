@@ -3,8 +3,8 @@ import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {Trash2} from 'lucide-react';
 import {confirmAction} from '@/components/ui/confirm';
-// Only a lesson Rootnest never published can be deleted: by the parent who made it (Spec 20), or by an administrator
-// for Rootnest's own drafts (api="/api/admin/lessons"). after: where to go once deleted; otherwise the page refreshes.
+// Only a lesson Entrello never published can be deleted: by the parent who made it (Spec 20), or by an administrator
+// for Entrello's own drafts (api="/api/admin/lessons"). after: where to go once deleted; otherwise the page refreshes.
 // className: how the control looks, a red text link unless a toolbar gives it button styles.
 export function DeleteContribution({revisionId,title,api='/api/my-lessons',after,label='Delete',className='text-link danger-link'}:{revisionId:string;title:string;api?:string;after?:string;label?:string;className?:string}){
   const router=useRouter(),[busy,setBusy]=useState(false),[error,setError]=useState('');

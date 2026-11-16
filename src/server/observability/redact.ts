@@ -31,7 +31,7 @@ export type SafeError = {
   error_stack?: string;
 };
 
-// Errors whose messages Rootnest wrote itself, so they are safe to keep (these classes set a fixed `name`,
+// Errors whose messages Entrello wrote itself, so they are safe to keep (these classes set a fixed `name`,
 // which survives minification). Anything else, PostgreSQL errors in particular, whose message and detail echo
 // the failing values, keeps only its class and code.
 const ownErrors = new Set(["ContentError", "InvalidBody", "Stop", "VoiceError", "TimeoutError", "AbortError"]);

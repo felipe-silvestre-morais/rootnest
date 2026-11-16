@@ -24,7 +24,7 @@ let meter: Meter | undefined;
 const cache = new Map<string, unknown>();
 function currentMeter() {
   const current = metrics.getMeterProvider();
-  if (current !== provider || !meter) { provider = current; meter = current.getMeter("rootnest"); cache.clear(); }
+  if (current !== provider || !meter) { provider = current; meter = current.getMeter("entrello"); cache.clear(); }
   return meter;
 }
 function instrument<T>(key: string, create: (m: Meter) => T): () => T {

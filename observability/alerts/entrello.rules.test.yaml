@@ -1,31 +1,31 @@
-# promtool test rules for rootnest.rules.yaml: each alert gets a case that fires and a case that stays quiet.
+# promtool test rules for entrello.rules.yaml: each alert gets a case that fires and a case that stays quiet.
 # Run with: npm run obs:test-rules
 rule_files:
-  - rootnest.rules.yaml
+  - entrello.rules.yaml
 evaluation_interval: 1m
 tests:
   # 3% of requests failing at 2 req/s fires the page; 0.5% does not.
   - interval: 1m
     input_series:
-      - series: 'rootnest_http_server_calls_total{service_name="rootnest-web", http_route="/explore", http_status_code="200"}'
+      - series: 'entrello_http_server_calls_total{service_name="entrello-web", http_route="/explore", http_status_code="200"}'
         values: '0+116x20'
-      - series: 'rootnest_http_server_calls_total{service_name="rootnest-web", http_route="/explore", http_status_code="500"}'
+      - series: 'entrello_http_server_calls_total{service_name="entrello-web", http_route="/explore", http_status_code="500"}'
         values: '0+4x20'
-      - series: 'rootnest_http_server_calls_total{service_name="other-app", http_route="/explore", http_status_code="500"}'
+      - series: 'entrello_http_server_calls_total{service_name="other-app", http_route="/explore", http_status_code="500"}'
         values: '0+1000x20'
     alert_rule_test:
       - eval_time: 12m
         alertname: WebErrorRateHigh
         exp_alerts:
-          - exp_labels: {severity: page, service: rootnest-web}
+          - exp_labels: {severity: page, service: entrello-web}
             exp_annotations:
               summary: "More than 2% of requests are failing with server errors."
               runbook_url: "docs/operations/observability.md#weberrorratehigh"
   - interval: 1m
     input_series:
-      - series: 'rootnest_http_server_calls_total{service_name="rootnest-web", http_route="/explore", http_status_code="200"}'
+      - series: 'entrello_http_server_calls_total{service_name="entrello-web", http_route="/explore", http_status_code="200"}'
         values: '0+199x20'
-      - series: 'rootnest_http_server_calls_total{service_name="rootnest-web", http_route="/explore", http_status_code="500"}'
+      - series: 'entrello_http_server_calls_total{service_name="entrello-web", http_route="/explore", http_status_code="500"}'
         values: '0+1x20'
     alert_rule_test:
       - eval_time: 12m
@@ -35,34 +35,34 @@ tests:
   # The web app stops reporting: down after 3 minutes, not before.
   - interval: 1m
     input_series:
-      - series: 'rootnest_process_start_time_seconds{service_name="rootnest-web"}'
+      - series: 'entrello_process_start_time_seconds{service_name="entrello-web"}'
         values: '100 100 100 _ _ _ _ _ _ _ _ _'
     alert_rule_test:
       - eval_time: 3m
-        alertname: RootnestDown
+        alertname: EntrelloDown
         exp_alerts: []
       - eval_time: 11m
-        alertname: RootnestDown
+        alertname: EntrelloDown
         exp_alerts:
-          - exp_labels: {severity: page, service: rootnest-web, service_name: rootnest-web}
+          - exp_labels: {severity: page, service: entrello-web, service_name: entrello-web}
             exp_annotations:
               summary: "The web app has stopped reporting: it is down, or its telemetry is broken."
-              runbook_url: "docs/operations/observability.md#rootnestdown"
+              runbook_url: "docs/operations/observability.md#entrellodown"
 
   # Four restarts in 15 minutes is a crash loop; one is a deploy.
   - interval: 1m
     input_series:
-      - series: 'rootnest_process_start_time_seconds{service_name="rootnest-ai-worker"}'
+      - series: 'entrello_process_start_time_seconds{service_name="entrello-ai-worker"}'
         values: '100 100 200 200 300 300 400 400 500 500'
-      - series: 'rootnest_process_start_time_seconds{service_name="rootnest-web"}'
+      - series: 'entrello_process_start_time_seconds{service_name="entrello-web"}'
         values: '100 100 100 200 200 200 200 200 200 200'
     alert_rule_test:
       - eval_time: 9m
         alertname: CrashLoop
         exp_alerts:
-          - exp_labels: {severity: page, service_name: rootnest-ai-worker}
+          - exp_labels: {severity: page, service_name: entrello-ai-worker}
             exp_annotations:
-              summary: "rootnest-ai-worker restarted more than 3 times in 15 minutes."
+              summary: "entrello-ai-worker restarted more than 3 times in 15 minutes."
               runbook_url: "docs/operations/observability.md#crashloop"
 
   # Readiness: the uptime check sees errors from the app.
@@ -77,7 +77,7 @@ tests:
       - eval_time: 4m
         alertname: ReadinessFailing
         exp_alerts:
-          - exp_labels: {severity: page, service: rootnest-web, http_url: "http://app/api/health/ready"}
+          - exp_labels: {severity: page, service: entrello-web, http_url: "http://app/api/health/ready"}
             exp_annotations:
               summary: "The readiness check is failing (http://app/api/health/ready): the database or storage is unreachable."
               runbook_url: "docs/operations/observability.md#readinessfailing"
@@ -85,7 +85,7 @@ tests:
   # Email worker heartbeat stops updating.
   - interval: 1m
     input_series:
-      - series: 'rootnest_worker_loop_last_run_seconds{service_name="rootnest-email-worker", worker="email"}'
+      - series: 'entrello_worker_loop_last_run_seconds{service_name="entrello-email-worker", worker="email"}'
         values: '0+60x3 180x12'
     alert_rule_test:
       - eval_time: 3m
@@ -94,7 +94,7 @@ tests:
       - eval_time: 9m
         alertname: EmailWorkerDown
         exp_alerts:
-          - exp_labels: {severity: page, service: rootnest-email-worker}
+          - exp_labels: {severity: page, service: entrello-email-worker}
             exp_annotations:
               summary: "The email worker has stopped, so sign-up, verification and password-reset emails are not being sent."
               runbook_url: "docs/operations/observability.md#emailworkerdown"
@@ -102,9 +102,9 @@ tests:
   # The AI worker stopping only matters while the pilot is on.
   - interval: 1m
     input_series:
-      - series: 'rootnest_worker_loop_last_run_seconds{worker="ai"}'
+      - series: 'entrello_worker_loop_last_run_seconds{worker="ai"}'
         values: '0 _ _ _ _ _ _ _ _ _ _ _'
-      - series: 'rootnest_ai_enabled{service_name="rootnest-ai-worker"}'
+      - series: 'entrello_ai_enabled{service_name="entrello-ai-worker"}'
         values: '0 _ _ _ _ _ _ _ _ _ _ _'
     alert_rule_test:
       - eval_time: 11m
@@ -112,15 +112,15 @@ tests:
         exp_alerts: []
   - interval: 1m
     input_series:
-      - series: 'rootnest_worker_loop_last_run_seconds{worker="ai"}'
+      - series: 'entrello_worker_loop_last_run_seconds{worker="ai"}'
         values: '0 _ _ _ _ _ _ _ _ _ _ _'
-      - series: 'rootnest_ai_enabled{service_name="rootnest-ai-worker"}'
+      - series: 'entrello_ai_enabled{service_name="entrello-ai-worker"}'
         values: '1 _ _ _ _ _ _ _ _ _ _ _'
     alert_rule_test:
       - eval_time: 11m
         alertname: AiWorkerDown
         exp_alerts:
-          - exp_labels: {severity: page, service: rootnest-ai-worker, worker: ai}
+          - exp_labels: {severity: page, service: entrello-ai-worker, worker: ai}
             exp_annotations:
               summary: "The AI worker has not finished a polling loop for 5 minutes while the AI pilot is on."
               runbook_url: "docs/operations/observability.md#aiworkerdown"
@@ -128,9 +128,9 @@ tests:
   # A pending email older than 10 minutes.
   - interval: 1m
     input_series:
-      - series: 'rootnest_email_outbox_oldest_age_seconds{status="pending"}'
+      - series: 'entrello_email_outbox_oldest_age_seconds{status="pending"}'
         values: '0+60x20'
-      - series: 'rootnest_email_outbox_oldest_age_seconds{status="failed"}'
+      - series: 'entrello_email_outbox_oldest_age_seconds{status="failed"}'
         values: '5000x20'
     alert_rule_test:
       - eval_time: 9m
@@ -139,7 +139,7 @@ tests:
       - eval_time: 17m
         alertname: EmailOutboxStuck
         exp_alerts:
-          - exp_labels: {severity: page, service: rootnest-email-worker}
+          - exp_labels: {severity: page, service: entrello-email-worker}
             exp_annotations:
               summary: "An account email has waited more than 10 minutes to be sent."
               runbook_url: "docs/operations/observability.md#emailoutboxstuck"
@@ -147,15 +147,15 @@ tests:
   # Budget: 85% used warns, 97% pages too.
   - interval: 1m
     input_series:
-      - series: 'rootnest_ai_spend_month'
+      - series: 'entrello_ai_spend_month'
         values: '21.25x5'
-      - series: 'rootnest_ai_budget'
+      - series: 'entrello_ai_budget'
         values: '25x5'
     alert_rule_test:
       - eval_time: 2m
         alertname: AiBudgetNearlyUsed
         exp_alerts:
-          - exp_labels: {severity: warn, service: rootnest-ai-worker}
+          - exp_labels: {severity: warn, service: entrello-ai-worker}
             exp_annotations:
               summary: "85% of this month's AI budget is used."
               runbook_url: "docs/operations/observability.md#aibudgetnearlyused"
@@ -166,29 +166,29 @@ tests:
   # A full connection pool, per pool.
   - interval: 1m
     input_series:
-      - series: 'rootnest_db_pool_connections{service_name="rootnest-web", pool="main", state="used"}'
+      - series: 'entrello_db_pool_connections{service_name="entrello-web", pool="main", state="used"}'
         values: '8x10'
-      - series: 'rootnest_db_pool_connections{service_name="rootnest-web", pool="main", state="idle"}'
+      - series: 'entrello_db_pool_connections{service_name="entrello-web", pool="main", state="idle"}'
         values: '0x10'
-      - series: 'rootnest_db_pool_max{service_name="rootnest-web", pool="main"}'
+      - series: 'entrello_db_pool_max{service_name="entrello-web", pool="main"}'
         values: '8x10'
-      - series: 'rootnest_db_pool_connections{service_name="rootnest-web", pool="auth", state="used"}'
+      - series: 'entrello_db_pool_connections{service_name="entrello-web", pool="auth", state="used"}'
         values: '1x10'
-      - series: 'rootnest_db_pool_max{service_name="rootnest-web", pool="auth"}'
+      - series: 'entrello_db_pool_max{service_name="entrello-web", pool="auth"}'
         values: '2x10'
     alert_rule_test:
       - eval_time: 7m
         alertname: DbPoolSaturated
         exp_alerts:
-          - exp_labels: {severity: warn, service_name: rootnest-web, pool: main}
+          - exp_labels: {severity: warn, service_name: entrello-web, pool: main}
             exp_annotations:
-              summary: "The main connection pool of rootnest-web is full, so requests wait for a connection."
+              summary: "The main connection pool of entrello-web is full, so requests wait for a connection."
               runbook_url: "docs/operations/observability.md#dbpoolsaturated"
 
   # A scheduled job that last succeeded 3 hours ago (cleanup runs hourly).
   - interval: 10m
     input_series:
-      - series: 'rootnest_job_last_success_seconds{job_name="cleanup-media"}'
+      - series: 'entrello_job_last_success_seconds{job_name="cleanup-media"}'
         values: '0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _'
     alert_rule_test:
       - eval_time: 1h

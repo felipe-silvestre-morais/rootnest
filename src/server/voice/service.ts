@@ -9,7 +9,7 @@ import type {ObjectStore} from '../media/store';
 import {VoiceError,type VoiceProvider} from './provider';
 import {histogram,log,slowSecondsBuckets} from '../observability';
 
-const voiceTime=histogram('rootnest.voice.request.duration','s',slowSecondsBuckets,'Read-aloud provider calls by outcome.');
+const voiceTime=histogram('entrello.voice.request.duration','s',slowSecondsBuckets,'Read-aloud provider calls by outcome.');
 
 export const readAloudCost=(script:string,config:VoiceConfig)=>config.provider==='fake'?0:Math.round(script.length*config.usdPer1kChars/10)/100;
 

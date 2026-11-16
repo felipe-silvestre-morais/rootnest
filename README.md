@@ -1,4 +1,4 @@
-# Rootnest
+# Entrello
 
 A parent-led learning web app for children aged **3–13**. Parents find short, printable lessons, teach them at home, and follow learning paths at their own pace. Every lesson is reviewed by an editor before it is published.
 
@@ -8,7 +8,7 @@ A parent-led learning web app for children aged **3–13**. Parents find short, 
 
 | Home | Explore lessons |
 |---|---|
-| ![Rootnest home page with a search box and lesson and path tabs](docs/screenshots/home.png) | ![Explore showing Geography lesson cards made by Rootnest and by parents](docs/screenshots/explore-lessons.png) |
+| ![Entrello home page with a search box and lesson and path tabs](docs/screenshots/home.png) | ![Explore showing Geography lesson cards made by Entrello and by parents](docs/screenshots/explore-lessons.png) |
 
 | Lesson page | Related lessons and paths |
 |---|---|
@@ -109,7 +109,7 @@ Fonts are bundled locally. Public sample browsing and builds need no database, A
 
 The [Lesson Studio](http://127.0.0.1:3000/admin/lessons) is for administrators. Create and verify an account, then explicitly grant admin with `npm run account:role -- YOUR_EMAIL admin`. Refresh your account and choose **Open Lesson Studio**. Create private lessons with one or two complete image pages. Upload each page directly with source/rights details, replace or swap pages, and preview each page on an A4 sheet. Print checks flag soft resolution, poor fit, low greyscale contrast and mixed duplex orientation. After saving, download the lesson PDF, a separate parent guide PDF and print-resolution page images.
 
-Every preview, page image and PDF carries a Rootnest footer watermark (icon, wordmark and "Free printable lessons at ‹address›") outside the artwork. The address is `SITE_ADDRESS` when set, otherwise `APP_URL`'s host; set the real domain before launch. Renders are stored privately per revision under `renders/` and regenerated when pages, text, the address or the renderer change. See [storage and studio operations](docs/operations/media-and-studio.md). No default admin account is installed.
+Every preview, page image and PDF carries a Entrello footer watermark (icon, wordmark and "Free printable lessons at ‹address›") outside the artwork. The address is `SITE_ADDRESS` when set, otherwise `APP_URL`'s host; set the real domain before launch. Renders are stored privately per revision under `renders/` and regenerated when pages, text, the address or the renderer change. See [storage and studio operations](docs/operations/media-and-studio.md). No default admin account is installed.
 
 ### Run everything with one command (Windows)
 
@@ -119,7 +119,7 @@ After the first setup above, this starts everything: the Docker services, the we
 pwsh -File scripts/start-local.ps1
 ```
 
-It opens a Windows Terminal window with three tabs: **rootnest server**, **rootnest ai worker** and **rootnest email worker**. If one of them stops, it starts again by itself after 5 seconds. Each one writes a log to `logs\server.log`, `logs\ai.log` and `logs\email.log`, so you can see why it stopped. Closing your editor or Claude does not stop them.
+It opens a Windows Terminal window with three tabs: **entrello server**, **entrello ai worker** and **entrello email worker**. If one of them stops, it starts again by itself after 5 seconds. Each one writes a log to `logs\server.log`, `logs\ai.log` and `logs\email.log`, so you can see why it stopped. Closing your editor or Claude does not stop them.
 
 | To | Run |
 |---|---|
@@ -180,7 +180,7 @@ Browse [Learning paths](http://127.0.0.1:3000/paths) from Explore. Admins assemb
 
 ## My paths and My Plan
 
-Any signed-in parent can make a learning path at [My paths](http://127.0.0.1:3000/my-paths) from lessons saved in their library, filtered by the subject they choose, or open a published path and choose **Adapt this path** for an attributed copy. Reorder lessons with the arrows, a step-number menu or drag-and-drop. Saving changes the path in place; a shared path must still qualify for sharing to save. **Share with the community** publishes a path straight away, without editorial approval, when every lesson is published and its text passes comment screening; it then appears in Learning paths as “Shared by a Rootnest parent”. Moderators can stop sharing from a report. [My Plan](http://127.0.0.1:3000/plan) holds optional child profiles (nickname, learning age 3–13 and a card colour, nothing more) and one active plan per child. **Add to my child's plan** on lesson and path pages adds the exact version; removing offers Undo. Only the parent account can see children and plans. Its own paths and lessons are also visible to Rootnest administrators, who can edit them (moderators cannot see private ones). See [Spec 16](docs/specs/16-parent-learning-paths.md) and [Spec 17](docs/specs/17-child-profiles-and-planning.md).
+Any signed-in parent can make a learning path at [My paths](http://127.0.0.1:3000/my-paths) from lessons saved in their library, filtered by the subject they choose, or open a published path and choose **Adapt this path** for an attributed copy. Reorder lessons with the arrows, a step-number menu or drag-and-drop. Saving changes the path in place; a shared path must still qualify for sharing to save. **Share with the community** publishes a path straight away, without editorial approval, when every lesson is published and its text passes comment screening; it then appears in Learning paths as “Shared by a Entrello parent”. Moderators can stop sharing from a report. [My Plan](http://127.0.0.1:3000/plan) holds optional child profiles (nickname, learning age 3–13 and a card colour, nothing more) and one active plan per child. **Add to my child's plan** on lesson and path pages adds the exact version; removing offers Undo. Only the parent account can see children and plans. Its own paths and lessons are also visible to Entrello administrators, who can edit them (moderators cannot see private ones). See [Spec 16](docs/specs/16-parent-learning-paths.md) and [Spec 17](docs/specs/17-child-profiles-and-planning.md).
 
 ## Progress, Continue learning and updates
 
@@ -188,7 +188,7 @@ Any signed-in parent can make a learning path at [My paths](http://127.0.0.1:300
 
 ## Parent lessons and creator names
 
-Parents make their own lessons at [My lessons](http://127.0.0.1:3000/my-lessons), using the Lesson Studio editor without the editorial tools. **Submit for review** asks them to confirm the work is theirs and to agree that rights pass to Rootnest when it is published (draft [terms](http://127.0.0.1:3000/contribution-terms); legal review needed). Editors see these lessons in the review queue as "From a parent" and use the usual checklist. Parents see each decision and its reason on My lessons. Reviewers never see a parent's unsubmitted drafts or uploads. An optional public creator name (Account → Creator name) credits published lessons and shared paths and opens a creator page at `/creators/<name>`; moderators can hide a name with a reason. See [Spec 20](docs/specs/20-community-contributions.md).
+Parents make their own lessons at [My lessons](http://127.0.0.1:3000/my-lessons), using the Lesson Studio editor without the editorial tools. **Submit for review** asks them to confirm the work is theirs and to agree that rights pass to Entrello when it is published (draft [terms](http://127.0.0.1:3000/contribution-terms); legal review needed). Editors see these lessons in the review queue as "From a parent" and use the usual checklist. Parents see each decision and its reason on My lessons. Reviewers never see a parent's unsubmitted drafts or uploads. An optional public creator name (Account → Creator name) credits published lessons and shared paths and opens a creator page at `/creators/<name>`; moderators can hide a name with a reason. See [Spec 20](docs/specs/20-community-contributions.md).
 
 ## Local PostgreSQL
 
@@ -223,8 +223,8 @@ Studio tests additionally exercise actual private S3 upload/read/deletion, two-p
 ## Container packaging
 
 ```powershell
-docker build -t rootnest:local .
-docker run --rm -p 127.0.0.1:3001:3000 --name rootnest-preview rootnest:local
+docker build -t entrello:local .
+docker run --rm -p 127.0.0.1:3001:3000 --name entrello-preview entrello:local
 ```
 
 Open [http://127.0.0.1:3001](http://127.0.0.1:3001). The non-root container contains standalone Next.js output. Supply account/database runtime environment variables through your chosen secret management system. Do not bake secrets into an image.
@@ -258,7 +258,7 @@ The GitHub Actions workflow runs the unit tests on pull requests and pushes to `
 - [Accounts and database operations](docs/operations/accounts-and-database.md)
 - [Hosting decision record](docs/decisions/001-portable-postgres-and-deferred-hosting.md)
 - [Execution record](docs/superpowers/plans/2026-10-28-specs-00-03.md)
-- [Full roadmap](docs/superpowers/specs/2026-10-28-rootnest-product-roadmap.md)
+- [Full roadmap](docs/superpowers/specs/2026-10-28-entrello-product-roadmap.md)
 
 PostgreSQL is fixed and Supabase is excluded. Production hosting is intentionally deferred, with AWS under consideration. Better Auth handles accounts; configurable SMTP plus an encrypted PostgreSQL outbox handles account email. Object storage uses the standard S3 API; local SeaweedFS enables development without selecting cloud hosting, and AWS S3 can use the runtime IAM role. Production bucket/IAM/region and AI-job hosting remain future deployment decisions. Optional lesson audio is post-MVP; no audio player is installed here. The AI pilot calls OpenAI over plain HTTPS only when enabled with a key. PDF and sheet rendering run in the web process with bundled fonts (`assets/render`), so no Chromium or system fonts are needed.
 

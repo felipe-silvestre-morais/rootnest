@@ -6,7 +6,7 @@ CREATE FUNCTION blog_author_name(post uuid) RETURNS text LANGUAGE sql STABLE SEC
   WHERE b.id=post AND (b.status='published' OR app_can_review())
 $$;
 REVOKE ALL ON FUNCTION blog_author_name(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION blog_author_name(uuid) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION blog_author_name(uuid) TO entrello_content;
 
 -- One AI call that drafted a post. Its cost counts towards the AI pilot's monthly budget.
 CREATE TABLE blog_ai_draft (
@@ -29,10 +29,10 @@ CREATE TABLE blog_ai_draft (
 CREATE INDEX blog_ai_draft_month ON blog_ai_draft(provider,created_at);
 CREATE INDEX blog_ai_draft_author ON blog_ai_draft(author_id,created_at);
 ALTER TABLE blog_ai_draft ENABLE ROW LEVEL SECURITY;
-CREATE POLICY blog_ai_draft_add ON blog_ai_draft FOR INSERT TO rootnest_content WITH CHECK((SELECT app_can_review()) AND author_id=app_actor());
-CREATE POLICY blog_ai_draft_read ON blog_ai_draft FOR SELECT TO rootnest_content USING(author_id=app_actor() OR (SELECT app_is_admin()));
-CREATE POLICY blog_ai_draft_settle ON blog_ai_draft FOR UPDATE TO rootnest_content USING(author_id=app_actor() AND (SELECT app_can_review())) WITH CHECK(author_id=app_actor());
-GRANT SELECT,INSERT,UPDATE ON blog_ai_draft TO rootnest_content;
+CREATE POLICY blog_ai_draft_add ON blog_ai_draft FOR INSERT TO entrello_content WITH CHECK((SELECT app_can_review()) AND author_id=app_actor());
+CREATE POLICY blog_ai_draft_read ON blog_ai_draft FOR SELECT TO entrello_content USING(author_id=app_actor() OR (SELECT app_is_admin()));
+CREATE POLICY blog_ai_draft_settle ON blog_ai_draft FOR UPDATE TO entrello_content USING(author_id=app_actor() AND (SELECT app_can_review())) WITH CHECK(author_id=app_actor());
+GRANT SELECT,INSERT,UPDATE ON blog_ai_draft TO entrello_content;
 
 -- This month's AI spend across lessons, paths and blog drafts. Staff need it to stay inside the budget.
 CREATE FUNCTION ai_month_spend(for_provider text) RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -42,11 +42,11 @@ CREATE FUNCTION ai_month_spend(for_provider text) RETURNS numeric LANGUAGE sql S
   END
 $$;
 REVOKE ALL ON FUNCTION ai_month_spend(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION ai_month_spend(text) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION ai_month_spend(text) TO entrello_content;
 
 -- Whether the AI pilot is paused and which text model admins chose, for the blog's AI writer.
 CREATE FUNCTION blog_ai_control() RETURNS TABLE(paused boolean,text_model text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT c.paused,c.text_model FROM ai_pilot_control c WHERE app_can_review()
 $$;
 REVOKE ALL ON FUNCTION blog_ai_control() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION blog_ai_control() TO rootnest_content;
+GRANT EXECUTE ON FUNCTION blog_ai_control() TO entrello_content;

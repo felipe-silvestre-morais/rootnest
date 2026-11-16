@@ -39,12 +39,12 @@ BEGIN
  IF changed THEN
   IF NEW.user_id IS DISTINCT FROM app_actor() THEN RAISE EXCEPTION 'Write only your own review' USING ERRCODE='42501'; END IF;
   IF NEW.lesson_id IS NOT NULL THEN
-   IF owns_lesson(NEW.lesson_id) THEN RAISE EXCEPTION 'rootnest:self-rating' USING ERRCODE='42501'; END IF;
+   IF owns_lesson(NEW.lesson_id) THEN RAISE EXCEPTION 'entrello:self-rating' USING ERRCODE='42501'; END IF;
    IF NOT EXISTS(SELECT FROM lesson_revision WHERE id=NEW.revision_id AND lesson_id=NEW.lesson_id AND status='approved' AND can_read_lesson_revision(id)) THEN
     RAISE EXCEPTION 'Only published lessons can be rated' USING ERRCODE='23514';
    END IF;
   ELSE
-   IF owns_path(NEW.path_id) THEN RAISE EXCEPTION 'rootnest:self-rating' USING ERRCODE='42501'; END IF;
+   IF owns_path(NEW.path_id) THEN RAISE EXCEPTION 'entrello:self-rating' USING ERRCODE='42501'; END IF;
    IF NOT EXISTS(SELECT FROM path_revision WHERE id=NEW.revision_id AND path_id=NEW.path_id AND status='approved' AND can_read_path_revision(id)) THEN
     RAISE EXCEPTION 'Only published paths can be rated' USING ERRCODE='23514';
    END IF;
@@ -67,12 +67,12 @@ END $$;
 CREATE TRIGGER review_guard BEFORE INSERT OR UPDATE ON resource_review FOR EACH ROW EXECUTE FUNCTION guard_review();
 
 ALTER TABLE resource_review ENABLE ROW LEVEL SECURITY;
-CREATE POLICY review_read ON resource_review FOR SELECT TO rootnest_content USING(user_id=app_actor() OR app_can_review() OR
+CREATE POLICY review_read ON resource_review FOR SELECT TO entrello_content USING(user_id=app_actor() OR app_can_review() OR
  (state='visible' AND (lesson_id IS NOT NULL AND can_read_lesson(lesson_id) OR path_id IS NOT NULL AND can_read_path(path_id))));
-CREATE POLICY review_insert ON resource_review FOR INSERT TO rootnest_content WITH CHECK(user_id=app_actor());
-CREATE POLICY review_update ON resource_review FOR UPDATE TO rootnest_content USING(user_id=app_actor() OR app_can_review()) WITH CHECK(user_id=app_actor() OR app_can_review());
-CREATE POLICY review_delete ON resource_review FOR DELETE TO rootnest_content USING(user_id=app_actor());
-GRANT SELECT,INSERT,UPDATE,DELETE ON resource_review TO rootnest_content;
+CREATE POLICY review_insert ON resource_review FOR INSERT TO entrello_content WITH CHECK(user_id=app_actor());
+CREATE POLICY review_update ON resource_review FOR UPDATE TO entrello_content USING(user_id=app_actor() OR app_can_review()) WITH CHECK(user_id=app_actor() OR app_can_review());
+CREATE POLICY review_delete ON resource_review FOR DELETE TO entrello_content USING(user_id=app_actor());
+GRANT SELECT,INSERT,UPDATE,DELETE ON resource_review TO entrello_content;
 
 -- Held stars count; hidden reviews do not. Readable resources only.
 CREATE FUNCTION rating_summary(kind text,target uuid) RETURNS TABLE(average numeric,total integer,stars integer[]) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -82,7 +82,7 @@ CREATE FUNCTION rating_summary(kind text,target uuid) RETURNS TABLE(average nume
   AND (SELECT CASE WHEN kind='lesson' THEN can_read_lesson(target) ELSE can_read_path(target) END)
 $$;
 REVOKE ALL ON FUNCTION rating_summary(text,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION rating_summary(text,uuid) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION rating_summary(text,uuid) TO entrello_content;
 
 CREATE TABLE content_report (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -131,7 +131,7 @@ BEGIN
 END $$;
 CREATE TRIGGER report_guard BEFORE INSERT OR UPDATE ON content_report FOR EACH ROW EXECUTE FUNCTION guard_report();
 ALTER TABLE content_report ENABLE ROW LEVEL SECURITY;
-CREATE POLICY report_read ON content_report FOR SELECT TO rootnest_content USING(reporter_id=app_actor() OR app_can_review());
-CREATE POLICY report_insert ON content_report FOR INSERT TO rootnest_content WITH CHECK(reporter_id=app_actor());
-CREATE POLICY report_decide ON content_report FOR UPDATE TO rootnest_content USING(app_can_review()) WITH CHECK(app_can_review());
-GRANT SELECT,INSERT,UPDATE ON content_report TO rootnest_content;
+CREATE POLICY report_read ON content_report FOR SELECT TO entrello_content USING(reporter_id=app_actor() OR app_can_review());
+CREATE POLICY report_insert ON content_report FOR INSERT TO entrello_content WITH CHECK(reporter_id=app_actor());
+CREATE POLICY report_decide ON content_report FOR UPDATE TO entrello_content USING(app_can_review()) WITH CHECK(app_can_review());
+GRANT SELECT,INSERT,UPDATE ON content_report TO entrello_content;

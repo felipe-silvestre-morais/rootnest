@@ -1,6 +1,6 @@
 # 2. Data model
 
-This page explains Rootnest's main records (subjects, lessons, paths, plans and the rest), how they relate, and the rules the database enforces on them. Table and column names are exactly as in PostgreSQL. The schema is built by the SQL files in `migrations/`, and `src/server/db/schema.ts` mirrors part of it for Drizzle.
+This page explains Entrello's main records (subjects, lessons, paths, plans and the rest), how they relate, and the rules the database enforces on them. Table and column names are exactly as in PostgreSQL. The schema is built by the SQL files in `migrations/`, and `src/server/db/schema.ts` mirrors part of it for Drizzle.
 
 The tables fall into seven areas:
 
@@ -65,7 +65,7 @@ erDiagram
 ```
 
 - **`auth_*`** tables belong to Better Auth: users, password accounts, sessions, verification tokens and rate limits. Their columns use camelCase because Better Auth expects it.
-- **`app_profile.role`** is Rootnest's own role. Everyone starts as a `parent`.
+- **`app_profile.role`** is Entrello's own role. Everyone starts as a `parent`.
   - `moderator` can review lessons and moderate.
   - `admin` can do everything, including Lesson Studio, the AI pilot, subjects and curated paths.
 
@@ -76,7 +76,7 @@ erDiagram
 | Review and publish lessons, moderate | | ✓ | ✓ |
 | Lesson Studio, AI pilot, subjects, curated paths | | | ✓ |
 
-- **Account deletion** erases the user. Their sessions, saves and plan are removed with them (`ON DELETE CASCADE`). Lessons and paths that remain, such as published contributions whose rights passed to Rootnest, keep existing with `owner_id` set to null (`ON DELETE SET NULL`).
+- **Account deletion** erases the user. Their sessions, saves and plan are removed with them (`ON DELETE CASCADE`). Lessons and paths that remain, such as published contributions whose rights passed to Entrello, keep existing with `owner_id` set to null (`ON DELETE SET NULL`).
 
 ## 2.2 Subjects and topics
 
@@ -197,7 +197,7 @@ stateDiagram-v2
 
 Triggers in the database enforce these rules, so the service layer cannot skip them:
 
-- **Allowed moves only.** `guard_editorial_transition` refuses any other change. Each move must carry a note set with `set_config('rootnest.editorial', …)`, holding the action, reason and checklist.
+- **Allowed moves only.** `guard_editorial_transition` refuses any other change. Each move must carry a note set with `set_config('entrello.editorial', …)`, holding the action, reason and checklist.
 - **History.** Every change writes a row to the append-only `editorial_event` table.
 - **Approved means frozen.** Only an admin's marked in-place edit can change an approved lesson, and it is logged in `lesson_change`.
 - **Parent submissions.** A `contributed` lesson needs a `contribution_agreement` (own work, rights transfer, terms version) before it can be approved.
@@ -255,7 +255,7 @@ erDiagram
 |---|---|---|
 | Made by | Admins, in the path workshop, by hand or by AI | Any parent, at My paths, from their library or by adapting a path |
 | Published by | An admin: **Publish** | The parent: **Share with the community**. It skips review, but every lesson must be published and the text must pass comment screening |
-| Shown as | Rootnest path | "Shared by a Rootnest parent" |
+| Shown as | Entrello path | "Shared by a Entrello parent" |
 
 **Rules:**
 
@@ -334,7 +334,7 @@ erDiagram
 | `auth_rate_limit` | Request counters for sign-in, AI requests, renders and similar |
 | `media_deletion` | Durable queue of storage objects to delete |
 | `funnel_daily` | Anonymous daily counts of beta funnel events |
-| `rootnest_migration` | Applied migrations and their checksums |
+| `entrello_migration` | Applied migrations and their checksums |
 | `legacy_page_archive`, `legacy_archive_asset` | Pages kept from the older structured-page format |
 
 ## 2.9 Conventions

@@ -20,7 +20,7 @@ const cover=[{label:'As sent to the image model',text:coverPrompt('[Path cover p
 
 export const promptGroups:{title:string;entries:PromptEntry[]}[]=[
   {title:'Safety',entries:[
-    {kind:'safety',title:'Safety rules',fields:{},help:'Sent first with every AI call: drawing and redrawing pages and covers, writing lesson details and planning paths. Write one rule per line. Rootnest always adds a heading and two lines of its own, so text in a request is treated as content and never as instructions. OpenAI moderation still checks every request and image.',sent:[{label:'As sent, with the fixed heading and lines',text:safetyPrompt(S)}]}]},
+    {kind:'safety',title:'Safety rules',fields:{},help:'Sent first with every AI call: drawing and redrawing pages and covers, writing lesson details and planning paths. Write one rule per line. Entrello always adds a heading and two lines of its own, so text in a request is treated as content and never as instructions. OpenAI moderation still checks every request and image.',sent:[{label:'As sent, with the fixed heading and lines',text:safetyPrompt(S)}]}]},
   {title:'Lesson pages',entries:[
     {kind:'image',title:'Page 1 image prompt',fields:promptFields,help:'Merged with what the creator enters, then sent to draw page 1 (and page 2 when it has no activity).',sent:pageOne},
     {kind:'pageTwo',title:'Page 2 activity prompt',fields:pageTwoFields,help:'Used instead of the page 1 prompt to draw the activity page of a two-page lesson. Page 1 is attached so page 2 matches it.',sent:pageTwo},

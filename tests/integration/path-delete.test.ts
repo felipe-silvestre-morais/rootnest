@@ -17,12 +17,12 @@ beforeAll(async()=>{
   for(const id of [admin,moderator,alice])await owner.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$1,$2,true)',[id,`${id}@example.test`]);
   await owner.query("UPDATE app_profile SET role='admin' WHERE user_id=$1",[admin]);await owner.query("UPDATE app_profile SET role='moderator' WHERE user_id=$1",[moderator]);
   await owner.query('INSERT INTO subject(id,name) VALUES($1,$1)',[subject]);topic=(await owner.query("INSERT INTO topic(subject_id,slug,title) VALUES($1,'shapes','Shapes') RETURNING id",[subject])).rows[0].id;
-  // 0, 1 and 3 are published Rootnest lessons, 2 is a draft and 4 is a parent's published lesson.
+  // 0, 1 and 3 are published Entrello lessons, 2 is a draft and 4 is a parent's published lesson.
   for(let index=0;index<5;index++){
     const lesson=(await owner.query('INSERT INTO lesson(owner_id,primary_topic_id,contributed) VALUES($1,$2,$3) RETURNING id',[index===4?alice:admin,topic,index===4])).rows[0].id;lessonIds.push(lesson);
     const revision=(await owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max,objectives,parent_guidance) VALUES($1,1,$2,3,13,$3,'Explore together') RETURNING id",[lesson,`Shapes ${index}`,JSON.stringify(['Notice shapes'])])).rows[0].id;revisions.push(revision);
     const client=await owner.connect();try{await client.query('BEGIN');await imagePageForTest(client,revision,index===4?alice:admin);await client.query('COMMIT');}finally{client.release();}
-    if(index===4)await owner.query("INSERT INTO contribution_agreement(revision_id,user_id,terms_version,own_work,rights_transfer) VALUES($1,$2,'rootnest-contribution-2026-10',true,true)",[revision,alice]);
+    if(index===4)await owner.query("INSERT INTO contribution_agreement(revision_id,user_id,terms_version,own_work,rights_transfer) VALUES($1,$2,'entrello-contribution-2026-10',true,true)",[revision,alice]);
     if(index!==2)await withContentActor(pool,admin,client=>approveForTest(client,revision));
   }
 });
@@ -34,7 +34,7 @@ afterAll(async()=>{
   await owner.query('DELETE FROM learning_path WHERE id=ANY($1)',[paths]);await owner.query('DELETE FROM lesson WHERE id=ANY($1)',[lessonIds]);
   await owner.query('DELETE FROM auth_user WHERE id=ANY($1)',[[admin,moderator,alice]]);if(topic)await owner.query('DELETE FROM topic WHERE id=$1',[topic]);await owner.query('DELETE FROM subject WHERE id=$1',[subject]);await pool.end();await owner.end();
 });
-describe('deleting a Rootnest path',()=>{
+describe('deleting a Entrello path',()=>{
   it('erases a path that was never published and removes only its own lessons',async()=>{
     const other=await createPath(pool,admin,document([revisions[3]],'Another path'));paths.push(other.pathId);
     const draft=await createPath(pool,admin,document([revisions[0],revisions[3],revisions[4]]));paths.push(draft.pathId);

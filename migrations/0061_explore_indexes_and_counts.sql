@@ -18,4 +18,4 @@ CREATE FUNCTION record_funnel_event(name text,amount integer) RETURNS void LANGU
  ON CONFLICT(day,event) DO UPDATE SET total=funnel_daily.total+EXCLUDED.total
 $$;
 REVOKE ALL ON FUNCTION record_funnel_event(text,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION record_funnel_event(text,integer) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION record_funnel_event(text,integer) TO entrello_content;

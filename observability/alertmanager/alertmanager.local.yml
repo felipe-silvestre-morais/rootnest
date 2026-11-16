@@ -2,7 +2,7 @@
 # run in Grafana Cloud and notify through its contact points (docs/operations/observability.md).
 global:
   smtp_smarthost: mailpit:1025
-  smtp_from: "Rootnest alerts <alerts@rootnest.test>"
+  smtp_from: "Entrello alerts <alerts@entrello.test>"
   smtp_require_tls: false
 route:
   receiver: on-call
@@ -19,11 +19,11 @@ route:
       repeat_interval: 1h
 inhibit_rules:
   # When the site is down, the down alert is enough; its symptoms wait.
-  - source_matchers: [alertname="RootnestDown"]
-    target_matchers: [severity=~"page|warn", alertname!="RootnestDown"]
+  - source_matchers: [alertname="EntrelloDown"]
+    target_matchers: [severity=~"page|warn", alertname!="EntrelloDown"]
 receivers:
   - name: discard
   - name: on-call
     email_configs:
-      - to: ops@rootnest.test
+      - to: ops@entrello.test
         send_resolved: true

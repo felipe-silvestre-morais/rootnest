@@ -31,6 +31,6 @@ CREATE TABLE legacy_page_archive (
  archived_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE legacy_page_archive ENABLE ROW LEVEL SECURITY;
-CREATE POLICY legacy_archive_read ON legacy_page_archive FOR SELECT TO rootnest_content USING(app_can_review() OR EXISTS(SELECT FROM lesson_revision r WHERE r.id=revision_id AND owns_lesson(r.lesson_id)));
-CREATE POLICY legacy_archive_insert ON legacy_page_archive FOR INSERT TO rootnest_content WITH CHECK(app_is_admin() AND can_edit_lesson_revision(revision_id));
-GRANT SELECT,INSERT ON legacy_page_archive TO rootnest_content;
+CREATE POLICY legacy_archive_read ON legacy_page_archive FOR SELECT TO entrello_content USING(app_can_review() OR EXISTS(SELECT FROM lesson_revision r WHERE r.id=revision_id AND owns_lesson(r.lesson_id)));
+CREATE POLICY legacy_archive_insert ON legacy_page_archive FOR INSERT TO entrello_content WITH CHECK(app_is_admin() AND can_edit_lesson_revision(revision_id));
+GRANT SELECT,INSERT ON legacy_page_archive TO entrello_content;

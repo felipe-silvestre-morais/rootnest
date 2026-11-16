@@ -91,7 +91,7 @@ describe('curated paths and private bookmarks',()=>{
     await withContentActor(pool,bob,async client=>{expect((await client.query('SELECT * FROM saved_lesson WHERE user_id=$1',[alice])).rowCount).toBe(0);await expect(client.query('INSERT INTO saved_lesson(user_id,lesson_id,revision_id,title) VALUES($1,$2,$3,$4)',[alice,lessonIds[0],revisions[0],'Forged'])).rejects.toBeDefined();});
   });
   it('retains saved retired versions and exact path dependencies, revoking access after removal',async()=>{
-    await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'unpublish',reason:'Retired for test'})]);await client.query("UPDATE lesson_revision SET visibility='private' WHERE id=$1",[revisions[0]]);});
+    await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('entrello.editorial',$1,true)",[JSON.stringify({action:'unpublish',reason:'Retired for test'})]);await client.query("UPDATE lesson_revision SET visibility='private' WHERE id=$1",[revisions[0]]);});
     expect(await publicPath(pool,pathId)).toBeNull();
     await owner.query('UPDATE lesson SET owner_id=$2 WHERE id=$1',[lessonIds[0],bob]);
     // The editor names each lesson and says why one is not in Explore, even when the picker leaves it out.

@@ -7,11 +7,11 @@ if(process.env.APP_ENV!=="development") throw new Error("Fixtures are developmen
 const url=new URL(process.env.MIGRATION_DATABASE_URL??"");
 if(!["localhost","127.0.0.1"].includes(url.hostname)) throw new Error("Development fixtures require a local database.");
 const pool=createPool({...process.env,DATABASE_URL:url.toString()});
-const id=(name:string)=>{const hash=createHash("sha256").update(`rootnest-development:${name}`).digest("hex");return `${hash.slice(0,8)}-${hash.slice(8,12)}-${hash.slice(12,16)}-${hash.slice(16,20)}-${hash.slice(20,32)}`;};
+const id=(name:string)=>{const hash=createHash("sha256").update(`entrello-development:${name}`).digest("hex");return `${hash.slice(0,8)}-${hash.slice(8,12)}-${hash.slice(12,16)}-${hash.slice(16,20)}-${hash.slice(20,32)}`;};
 const client=await pool.connect();
 try {
   await client.query("BEGIN");
-  await client.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES(\'development-fixtures\',\'Development fixture parent\',\'fixtures@rootnest.test\',false) ON CONFLICT DO NOTHING');
+  await client.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES(\'development-fixtures\',\'Development fixture parent\',\'fixtures@entrello.test\',false) ON CONFLICT DO NOTHING');
   for(const subject of subjects) {
     const slug=subject.toLowerCase();
     await client.query("INSERT INTO subject(id,name,icon) VALUES($1,$2,$1) ON CONFLICT DO NOTHING",[slug,subject]);

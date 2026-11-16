@@ -15,7 +15,7 @@ import {emptyLesson} from '@/features/authoring/document';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`voice-admin-${randomUUID()}`,parent=`voice-parent-${randomUUID()}`;
 const config=readVoiceConfig({APP_ENV:'development',VOICE_PROVIDER:'fake'}),voice=createFakeVoiceProvider();
 let topicId:string,assetId:string;

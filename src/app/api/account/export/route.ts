@@ -33,6 +33,6 @@ export async function GET(request:Request) {
       return {lessons,paths,plan,contributionAgreements,creatorProfile,media,aiRequests,editorialDecisions,pathDecisions,savedLessons,savedPaths,ratings,reports};
     });
     track(getPool(),"account_export",{headers:request.headers,actor:parent.id});
-    return Response.json({exportedAt:new Date().toISOString(),profile:{id:parent.id,name:parent.name,email:parent.email,emailVerified:parent.emailVerified,image:parent.image,role:parent.role,createdAt:parent.createdAt,updatedAt:parent.updatedAt},...content},{headers:{"Cache-Control":"no-store","Content-Disposition":"attachment; filename=rootnest-account.json"}});
+    return Response.json({exportedAt:new Date().toISOString(),profile:{id:parent.id,name:parent.name,email:parent.email,emailVerified:parent.emailVerified,image:parent.image,role:parent.role,createdAt:parent.createdAt,updatedAt:parent.updatedAt},...content},{headers:{"Cache-Control":"no-store","Content-Disposition":"attachment; filename=entrello-account.json"}});
   } catch(error) {log.error("api.operation_failed",error,{area:"account_export"});return Response.json({message:"We couldn't prepare your download. Please try again."},{status:503});}
 }

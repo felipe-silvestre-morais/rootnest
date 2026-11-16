@@ -35,7 +35,7 @@ BEGIN
   IF topic_id IS NOT NULL THEN filters=filters||' AND l.primary_topic_id=$3'; END IF;
   IF age IS NOT NULL THEN filters=filters||' AND r.age_min<=$4 AND r.age_max>=$4'; END IF;
   IF kind IS NOT NULL THEN filters=filters||' AND r.activity_type=$5'; END IF;
-  -- made: ai, team (Rootnest's own) or parent (contributed).
+  -- made: ai, team (Entrello's own) or parent (contributed).
   filters=filters||CASE made WHEN 'ai' THEN ' AND l.origin=''ai''' WHEN 'team' THEN ' AND l.origin<>''ai'' AND NOT l.contributed' WHEN 'parent' THEN ' AND l.contributed' ELSE '' END;
   ordering=CASE sort WHEN 'oldest' THEN 'm.updated_at,m.id' WHEN 'title' THEN 'lower(m.title),m.id' ELSE CASE WHEN q<>'' THEN 'm.rank DESC,' ELSE '' END||'m.updated_at DESC,m.id' END;
   EXECUTE format($sql$
@@ -62,4 +62,4 @@ BEGIN
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION studio_lessons(text,text,text,uuid,integer,text,text,text,integer,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION studio_lessons(text,text,text,uuid,integer,text,text,text,integer,integer) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION studio_lessons(text,text,text,uuid,integer,text,text,text,integer,integer) TO entrello_content;

@@ -19,6 +19,6 @@ CREATE TABLE path_planned_lesson (
 CREATE INDEX path_planned_lesson_path ON path_planned_lesson(path_id,position);
 ALTER TABLE path_planned_lesson ENABLE ROW LEVEL SECURITY;
 -- Reviewers see them so a path with planned lessons is never published; only admins change them.
-CREATE POLICY path_planned_lesson_read ON path_planned_lesson FOR SELECT TO rootnest_content USING(app_can_review());
-CREATE POLICY path_planned_lesson_write ON path_planned_lesson FOR ALL TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
-GRANT SELECT,INSERT,UPDATE,DELETE ON path_planned_lesson TO rootnest_content;
+CREATE POLICY path_planned_lesson_read ON path_planned_lesson FOR SELECT TO entrello_content USING(app_can_review());
+CREATE POLICY path_planned_lesson_write ON path_planned_lesson FOR ALL TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+GRANT SELECT,INSERT,UPDATE,DELETE ON path_planned_lesson TO entrello_content;

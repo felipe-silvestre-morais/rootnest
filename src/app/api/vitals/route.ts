@@ -7,11 +7,11 @@ import {readAuthConfig} from '@/config/auth';
 // template are kept, as histograms. Nothing is stored per visitor, and GPC/DNT browsers are ignored.
 const ms=[50,100,200,300,500,800,1200,1800,2500,4000,6000,10000];
 const histograms:Record<VitalName,ReturnType<typeof histogram>>={
-  LCP:histogram('rootnest.web_vitals.lcp','ms',ms,'Largest Contentful Paint in browsers.'),
-  INP:histogram('rootnest.web_vitals.inp','ms',[16,50,100,200,300,500,800,1200,2000],'Interaction to Next Paint in browsers.'),
-  CLS:histogram('rootnest.web_vitals.cls','',[0.01,0.05,0.1,0.15,0.25,0.4,0.6,1],'Cumulative Layout Shift in browsers.'),
-  TTFB:histogram('rootnest.web_vitals.ttfb','ms',ms,'Time to first byte in browsers.'),
-  FCP:histogram('rootnest.web_vitals.fcp','ms',ms,'First Contentful Paint in browsers.')
+  LCP:histogram('entrello.web_vitals.lcp','ms',ms,'Largest Contentful Paint in browsers.'),
+  INP:histogram('entrello.web_vitals.inp','ms',[16,50,100,200,300,500,800,1200,2000],'Interaction to Next Paint in browsers.'),
+  CLS:histogram('entrello.web_vitals.cls','',[0.01,0.05,0.1,0.15,0.25,0.4,0.6,1],'Cumulative Layout Shift in browsers.'),
+  TTFB:histogram('entrello.web_vitals.ttfb','ms',ms,'Time to first byte in browsers.'),
+  FCP:histogram('entrello.web_vitals.fcp','ms',ms,'First Contentful Paint in browsers.')
 };
 // A simple per-process allowance so a flood of fake reports can't do more than skew a chart briefly.
 let windowStart=0,used=0;

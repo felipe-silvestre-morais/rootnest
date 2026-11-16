@@ -8,4 +8,4 @@ CREATE FUNCTION saved_revision_number(target uuid,resource_kind text) RETURNS in
  END
 $$;
 REVOKE ALL ON FUNCTION saved_revision_number(uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION saved_revision_number(uuid,text) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION saved_revision_number(uuid,text) TO entrello_content;

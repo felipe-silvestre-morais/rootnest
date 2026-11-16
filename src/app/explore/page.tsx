@@ -19,7 +19,7 @@ import { OccasionDecor } from "@/components/occasions/occasion-decor";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const view = parseCatalogueFilters(await searchParams).view, paths = view === "paths";
-  return { title: paths ? "Learning paths" : "Explore", description: paths ? "Lessons in a thoughtful order, from Rootnest editors and parents, for children aged 3–13." : "Printable, parent-led lessons for children aged 3–13, reviewed by Rootnest editors.", alternates: { canonical: view === "all" ? "/explore" : `/explore?view=${view}` } };
+  return { title: paths ? "Learning paths" : "Explore", description: paths ? "Lessons in a thoughtful order, from Entrello editors and parents, for children aged 3–13." : "Printable, parent-led lessons for children aged 3–13, reviewed by Entrello editors.", alternates: { canonical: view === "all" ? "/explore" : `/explore?view=${view}` } };
 }
 export const dynamic = "force-dynamic";
 
@@ -68,7 +68,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         <div className="lesson-grid">{results.lessons.map(lesson => <LessonCard key={lesson.lessonId} lesson={lesson} />)}</div>
         {results.hasMore && <div className="show-more"><Link className="button button-secondary" href={catalogueHref(filters, { page: filters.page + 1 }, "")} scroll={false}>Show more lessons</Link><p className="field-help">Showing {results.lessons.length} of {results.total}.</p></div>}
       </> : nothingPublished && !hasFilters(filters) ?
-        <div className="empty-results"><BookOpen size={30} aria-hidden="true" /><h3>New lessons are on their way</h3><p>Our editors are reviewing the first lessons now. Every lesson is checked before it appears here.</p><Link href="/help" className="text-link">How Rootnest works</Link></div> :
+        <div className="empty-results"><BookOpen size={30} aria-hidden="true" /><h3>New lessons are on their way</h3><p>Our editors are reviewing the first lessons now. Every lesson is checked before it appears here.</p><Link href="/help" className="text-link">How Entrello works</Link></div> :
         <div className="empty-results"><Search size={30} aria-hidden="true" /><h3>No lessons match just yet</h3>
           {results.suggestions.length > 0 ? <><p>These choices have lessons waiting:</p><ul className="suggestion-list">{results.suggestions.map(item => <li key={item.href}><Link href={item.href} className="chip">{item.label} <span className="chip-count">{item.count}</span></Link></li>)}</ul></> : <p>Try a different age, subject or word.</p>}
           <Link href="/explore#lessons" className="text-link">Clear filters</Link></div>}

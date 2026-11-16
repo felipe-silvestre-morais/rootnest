@@ -4,7 +4,7 @@ global:
   scrape_interval: 30s
   evaluation_interval: 30s
 rule_files:
-  - /etc/prometheus/rules/rootnest.rules.yaml
+  - /etc/prometheus/rules/entrello.rules.yaml
 alerting:
   alertmanagers:
     - static_configs:

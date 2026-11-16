@@ -1,4 +1,4 @@
-# Starts everything Rootnest needs locally, in one Windows Terminal window:
+# Starts everything Entrello needs locally, in one Windows Terminal window:
 #   - the Docker services (PostgreSQL, SeaweedFS storage, Mailpit email)
 #   - the web server (npm start, the production build) on http://127.0.0.1:3000
 #   - the AI worker and the email worker
@@ -27,9 +27,9 @@ if(($env:PATHEXT -split ';') -notcontains '.EXE'){
   exit (Start-Process (Join-Path $PSHOME 'pwsh.exe') -ArgumentList $again -NoNewWindow -Wait -PassThru).ExitCode
 }
 $commands=@{server='npm start';ai='npm run ai:worker -- --watch';email='npm run auth:worker'}
-$titles=@{server='rootnest server';ai='rootnest ai worker';email='rootnest email worker'}
+$titles=@{server='entrello server';ai='entrello ai worker';email='entrello email worker'}
 
-function Find-Rootnest{Get-CimInstance Win32_Process -Filter "Name='node.exe'"|Where-Object{$_.CommandLine -match 'standalone[\\/]server\.js|scripts/ai-worker\.ts|scripts/deliver-email\.ts'}}
+function Find-Entrello{Get-CimInstance Win32_Process -Filter "Name='node.exe'"|Where-Object{$_.CommandLine -match 'standalone[\\/]server\.js|scripts/ai-worker\.ts|scripts/deliver-email\.ts'}}
 
 # One tab: run the command, keep a log, and start it again if it stops.
 if($Run){
@@ -53,12 +53,12 @@ if($Run){
 if($Stop){
   # The tabs' restart loops end when their windows close; stop the Node processes too.
   Get-CimInstance Win32_Process -Filter "Name='pwsh.exe'"|Where-Object{$_.CommandLine -match 'start-local\.ps1.*-Run'}|ForEach-Object{Stop-Process -Id $_.ProcessId -Force}
-  Find-Rootnest|ForEach-Object{Stop-Process -Id $_.ProcessId -Force}
-  'Rootnest server and workers stopped. Docker services are still running (npm run db:down stops them).'
+  Find-Entrello|ForEach-Object{Stop-Process -Id $_.ProcessId -Force}
+  'Entrello server and workers stopped. Docker services are still running (npm run db:down stops them).'
   return
 }
 
-if(Find-Rootnest){throw 'Rootnest is already running. Stop it first: pwsh -File scripts/start-local.ps1 -Stop'}
+if(Find-Entrello){throw 'Entrello is already running. Stop it first: pwsh -File scripts/start-local.ps1 -Stop'}
 if(-not (Test-Path '.env.local')){throw 'Missing .env.local. Copy .env.example to .env.local and run npm run db:setup first.'}
 
 'Starting Docker services (PostgreSQL, storage, email)...'
@@ -81,7 +81,7 @@ Start-Process wt.exe -ArgumentList ('-w new '+($tabs -join ' ; '))
 
 'Waiting for http://127.0.0.1:3000 ...'
 foreach($i in 1..30){
-  try{if((Invoke-WebRequest 'http://127.0.0.1:3000/api/health' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200){'Rootnest is up at http://127.0.0.1:3000 (email inbox: http://127.0.0.1:8025). Logs are in logs\.'; if($Observability){'Dashboards: http://127.0.0.1:3001 (Grafana). Alerts arrive in the email inbox.'}; return}}catch{}
+  try{if((Invoke-WebRequest 'http://127.0.0.1:3000/api/health' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200){'Entrello is up at http://127.0.0.1:3000 (email inbox: http://127.0.0.1:8025). Logs are in logs\.'; if($Observability){'Dashboards: http://127.0.0.1:3001 (Grafana). Alerts arrive in the email inbox.'}; return}}catch{}
   Start-Sleep -Seconds 1
 }
-'The server has not answered yet. Check the "rootnest server" tab or logs\server.log.'
+'The server has not answered yet. Check the "entrello server" tab or logs\server.log.'

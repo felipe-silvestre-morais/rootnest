@@ -8,7 +8,7 @@ import {assertReviewer} from '../editorial/service';
 import {currentLessonCards,searchCatalogue,type CatalogueLesson} from '../catalogue/service';
 import {browsePaths,currentPathViews,type PathView} from '../paths/service';
 
-// The Rootnest blog (migration 0066). Moderators and administrators write posts; everyone reads published ones.
+// The Entrello blog (migration 0066). Moderators and administrators write posts; everyone reads published ones.
 // Row security decides who sees drafts; these functions add the checks a person needs a clear message for.
 export const BLOG_PAGE_SIZE=12;
 export type BlogSummary={id:string;title:string;summary:string;category:BlogCategory;coverAssetId:string|null;publishedAt:string|null;minutes:number;hearts:number};

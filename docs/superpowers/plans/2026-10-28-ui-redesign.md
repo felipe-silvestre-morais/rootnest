@@ -1,4 +1,4 @@
-# Rootnest discovery club redesign
+# Entrello discovery club redesign
 
 Owner requested a complete visual and UX revision before continuing any product specs. This supersedes the earlier green notebook direction in Spec 02.
 

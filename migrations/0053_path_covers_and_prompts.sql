@@ -7,7 +7,7 @@ CREATE FUNCTION path_cover_key(target uuid,variant text) RETURNS text LANGUAGE s
  SELECT CASE WHEN variant='original' THEN m.original_key ELSE m.preview_key END FROM path_revision r JOIN media_asset m ON m.id=r.cover_asset_id
  WHERE r.id=target AND m.state='ready' AND can_read_path_revision(r.id)
 $$;
-GRANT EXECUTE ON FUNCTION path_cover_key(uuid,text) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION path_cover_key(uuid,text) TO entrello_content;
 
 -- Covers are kept like lesson pages: cleanup and account erasure leave them alone.
 CREATE OR REPLACE FUNCTION reclaim_abandoned_media() RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -31,7 +31,7 @@ ALTER TABLE generation_attempt DROP CONSTRAINT generation_attempt_stage_check;
 ALTER TABLE generation_attempt ADD CONSTRAINT generation_attempt_stage_check CHECK(stage IN ('input_moderation','plan','plan_moderation','page_image','image_moderation','image_review','lesson_details','details_moderation','path_outline','outline_moderation','page_edit','cover_image'));
 CREATE INDEX generation_request_path_cover ON generation_request((input->>'pathRevisionId')) WHERE kind='path_cover';
 
--- Each prompt an admin can now edit. Null uses Rootnest's default; every request keeps the text it used.
+-- Each prompt an admin can now edit. Null uses Entrello's default; every request keeps the text it used.
 ALTER TABLE ai_pilot_control
  ADD COLUMN upload_template text CHECK(char_length(upload_template)<=4000),
  ADD COLUMN cover_template text CHECK(char_length(cover_template)<=4000),

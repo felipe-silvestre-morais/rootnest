@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readAuthConfig, safeReturnPath } from "@/config/auth";
 
-const local = { APP_ENV: "development", APP_URL: "http://127.0.0.1:3000", BETTER_AUTH_SECRET: "a-local-test-secret-with-at-least-32-characters", SMTP_HOST: "127.0.0.1", SMTP_PORT: "1025", SMTP_FROM: "Rootnest <hello@rootnest.test>" };
+const local = { APP_ENV: "development", APP_URL: "http://127.0.0.1:3000", BETTER_AUTH_SECRET: "a-local-test-secret-with-at-least-32-characters", SMTP_HOST: "127.0.0.1", SMTP_PORT: "1025", SMTP_FROM: "Entrello <hello@entrello.test>" };
 
 describe("parent account configuration", () => {
   it("supports a local SMTP inbox without relaxing deployed transport requirements", () => {
@@ -23,7 +23,7 @@ describe("parent account configuration", () => {
     expect(safeReturnPath("/library")).toBe("/library");
   });
   it("keeps deployed signup closed by default and requires a configured ingress identity",()=>{
-    const deployed={...local,APP_ENV:"production",APP_URL:"https://rootnest.example",SMTP_HOST:"smtp.example",SMTP_USER:"test-user",SMTP_PASSWORD:"test-password"};
+    const deployed={...local,APP_ENV:"production",APP_URL:"https://entrello.example",SMTP_HOST:"smtp.example",SMTP_USER:"test-user",SMTP_PASSWORD:"test-password"};
     expect(()=>readAuthConfig(deployed)).toThrow("Set AUTH_TRUSTED_IP_HEADER");
     const config=readAuthConfig({...deployed,AUTH_TRUSTED_IP_HEADER:"x-real-ip"});
     expect(config.publicRegistration).toBe(false);expect(config.smtp.requireTLS).toBe(true);

@@ -2,7 +2,7 @@
 
 > Update, 4 November 2026: a lesson now has one version, and admins edit approved lessons in place. Rework happens through **Duplicate as a new lesson**, not a new revision. See the note at the top of Spec 19.
 
-Parents can keep one private calendar of lessons and learning paths. Browsing, downloading, saving and making paths never require it. There are no child profiles: Rootnest stores nothing about a child. Migration 0037 removed them, merging every child's plans into one, combining duplicates and keeping all progress.
+Parents can keep one private calendar of lessons and learning paths. Browsing, downloading, saving and making paths never require it. There are no child profiles: Entrello stores nothing about a child. Migration 0037 removed them, merging every child's plans into one, combining duplicates and keeping all progress.
 
 ## What is kept
 

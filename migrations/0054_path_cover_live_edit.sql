@@ -8,7 +8,7 @@ BEGIN
     IF OLD.approved_at IS NOT NULL THEN
       IF TG_TABLE_NAME='lesson_revision' THEN SELECT owner_id INTO parent_owner FROM lesson WHERE id=OLD.lesson_id;
       ELSE SELECT owner_id INTO parent_owner FROM learning_path WHERE id=OLD.path_id; END IF;
-      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('rootnest.erasing_user',true),'')) THEN
+      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('entrello.erasing_user',true),'')) THEN
         RAISE EXCEPTION 'Approved revisions cannot be deleted' USING ERRCODE='23514';
       END IF;
     END IF;

@@ -62,10 +62,10 @@ ALTER TABLE path_revision DISABLE TRIGGER USER;
 UPDATE path_revision r SET updated_at=greatest(r.created_at,r.approved_at,r.sealed_at,(SELECT max(e.created_at) FROM path_event e WHERE e.revision_id=r.id));
 ALTER TABLE path_revision ENABLE TRIGGER USER;
 
--- A path changes in place when the change is marked as a live edit (set_config('rootnest.live_path_edit','on',true)):
+-- A path changes in place when the change is marked as a live edit (set_config('entrello.live_path_edit','on',true)):
 -- an administrator for a curated path, the parent who owns it for their own.
 CREATE FUNCTION live_path_edit(target uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT coalesce(current_setting('rootnest.live_path_edit',true),'')='on' AND CASE WHEN path_is_curated(target) THEN app_is_admin() ELSE owns_path(target) END
+  SELECT coalesce(current_setting('entrello.live_path_edit',true),'')='on' AND CASE WHEN path_is_curated(target) THEN app_is_admin() ELSE owns_path(target) END
 $$;
 CREATE OR REPLACE FUNCTION guard_revision() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE total integer; first_position integer; last_position integer; parent_owner text; sharing boolean;
@@ -76,7 +76,7 @@ BEGIN
     IF OLD.approved_at IS NOT NULL THEN
       IF TG_TABLE_NAME='lesson_revision' THEN SELECT owner_id INTO parent_owner FROM lesson WHERE id=OLD.lesson_id;
       ELSE SELECT owner_id INTO parent_owner FROM learning_path WHERE id=OLD.path_id; END IF;
-      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('rootnest.erasing_user',true),'')) THEN
+      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('entrello.erasing_user',true),'')) THEN
         RAISE EXCEPTION 'Approved revisions cannot be deleted' USING ERRCODE='23514';
       END IF;
     END IF;
@@ -169,11 +169,11 @@ BEGIN
  IF (NEW.status,NEW.visibility) IS NOT DISTINCT FROM (OLD.status,OLD.visibility) THEN RETURN NEW; END IF;
  IF NEW.status='approved' AND NEW.visibility='public' THEN
   IF p.owner_id IS DISTINCT FROM app_actor() OR OLD.status NOT IN ('draft','approved') THEN RAISE EXCEPTION 'Only the parent who made this path can share it' USING ERRCODE='42501'; END IF;
-  IF p.share_blocked_at IS NOT NULL OR p.removed_at IS NOT NULL THEN RAISE EXCEPTION 'rootnest:share-blocked' USING ERRCODE='42501'; END IF;
-  IF path_text_flagged(NEW.id) THEN RAISE EXCEPTION 'rootnest:share-text' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=NEW.id AND (l.status<>'approved' OR l.visibility<>'public')) THEN RAISE EXCEPTION 'rootnest:share-lessons' USING ERRCODE='23514'; END IF;
+  IF p.share_blocked_at IS NOT NULL OR p.removed_at IS NOT NULL THEN RAISE EXCEPTION 'entrello:share-blocked' USING ERRCODE='42501'; END IF;
+  IF path_text_flagged(NEW.id) THEN RAISE EXCEPTION 'entrello:share-text' USING ERRCODE='23514'; END IF;
+  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=NEW.id AND (l.status<>'approved' OR l.visibility<>'public')) THEN RAISE EXCEPTION 'entrello:share-lessons' USING ERRCODE='23514'; END IF;
  ELSIF OLD.status='approved' AND NEW.status='approved' AND NEW.visibility='private' THEN
-  IF p.owner_id IS DISTINCT FROM app_actor() AND NOT app_can_review() AND p.owner_id IS DISTINCT FROM nullif(current_setting('rootnest.erasing_user',true),'') THEN RAISE EXCEPTION 'Only the parent or a moderator can stop sharing' USING ERRCODE='42501'; END IF;
+  IF p.owner_id IS DISTINCT FROM app_actor() AND NOT app_can_review() AND p.owner_id IS DISTINCT FROM nullif(current_setting('entrello.erasing_user',true),'') THEN RAISE EXCEPTION 'Only the parent or a moderator can stop sharing' USING ERRCODE='42501'; END IF;
  ELSIF OLD.status='approved' AND NEW.status='withdrawn' THEN
   IF NOT app_can_review() THEN RAISE EXCEPTION 'Only moderators withdraw a shared path' USING ERRCODE='42501'; END IF;
  ELSE RAISE EXCEPTION 'This path change is not allowed' USING ERRCODE='23514';
@@ -197,16 +197,16 @@ BEGIN
  IF TG_TABLE_NAME='path_revision' THEN target=NEW.id; ELSIF TG_OP='DELETE' THEN target=OLD.path_revision_id; ELSE target=NEW.path_revision_id; END IF;
  SELECT * INTO r FROM path_revision WHERE id=target;
  IF r.id IS NULL OR NOT live_path_edit(r.path_id) THEN RETURN NULL; END IF;
- mark='rootnest.path_checked_'||replace(target::text,'-','_');
+ mark='entrello.path_checked_'||replace(target::text,'-','_');
  IF current_setting(mark,true)='on' THEN RETURN NULL; END IF;
  PERFORM set_config(mark,'on',true);
  IF r.status='approved' THEN
   SELECT count(*) INTO n FROM path_item WHERE path_revision_id=target;
-  IF n NOT BETWEEN 1 AND 30 OR (SELECT min(position)<>1 OR max(position)<>n FROM path_item WHERE path_revision_id=target) THEN RAISE EXCEPTION 'rootnest:path-lessons' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=target AND (l.status<>'approved' OR r.visibility='public' AND l.visibility<>'public')) THEN RAISE EXCEPTION 'rootnest:path-published' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=target AND (l.age_min>r.age_min OR l.age_max<r.age_max)) THEN RAISE EXCEPTION 'rootnest:path-ages' USING ERRCODE='23514'; END IF;
-  IF path_is_curated(r.path_id) AND (btrim(r.goal)='' OR jsonb_array_length(r.tags)=0) THEN RAISE EXCEPTION 'rootnest:path-goal' USING ERRCODE='23514'; END IF;
-  IF NOT path_is_curated(r.path_id) AND r.visibility='public' AND (path_text_flagged(target) OR jsonb_array_length(r.tags)=0) THEN RAISE EXCEPTION 'rootnest:share-text' USING ERRCODE='23514'; END IF;
+  IF n NOT BETWEEN 1 AND 30 OR (SELECT min(position)<>1 OR max(position)<>n FROM path_item WHERE path_revision_id=target) THEN RAISE EXCEPTION 'entrello:path-lessons' USING ERRCODE='23514'; END IF;
+  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=target AND (l.status<>'approved' OR r.visibility='public' AND l.visibility<>'public')) THEN RAISE EXCEPTION 'entrello:path-published' USING ERRCODE='23514'; END IF;
+  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=target AND (l.age_min>r.age_min OR l.age_max<r.age_max)) THEN RAISE EXCEPTION 'entrello:path-ages' USING ERRCODE='23514'; END IF;
+  IF path_is_curated(r.path_id) AND (btrim(r.goal)='' OR jsonb_array_length(r.tags)=0) THEN RAISE EXCEPTION 'entrello:path-goal' USING ERRCODE='23514'; END IF;
+  IF NOT path_is_curated(r.path_id) AND r.visibility='public' AND (path_text_flagged(target) OR jsonb_array_length(r.tags)=0) THEN RAISE EXCEPTION 'entrello:share-text' USING ERRCODE='23514'; END IF;
  END IF;
  PERFORM sync_path_assignments(target);
  RETURN NULL;
@@ -224,6 +224,6 @@ CREATE TABLE path_change (
 );
 CREATE INDEX path_change_path ON path_change(path_id,created_at DESC);
 ALTER TABLE path_change ENABLE ROW LEVEL SECURITY;
-CREATE POLICY path_change_read ON path_change FOR SELECT TO rootnest_content USING(app_can_review());
-CREATE POLICY path_change_add ON path_change FOR INSERT TO rootnest_content WITH CHECK(app_is_admin() AND actor_id=app_actor());
-GRANT SELECT,INSERT ON path_change TO rootnest_content;
+CREATE POLICY path_change_read ON path_change FOR SELECT TO entrello_content USING(app_can_review());
+CREATE POLICY path_change_add ON path_change FOR INSERT TO entrello_content WITH CHECK(app_is_admin() AND actor_id=app_actor());
+GRANT SELECT,INSERT ON path_change TO entrello_content;

@@ -1,5 +1,5 @@
 export const site = {
-  name: "Rootnest",
+  name: "Entrello",
   description: "Thoughtful lessons for curious minds. Parent-led learning for children aged 3–13.",
 } as const;
 
@@ -7,14 +7,14 @@ export const site = {
 export function readSiteAddress(env: Record<string, string | undefined> = process.env) {
   const configured = env.SITE_ADDRESS?.trim().toLowerCase();
   if (configured) {
-    if (!/^(?=.{3,63}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(configured)) throw new Error("SITE_ADDRESS must be a bare host such as rootnest.app.");
+    if (!/^(?=.{3,63}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(configured)) throw new Error("SITE_ADDRESS must be a bare host such as entrello.app.");
     return { address: configured, url: `https://${configured}` };
   }
   try {
     const url = new URL(env.APP_URL ?? "");
     if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) return { address: url.host.replace(/^www\./, ""), url: url.origin };
   } catch { /* Fall through to the brand name; renders never fail on missing address configuration. */ }
-  return { address: "rootnest", url: "" };
+  return { address: "entrello", url: "" };
 }
 
 // Search engines index only a production site that opts in at launch; local and staging never.

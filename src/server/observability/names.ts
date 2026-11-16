@@ -1,4 +1,4 @@
-// Every log event and metric Rootnest emits. Dashboards and alert rules (observability/) refer to these names,
+// Every log event and metric Entrello emits. Dashboards and alert rules (observability/) refer to these names,
 // so add new ones here rather than inventing strings at the call site.
 
 // Each event has one fixed, human-readable message. Details go in typed fields, never in the message.
@@ -41,29 +41,29 @@ export const logEvents = {
 } as const;
 export type LogEvent = keyof typeof logEvents;
 
-// Metric names use OpenTelemetry semantic conventions where one exists, otherwise rootnest.*.
-// Prometheus sees them with dots turned into underscores and a unit suffix (rootnest_ai_requests_total).
+// Metric names use OpenTelemetry semantic conventions where one exists, otherwise entrello.*.
+// Prometheus sees them with dots turned into underscores and a unit suffix (entrello_ai_requests_total).
 export const metricNames = [
   // Database client
-  "rootnest.db.pool.connections", "rootnest.db.pool.max", "rootnest.db.pool.pending",
-  "rootnest.db.pool.wait_time", "rootnest.db.transaction.duration",
+  "entrello.db.pool.connections", "entrello.db.pool.max", "entrello.db.pool.pending",
+  "entrello.db.pool.wait_time", "entrello.db.transaction.duration",
   // Web
-  "rootnest.http.unhandled_errors", "rootnest.api.errors", "rootnest.health.checks", "rootnest.health.check.duration",
-  "rootnest.auth.requests", "rootnest.rate_limit.hits", "rootnest.cache.requests",
-  "rootnest.render.duration", "rootnest.render.inflight", "rootnest.render.limited",
-  "rootnest.storage.operation.duration", "rootnest.voice.request.duration",
-  "rootnest.web_vitals.lcp", "rootnest.web_vitals.inp", "rootnest.web_vitals.cls", "rootnest.web_vitals.ttfb", "rootnest.web_vitals.fcp",
+  "entrello.http.unhandled_errors", "entrello.api.errors", "entrello.health.checks", "entrello.health.check.duration",
+  "entrello.auth.requests", "entrello.rate_limit.hits", "entrello.cache.requests",
+  "entrello.render.duration", "entrello.render.inflight", "entrello.render.limited",
+  "entrello.storage.operation.duration", "entrello.voice.request.duration",
+  "entrello.web_vitals.lcp", "entrello.web_vitals.inp", "entrello.web_vitals.cls", "entrello.web_vitals.ttfb", "entrello.web_vitals.fcp",
   // Workers and jobs
-  "rootnest.worker.loop.last_run", "rootnest.worker.loop.failures",
-  "rootnest.ai.enabled", "rootnest.ai.budget", "rootnest.ai.requests", "rootnest.ai.request.duration", "rootnest.ai.provider.call.duration",
-  "rootnest.ai.provider.cost", "rootnest.ai.tokens", "rootnest.ai.attempts.uncertain",
-  "rootnest.email.deliveries", "rootnest.email.send.duration",
-  "rootnest.job.last_success", "rootnest.job.duration",
+  "entrello.worker.loop.last_run", "entrello.worker.loop.failures",
+  "entrello.ai.enabled", "entrello.ai.budget", "entrello.ai.requests", "entrello.ai.request.duration", "entrello.ai.provider.call.duration",
+  "entrello.ai.provider.cost", "entrello.ai.tokens", "entrello.ai.attempts.uncertain",
+  "entrello.email.deliveries", "entrello.email.send.duration",
+  "entrello.job.last_success", "entrello.job.duration",
   // Process
-  "rootnest.process.start_time",
+  "entrello.process.start_time",
   // Logs and analytics
-  "rootnest.log.records", "rootnest.product.events", "rootnest.analytics.rejected"
+  "entrello.log.records", "entrello.product.events", "entrello.analytics.rejected"
 ] as const;
 export type MetricName = typeof metricNames[number];
 
-export type ServiceName = "rootnest-web" | "rootnest-ai-worker" | "rootnest-email-worker" | `rootnest-job-${string}`;
+export type ServiceName = "entrello-web" | "entrello-ai-worker" | "entrello-email-worker" | `entrello-job-${string}`;

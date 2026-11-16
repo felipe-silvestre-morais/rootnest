@@ -3,10 +3,10 @@ import { createPool } from "../src/server/db/connection";
 import { deliverOutbox } from "../src/server/auth/outbox";
 import { counter, gauge, log } from "../src/server/observability";
 const pool=createPool(process.env,8,"email-worker"),config=readAuthConfig(process.env);
-const failures=counter("rootnest.worker.loop.failures","{failure}","Worker loop or job failures.");
+const failures=counter("entrello.worker.loop.failures","{failure}","Worker loop or job failures.");
 // The heartbeat: EmailWorkerDown fires when this stops moving (sign-up and reset emails depend on the worker).
 let lastRun=Date.now()/1000;
-gauge("rootnest.worker.loop.last_run","s",()=>[[lastRun,{worker:"email"}]],"When the worker last finished a polling loop (Unix seconds).");
+gauge("entrello.worker.loop.last_run","s",()=>[[lastRun,{worker:"email"}]],"When the worker last finished a polling loop (Unix seconds).");
 let stopping=false;
 process.on("SIGINT",()=>{stopping=true;});process.on("SIGTERM",()=>{stopping=true;});
 log.info("worker.started",{worker:"email",watch:process.argv.includes("--watch")});

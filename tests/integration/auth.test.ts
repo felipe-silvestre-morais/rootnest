@@ -21,7 +21,7 @@ let cookie="";
 
 async function request(path:string, body?:Record<string,unknown>, cookies=cookie) {
   return auth.handler(new Request(`${config.baseURL}/api/auth/${path}`,{
-    method:body ? "POST":"GET",headers:{origin:config.baseURL,"content-type":"application/json",cookie:cookies,"x-rootnest-client-ip":testIP},body:body ? JSON.stringify(body):undefined
+    method:body ? "POST":"GET",headers:{origin:config.baseURL,"content-type":"application/json",cookie:cookies,"x-entrello-client-ip":testIP},body:body ? JSON.stringify(body):undefined
   }));
 }
 async function mailLink(subject:string) {
@@ -42,7 +42,7 @@ describe("real parent authentication and captured SMTP",()=>{
     expect(response.status,JSON.stringify(await response.clone().json())).toBe(200);
     expect((await pool.query("SELECT p.role,u.\"emailVerified\" FROM app_profile p JOIN auth_user u ON u.id=p.user_id WHERE email=$1",[email])).rows).toEqual([{role:"parent",emailVerified:false}]);
     expect((await request("sign-in/email",{email,password})).status).toBe(403);
-    const link=await mailLink("Confirm your Rootnest email");
+    const link=await mailLink("Confirm your Entrello email");
     const verified=await auth.handler(new Request(link));
     expect([200,302]).toContain(verified.status);
     const signed=await request("sign-in/email",{email,password});
@@ -58,7 +58,7 @@ describe("real parent authentication and captured SMTP",()=>{
   });
   it("resets the password once and invalidates every old session",async()=>{
     expect((await request("request-password-reset",{email,redirectTo:`${config.baseURL}/reset-password`})).status).toBe(200);
-    const link=await mailLink("Reset your Rootnest password");
+    const link=await mailLink("Reset your Entrello password");
     const redirect=await auth.handler(new Request(link));
     const token=new URL(redirect.headers.get("location")!).searchParams.get("token");
     expect(token).toBeTruthy();
@@ -72,7 +72,7 @@ describe("real parent authentication and captured SMTP",()=>{
   });
   it("rejects an expired reset and generic responses do not expose unknown accounts",async()=>{
     expect((await request("request-password-reset",{email,redirectTo:`${config.baseURL}/reset-password`})).status).toBe(200);
-    const link=await mailLink("Reset your Rootnest password");
+    const link=await mailLink("Reset your Entrello password");
     const redirect=await auth.handler(new Request(link));
     const token=new URL(redirect.headers.get("location")!).searchParams.get("token");
     await owner.query('UPDATE auth_verification SET "expiresAt"=now()-interval \'1 minute\' WHERE value=(SELECT id FROM auth_user WHERE email=$1)',[email]);
@@ -88,7 +88,7 @@ describe("real parent authentication and captured SMTP",()=>{
   });
   it("keeps recovery generic during SMTP failure and retains encrypted retryable mail",async()=>{
     const broken=createParentAuth(pool,{...config,smtp:{...config.smtp,port:1}},enqueuePool);
-    const recovery=(target:string)=>broken.handler(new Request(`${config.baseURL}/api/auth/request-password-reset`,{method:"POST",headers:{origin:config.baseURL,"content-type":"application/json","x-rootnest-client-ip":testIP},body:JSON.stringify({email:target,redirectTo:`${config.baseURL}/reset-password`})}));
+    const recovery=(target:string)=>broken.handler(new Request(`${config.baseURL}/api/auth/request-password-reset`,{method:"POST",headers:{origin:config.baseURL,"content-type":"application/json","x-entrello-client-ip":testIP},body:JSON.stringify({email:target,redirectTo:`${config.baseURL}/reset-password`})}));
     const known=await recovery(email),unknown=await recovery(`unknown-${randomUUID()}@example.test`);
     expect(known.status).toBe(200);expect(unknown.status).toBe(200);
     expect(await known.json()).toEqual(await unknown.json());
@@ -101,7 +101,7 @@ describe("real parent authentication and captured SMTP",()=>{
     const concurrent=createParentAuth(small,config,enqueuePool);
     const emails=Array.from({length:3},()=>`parallel-${randomUUID()}@example.test`);
     try {
-      const responses=await Promise.all(emails.map(target=>concurrent.handler(new Request(`${config.baseURL}/api/auth/sign-up/email`,{method:"POST",headers:{origin:config.baseURL,"content-type":"application/json","x-rootnest-client-ip":testIP},body:JSON.stringify({name:"Concurrent Parent",email:target,password})}))));
+      const responses=await Promise.all(emails.map(target=>concurrent.handler(new Request(`${config.baseURL}/api/auth/sign-up/email`,{method:"POST",headers:{origin:config.baseURL,"content-type":"application/json","x-entrello-client-ip":testIP},body:JSON.stringify({name:"Concurrent Parent",email:target,password})}))));
       expect(responses.map(response=>response.status)).toEqual([200,200,200]);
       const queued=await pool.query("SELECT o.id FROM auth_email_outbox o JOIN auth_user u ON u.id=o.user_id WHERE u.email=ANY($1) AND o.status='pending'",[emails]);
       expect(queued.rowCount).toBe(3);

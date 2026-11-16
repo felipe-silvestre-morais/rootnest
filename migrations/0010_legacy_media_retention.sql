@@ -6,9 +6,9 @@ CREATE TABLE legacy_archive_asset (
 );
 CREATE INDEX legacy_archive_media ON legacy_archive_asset(asset_id);
 ALTER TABLE legacy_archive_asset ENABLE ROW LEVEL SECURITY;
-CREATE POLICY legacy_media_read ON legacy_archive_asset FOR SELECT TO rootnest_content USING(EXISTS(SELECT FROM legacy_page_archive a WHERE a.revision_id=legacy_archive_asset.revision_id));
-CREATE POLICY legacy_media_insert ON legacy_archive_asset FOR INSERT TO rootnest_content WITH CHECK(app_is_admin() AND can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
-GRANT SELECT,INSERT ON legacy_archive_asset TO rootnest_content;
+CREATE POLICY legacy_media_read ON legacy_archive_asset FOR SELECT TO entrello_content USING(EXISTS(SELECT FROM legacy_page_archive a WHERE a.revision_id=legacy_archive_asset.revision_id));
+CREATE POLICY legacy_media_insert ON legacy_archive_asset FOR INSERT TO entrello_content WITH CHECK(app_is_admin() AND can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
+GRANT SELECT,INSERT ON legacy_archive_asset TO entrello_content;
 
 INSERT INTO legacy_archive_asset(revision_id,asset_id)
  SELECT DISTINCT a.revision_id,m.id FROM legacy_page_archive a

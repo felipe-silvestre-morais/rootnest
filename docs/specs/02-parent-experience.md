@@ -4,7 +4,7 @@ Status: redesigned at the owner's request on 28 October 2026. This discovery-clu
 
 ## Direction
 
-Rootnest is a friendly discovery club for parents and their children aged 3–13. Bright blue, peach, yellow and lavender bring a children's learning touch; clear slate text and uncluttered layouts keep it practical for adults. A smiling illustrated book, a curious rocket and simple learning illustrations give the product personality. Avoid formal school-administration styling, dark-green primary chrome and toddler-heavy interfaces.
+Entrello is a friendly discovery club for parents and their children aged 3–13. Bright blue, peach, yellow and lavender bring a children's learning touch; clear slate text and uncluttered layouts keep it practical for adults. A smiling illustrated book, a curious rocket and simple learning illustrations give the product personality. Avoid formal school-administration styling, dark-green primary chrome and toddler-heavy interfaces.
 
 Bundled Bricolage Grotesque headings and DM Sans body text remain; readable labels and large touch targets matter more than decoration. The book-and-spark logo, favicon, navigation, lesson cards, details, empty states and supporting pages use the same system.
 

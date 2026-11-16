@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("visitors learn why Rootnest exists and can start exploring", async ({ page }) => {
+test("visitors learn why Entrello exists and can start exploring", async ({ page }) => {
   await page.goto("/about");
-  await expect(page).toHaveTitle("About us | Rootnest");
+  await expect(page).toHaveTitle("About us | Entrello");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/about$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("We’re here for the time you spend together.");
   const content = page.getByRole("main");

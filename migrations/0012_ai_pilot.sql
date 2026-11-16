@@ -73,13 +73,13 @@ CREATE FUNCTION claim_generation_request() RETURNS TABLE(id uuid,owner_id text) 
   RETURNING g.id,g.owner_id
 $$;
 REVOKE ALL ON FUNCTION claim_generation_request() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION claim_generation_request() TO rootnest_content;
+GRANT EXECUTE ON FUNCTION claim_generation_request() TO entrello_content;
 
 ALTER TABLE generation_request ENABLE ROW LEVEL SECURITY;
-CREATE POLICY generation_request_admin ON generation_request FOR ALL TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+CREATE POLICY generation_request_admin ON generation_request FOR ALL TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
 ALTER TABLE generation_attempt ENABLE ROW LEVEL SECURITY;
-CREATE POLICY generation_attempt_admin ON generation_attempt FOR ALL TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+CREATE POLICY generation_attempt_admin ON generation_attempt FOR ALL TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
 ALTER TABLE ai_pilot_control ENABLE ROW LEVEL SECURITY;
-CREATE POLICY ai_pilot_control_admin ON ai_pilot_control FOR ALL TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
-GRANT SELECT,INSERT,UPDATE ON generation_request,generation_attempt TO rootnest_content;
-GRANT SELECT,UPDATE ON ai_pilot_control TO rootnest_content;
+CREATE POLICY ai_pilot_control_admin ON ai_pilot_control FOR ALL TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+GRANT SELECT,INSERT,UPDATE ON generation_request,generation_attempt TO entrello_content;
+GRANT SELECT,UPDATE ON ai_pilot_control TO entrello_content;

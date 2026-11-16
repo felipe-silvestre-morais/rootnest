@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import {Check,Share2} from 'lucide-react';
 // Phones get the device's share sheet; elsewhere the link is copied, as desktop share dialogs vary widely.
-export function ShareButton({path,title,label='Share this lesson',text='Have a look at this lesson on Rootnest'}:{path:string;title:string;label?:string;text?:string}){
+export function ShareButton({path,title,label='Share this lesson',text='Have a look at this lesson on Entrello'}:{path:string;title:string;label?:string;text?:string}){
   const [copied,setCopied]=useState(false),[failed,setFailed]=useState('');
   async function share(){
     const url=`${location.origin}${path}`;setCopied(false);setFailed('');

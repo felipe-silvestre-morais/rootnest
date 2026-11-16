@@ -18,8 +18,8 @@ const keys = new Map<string, Buffer>();
 function key(purpose: "log" | "analytics") {
   let value = keys.get(purpose);
   if (!value) {
-    const secret = process.env.OBSERVABILITY_ACTOR_SECRET ?? process.env.BETTER_AUTH_SECRET ?? "rootnest-development-only";
-    value = createHmac("sha256", secret).update(`rootnest-${purpose}-actor-v1`).digest();
+    const secret = process.env.OBSERVABILITY_ACTOR_SECRET ?? process.env.BETTER_AUTH_SECRET ?? "entrello-development-only";
+    value = createHmac("sha256", secret).update(`entrello-${purpose}-actor-v1`).digest();
     keys.set(purpose, value);
   }
   return value;
