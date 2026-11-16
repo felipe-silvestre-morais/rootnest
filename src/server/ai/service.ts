@@ -159,7 +159,7 @@ export async function aiActivity(pool:Pool,actor:string):Promise<AiActivityItem[
     await assertAdmin(client);
     const rows=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.revision_id,g.path_revision_id,g.completed_at,(SELECT t.title FROM topic t WHERE t.id::text=g.input->>'topicId') AS topic,
       coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id),(SELECT r.title FROM lesson_revision r WHERE r.id::text=g.input->>'revisionId'),(SELECT r.title FROM path_revision r WHERE r.id::text=g.input->>'pathRevisionId')) AS title
-      FROM generation_request g WHERE g.owner_id=$1 AND (g.status IN ('queued','running') OR g.completed_at>now()-interval '15 minutes') ORDER BY g.created_at DESC LIMIT 10`,[actor])).rows;
+      FROM generation_request g WHERE g.owner_id=$1 AND g.kind<>'read_aloud' AND (g.status IN ('queued','running') OR g.completed_at>now()-interval '15 minutes') ORDER BY g.created_at DESC LIMIT 10`,[actor])).rows;
     return rows.map(row=>{
       const active=['queued','running'].includes(row.status),ok=row.status==='ready_for_review',name=row.title??row.topic??'your lesson';
       const label=row.kind==='path'?`learning path “${name}”`:row.kind==='path_cover'?`cover for “${name}”`:row.kind==='page_edit'?`page ${row.input.page} of “${name}”`:row.kind==='details_refresh'?`details of “${name}”`:`lesson “${name}”`;
@@ -179,21 +179,21 @@ export async function pilotOverview(pool:Pool,actor:string,config:AiConfig){
     await assertAdmin(client);
     const control=(await client.query('SELECT paused FROM ai_pilot_control')).rows[0],prompts=await currentPrompts(client);
     const spend=(await client.query('SELECT ai_month_spend($1)::float AS month',[config.provider])).rows[0];
-    const stats=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE status='ready_for_review')::int AS ready,count(*) FILTER (WHERE status='blocked')::int AS blocked,
+    const stats=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE status='ready_for_review' AND kind<>'read_aloud')::int AS ready,count(*) FILTER (WHERE status='ready_for_review' AND kind='read_aloud')::int AS audio,count(*) FILTER (WHERE status='blocked')::int AS blocked,
       count(*) FILTER (WHERE status IN ('failed','budget_stopped'))::int AS failed,
       avg(total_cost_usd) FILTER (WHERE status='ready_for_review' AND kind='lesson')::float AS avg_cost,
       avg(extract(epoch FROM completed_at-started_at)) FILTER (WHERE status='ready_for_review' AND kind='lesson')::float AS avg_seconds,
       avg(evaluation_rating)::float AS avg_rating,count(*) FILTER (WHERE evaluation_usable)::int AS usable,count(evaluation_rating)::int AS evaluated
       FROM generation_request WHERE provider=$1`,[config.provider])).rows[0];
-    const requests=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.total_cost_usd::float AS cost,g.created_at,g.completed_at,g.revision_id,g.path_revision_id,g.outcome,g.evaluation_rating,g.text_model,g.image_model,g.image_quality,
-      coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id)) AS title,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic
+    const requests=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.total_cost_usd::float AS cost,g.created_at,g.completed_at,g.revision_id,g.path_revision_id,g.outcome,g.evaluation_rating,g.text_model,g.image_model,g.image_quality,g.voice_model,g.voice_name,
+      coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id),(SELECT r.title FROM lesson_revision r WHERE g.kind='read_aloud' AND r.id::text=g.input->>'revisionId')) AS title,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic
       FROM generation_request g ORDER BY g.created_at DESC LIMIT 50`)).rows;
     return {paused:!!control?.paused,prompts,monthSpend:Number(spend.month),stats,requests};
   });
 }
 
 // Filters for the Requests tab. Each is optional; with none, the numbers match the overview.
-export const REQUEST_KINDS={lesson:'New lessons',upload:'From uploaded pages',page_edit:'Page redraws',details_refresh:'Details refreshes',path:'Learning paths',path_cover:'Path covers'} as const;
+export const REQUEST_KINDS={lesson:'New lessons',upload:'From uploaded pages',page_edit:'Page redraws',details_refresh:'Details refreshes',path:'Learning paths',path_cover:'Path covers',read_aloud:'Read-aloud audio'} as const;
 export const REQUEST_STATUSES={ready_for_review:'Draft ready',blocked:'Blocked',failed:'Failed',budget_stopped:'Budget stop',queued:'Queued',running:'Working',paused:'Paused'} as const;
 export type RequestFilters={model?:string;kind?:keyof typeof REQUEST_KINDS;status?:keyof typeof REQUEST_STATUSES;quality?:'low'|'medium'|'high';from?:string;to?:string};
 const day=/^\d{4}-\d{2}-\d{2}$/;
@@ -205,42 +205,43 @@ export function readRequestFilters(query:Record<string,string|string[]|undefined
     quality:quality&&['low','medium','high'].includes(quality)?quality as RequestFilters['quality']:undefined,from:from&&day.test(from)?from:undefined,to:to&&day.test(to)?to:undefined};
 }
 const imageStages="('page_image','page_edit','cover_image')";
-export type ModelRow={model:string;role:'text'|'image';quality:string;requests:number;ready:number;blocked:number;failed:number;avg_rating:number|null;usable:number;evaluated:number;calls:number;avg_cost:number|null;total_cost:number;avg_ms:number|null};
+export type ModelRow={model:string;role:'text'|'image'|'voice';quality:string;requests:number;ready:number;blocked:number;failed:number;avg_rating:number|null;usable:number;evaluated:number;calls:number;avg_cost:number|null;total_cost:number;avg_ms:number|null};
 // The Requests tab: the overview's numbers for the filtered requests, the same split by model, and the requests themselves.
 // Average cost and time are per finished request of the chosen kind (new lessons when no kind is chosen), as on the overview.
 export async function requestAnalytics(pool:Pool,actor:string,config:AiConfig,filters:RequestFilters){
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
     const params:unknown[]=[config.provider],where=['g.provider=$1'],add=(sql:string,value:unknown)=>{params.push(value);where.push(sql.replaceAll('?',`$${params.length}`));};
-    if(filters.model) add('(g.text_model=? OR g.image_model=?)',filters.model);
+    if(filters.model) add('(g.text_model=? OR g.image_model=? OR g.voice_model=?)',filters.model);
     if(filters.kind) add('g.kind=?',filters.kind);
     if(filters.status) add('g.status=?',filters.status);
     if(filters.quality) add('g.image_quality=?',filters.quality);
     if(filters.from) add('g.created_at>=?::date',filters.from);
     if(filters.to) add('g.created_at<?::date+1',filters.to);
     const filtered=`SELECT g.* FROM generation_request g WHERE ${where.join(' AND ')}`,kind=`$${params.length+1}`;
-    const stats=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE status='ready_for_review')::int AS ready,count(*) FILTER (WHERE status='blocked')::int AS blocked,
+    const stats=(await client.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE status='ready_for_review' AND kind<>'read_aloud')::int AS ready,count(*) FILTER (WHERE status='ready_for_review' AND kind='read_aloud')::int AS audio,count(*) FILTER (WHERE status='blocked')::int AS blocked,
       count(*) FILTER (WHERE status IN ('failed','budget_stopped'))::int AS failed,coalesce(sum(total_cost_usd),0)::float AS spend,
       avg(total_cost_usd) FILTER (WHERE status='ready_for_review' AND kind=${kind})::float AS avg_cost,
       avg(extract(epoch FROM completed_at-started_at)) FILTER (WHERE status='ready_for_review' AND kind=${kind})::float AS avg_seconds,
       avg(evaluation_rating)::float AS avg_rating,count(*) FILTER (WHERE evaluation_usable)::int AS usable,count(evaluation_rating)::int AS evaluated
       FROM (${filtered}) g`,[...params,filters.kind??'lesson'])).rows[0];
     const used=(await client.query(`WITH f AS (${filtered}),u AS (SELECT text_model AS model,'text' AS role,'' AS quality,status,evaluation_rating,evaluation_usable FROM f WHERE text_model IS NOT NULL
-        UNION ALL SELECT image_model,'image',coalesce(image_quality,''),status,evaluation_rating,evaluation_usable FROM f WHERE image_model IS NOT NULL)
+        UNION ALL SELECT image_model,'image',coalesce(image_quality,''),status,evaluation_rating,evaluation_usable FROM f WHERE image_model IS NOT NULL
+        UNION ALL SELECT voice_model,'voice',coalesce(voice_name,''),status,evaluation_rating,evaluation_usable FROM f WHERE voice_model IS NOT NULL)
       SELECT model,role,quality,count(*)::int AS requests,count(*) FILTER (WHERE status='ready_for_review')::int AS ready,count(*) FILTER (WHERE status='blocked')::int AS blocked,
         count(*) FILTER (WHERE status IN ('failed','budget_stopped'))::int AS failed,avg(evaluation_rating)::float AS avg_rating,count(*) FILTER (WHERE evaluation_usable)::int AS usable,count(evaluation_rating)::int AS evaluated
       FROM u GROUP BY 1,2,3`,params)).rows;
     // Calls are counted per model from the trace, so a request that used two models adds to both rows.
-    const calls=(await client.query(`WITH f AS (${filtered}) SELECT a.model,CASE WHEN a.stage IN ${imageStages} THEN 'image' ELSE 'text' END AS role,CASE WHEN a.stage IN ${imageStages} THEN coalesce(a.parameters->>'quality','') ELSE '' END AS quality,
+    const calls=(await client.query(`WITH f AS (${filtered}) SELECT a.model,CASE WHEN a.stage IN ${imageStages} THEN 'image' WHEN a.stage='read_aloud' THEN 'voice' ELSE 'text' END AS role,CASE WHEN a.stage IN ${imageStages} THEN coalesce(a.parameters->>'quality','') WHEN a.stage='read_aloud' THEN coalesce(a.parameters->>'voice','') ELSE '' END AS quality,
         count(*)::int AS calls,coalesce(sum(coalesce(a.cost_usd,a.estimated_usd)),0)::float AS total_cost,avg(coalesce(a.cost_usd,a.estimated_usd))::float AS avg_cost,avg(a.latency_ms)::float AS avg_ms
       FROM generation_attempt a JOIN f ON f.id=a.request_id WHERE a.status='succeeded' AND a.stage NOT LIKE '%moderation' GROUP BY 1,2,3`,params)).rows;
     const key=(row:{model:string;role:string;quality:string})=>`${row.role}|${row.model}|${row.quality}`,byKey=new Map(calls.map(row=>[key(row),row]));
     const byModel:ModelRow[]=used.map(row=>{const c=byKey.get(key(row));return {...row,calls:c?.calls??0,avg_cost:c?.avg_cost??null,total_cost:c?.total_cost??0,avg_ms:c?.avg_ms??null};})
       .sort((a,b)=>b.role.localeCompare(a.role)||b.requests-a.requests||a.model.localeCompare(b.model));
-    const requests=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.total_cost_usd::float AS cost,g.created_at,g.completed_at,g.revision_id,g.path_revision_id,g.outcome,g.evaluation_rating,g.text_model,g.image_model,g.image_quality,
-      coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id)) AS title,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic
+    const requests=(await client.query(`SELECT g.id,g.kind,g.status,g.input,g.total_cost_usd::float AS cost,g.created_at,g.completed_at,g.revision_id,g.path_revision_id,g.outcome,g.evaluation_rating,g.text_model,g.image_model,g.image_quality,g.voice_model,g.voice_name,
+      coalesce((SELECT r.title FROM lesson_revision r WHERE r.id=g.revision_id),(SELECT r.title FROM path_revision r WHERE r.id=g.path_revision_id),(SELECT r.title FROM lesson_revision r WHERE g.kind='read_aloud' AND r.id::text=g.input->>'revisionId')) AS title,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic
       FROM (${filtered}) g ORDER BY g.created_at DESC LIMIT 50`,params)).rows;
-    const models=(await client.query('SELECT DISTINCT model FROM (SELECT text_model AS model FROM generation_request UNION SELECT image_model FROM generation_request) m WHERE model IS NOT NULL ORDER BY model')).rows.map(row=>row.model as string);
+    const models=(await client.query('SELECT DISTINCT model FROM (SELECT text_model AS model FROM generation_request UNION SELECT image_model FROM generation_request UNION SELECT voice_model FROM generation_request) m WHERE model IS NOT NULL ORDER BY model')).rows.map(row=>row.model as string);
     return {stats,byModel,requests,models};
   });
 }
@@ -249,7 +250,8 @@ export async function getGenerationRequest(pool:Pool,actor:string,id:string){
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
     const request=(await client.query(`SELECT g.*,g.total_cost_usd::float AS cost,(SELECT t.title FROM topic t WHERE t.id=(g.input->>'topicId')::uuid) AS topic,
-      (SELECT s.name FROM topic t JOIN subject s ON s.id=t.subject_id WHERE t.id=(g.input->>'topicId')::uuid) AS subject
+      (SELECT s.name FROM topic t JOIN subject s ON s.id=t.subject_id WHERE t.id=(g.input->>'topicId')::uuid) AS subject,
+      (SELECT r.title FROM lesson_revision r WHERE g.kind='read_aloud' AND r.id::text=g.input->>'revisionId') AS lesson_title
       FROM generation_request g WHERE g.id=$1`,[id])).rows[0];
     if(!request) throw new ContentError('This AI request could not be found.',404);
     const attempts=(await client.query(`SELECT id,stage,page_number,iteration,try_number,provider,model,prompt_version,system_prompt,user_prompt,parameters,response,asset_id,provider_request_id,
@@ -275,6 +277,7 @@ export async function evaluateGenerationRequest(pool:Pool,actor:string,id:string
 export async function resumeGenerationRequest(pool:Pool,actor:string,id:string){
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
+    if((await client.query("SELECT FROM generation_request WHERE id=$1 AND kind='read_aloud'",[id])).rowCount) throw new ContentError('Read-aloud audio cannot be resumed. Generate it again in Lesson Studio.',409);
     const result=await client.query("UPDATE generation_request SET status='queued',outcome='',completed_at=null WHERE id=$1 AND status IN ('failed','budget_stopped','paused')",[id]);
     if(!result.rowCount) throw new ContentError('Only failed, paused or budget-stopped requests can be resumed.',409);
   });
@@ -296,8 +299,8 @@ export async function exportPilotCsv(pool:Pool,actor:string,kind:'requests'|'att
   return withContentActor(pool,actor,async client=>{
     await assertAdmin(client);
     if(kind==='requests'){
-      const columns=['id','kind','status','provider','text_model','image_model','image_quality','prompt_version','subject','topic','age_min','age_max','page_count','lesson_count','activity_style','goal','notes','total_cost_usd','duration_seconds','attempt_count','page_regenerations','first_pass_reviews','revision_id','path_revision_id','outcome','evaluation_rating','evaluation_usable','evaluation_notes','created_at','completed_at'];
-      const rows=(await client.query(`SELECT g.id,g.kind,g.status,g.provider,g.text_model,g.image_model,g.image_quality,g.prompt_version,s.name AS subject,t.title AS topic,g.input->>'ageMin' AS age_min,g.input->>'ageMax' AS age_max,g.input->>'pageCount' AS page_count,g.input->>'lessonCount' AS lesson_count,
+      const columns=['id','kind','status','provider','text_model','image_model','image_quality','voice_model','voice_name','prompt_version','subject','topic','age_min','age_max','page_count','lesson_count','activity_style','goal','notes','total_cost_usd','duration_seconds','attempt_count','page_regenerations','first_pass_reviews','revision_id','path_revision_id','outcome','evaluation_rating','evaluation_usable','evaluation_notes','created_at','completed_at'];
+      const rows=(await client.query(`SELECT g.id,g.kind,g.status,g.provider,g.text_model,g.image_model,g.image_quality,g.voice_model,g.voice_name,g.prompt_version,s.name AS subject,t.title AS topic,g.input->>'ageMin' AS age_min,g.input->>'ageMax' AS age_max,g.input->>'pageCount' AS page_count,g.input->>'lessonCount' AS lesson_count,
         g.input->>'activityStyle' AS activity_style,g.input->>'goal' AS goal,g.input->>'notes' AS notes,g.total_cost_usd,extract(epoch FROM g.completed_at-g.started_at) AS duration_seconds,
         (SELECT count(*) FROM generation_attempt a WHERE a.request_id=g.id) AS attempt_count,(SELECT count(*) FROM generation_attempt a WHERE a.request_id=g.id AND a.stage='page_image' AND a.iteration>1 AND a.status='succeeded') AS page_regenerations,
         (SELECT count(*) FROM generation_attempt a WHERE a.request_id=g.id AND a.stage='image_review' AND a.iteration=1 AND a.response->>'verdict'='pass') AS first_pass_reviews,

@@ -8,6 +8,8 @@ import {createLesson,deleteDraftLesson,getLesson,saveLesson} from '@/server/auth
 import {readVoiceConfig} from '@/config/voice';
 import {createFakeVoiceProvider} from '@/server/voice/provider';
 import {makeReadAloud,readAloudAudio} from '@/server/voice/service';
+import {resumeGenerationRequest} from '@/server/ai/service';
+import {withContentActor} from '@/server/db/content-context';
 import {submitForReview} from '@/server/editorial/service';
 import {createContribution} from '@/server/contributions/service';
 import {emptyLesson} from '@/features/authoring/document';
@@ -84,12 +86,16 @@ describe('read-aloud with OpenAI',()=>{
     const made=await makeReadAloud(pool,store,admin,revisionId,paid,stray,budget);
     expect(heard).toEqual(['Hello there! Today we look at circles. Can you find one?']);
     expect(made.mismatch).toBe(true);expect((await getLesson(pool,admin,revisionId)).audio).toMatchObject({fresh:true,mismatch:true});
-    const charges=(await owner.query('SELECT provider,model,voice,cost_usd::float AS cost FROM read_aloud_charge WHERE revision_id=$1',[revisionId])).rows;
-    expect(charges).toEqual([{provider:'openai',model:'gpt-realtime-2.1-mini',voice:'cedar',cost:0.02012}]);
+    // Each audio is an AI pilot request with one traced call: the words sent, the transcript, the tokens and the cost.
+    const requests=(await owner.query("SELECT g.id,g.status,g.provider,g.voice_model,g.voice_name,g.total_cost_usd::float AS cost,g.outcome FROM generation_request g WHERE g.kind='read_aloud' AND g.input->>'revisionId'=$1",[revisionId])).rows;
+    expect(requests).toEqual([expect.objectContaining({id:made.requestId,status:'ready_for_review',provider:'openai',voice_model:'gpt-realtime-2.1-mini',voice_name:'cedar',cost:0.02012,outcome:expect.stringMatching(/left out about/)})]);
+    const call=(await owner.query('SELECT stage,model,user_prompt,text_input_tokens,output_tokens,cost_usd::float AS cost,cost_basis,status,response FROM generation_attempt WHERE request_id=$1',[made.requestId])).rows;
+    expect(call).toEqual([expect.objectContaining({stage:'read_aloud',model:'gpt-realtime-2.1-mini',user_prompt:'Hello there! Today we look at circles. Can you find one?',text_input_tokens:200,output_tokens:1000,cost:0.02012,cost_basis:'reported',status:'succeeded',response:expect.objectContaining({transcript:'Hello there! Something else entirely.'})})]);
+    expect(await withContentActor(pool,admin,async client=>Number((await client.query("SELECT ai_month_spend('openai') AS spent")).rows[0].spent))).toBeGreaterThanOrEqual(0.02012);
     // A faithful reading clears the flag, and the replaced audio still counts toward the budget.
     await makeReadAloud(pool,store,admin,revisionId,config,voice,budget);
     expect((await getLesson(pool,admin,revisionId)).audio).toMatchObject({mismatch:false});
-    expect((await owner.query('SELECT FROM read_aloud_charge WHERE revision_id=$1',[revisionId])).rowCount).toBe(2);
+    expect((await owner.query("SELECT FROM generation_request WHERE kind='read_aloud' AND input->>'revisionId'=$1",[revisionId])).rowCount).toBe(2);
   });
   it('makes no call when the month budget is used up or the script is only tags',async()=>{
     let calls=0;const counted={name:'openai',speak:async(text:string,style:string)=>{calls++;return voice.speak(text,style);}};
@@ -99,7 +105,24 @@ describe('read-aloud with OpenAI',()=>{
     const tags=await lesson('ai','[warmly] [pause] [giggles]');
     await expect(makeReadAloud(pool,store,admin,tags.revisionId,paid,counted,budget)).rejects.toMatchObject({status:400});
     expect(calls).toBe(0);
-    expect((await owner.query('SELECT FROM read_aloud_charge WHERE revision_id=ANY($1)',[[ai.revisionId,tags.revisionId]])).rowCount).toBe(0);
+    // The budget stop is recorded as a request with no call; the tags-only script records nothing.
+    const stopped=(await owner.query("SELECT g.status,(SELECT count(*)::int FROM generation_attempt a WHERE a.request_id=g.id) AS calls,g.input->>'revisionId' AS revision FROM generation_request g WHERE g.kind='read_aloud' AND g.input->>'revisionId'=ANY($1)",[[ai.revisionId,tags.revisionId]])).rows;
+    expect(stopped).toEqual([{status:'budget_stopped',calls:0,revision:ai.revisionId}]);
+  });
+  it('records a failed call, is never claimed by the worker and cannot be resumed',async()=>{
+    const {revisionId}=await lesson('ai',script);
+    await expect(makeReadAloud(pool,store,admin,revisionId,config,{name:'broken',speak:async()=>{throw new Error('down');}},budget)).rejects.toMatchObject({status:502});
+    const failed=(await owner.query("SELECT g.id,g.status,a.status AS call FROM generation_request g JOIN generation_attempt a ON a.request_id=g.id WHERE g.kind='read_aloud' AND g.input->>'revisionId'=$1",[revisionId])).rows;
+    expect(failed).toEqual([expect.objectContaining({status:'failed',call:'failed'})]);
+    // Claim everything the worker could take, inside a transaction that is rolled back so other tests' requests stay put.
+    const client=await owner.connect(),claimed:string[]=[];
+    try{
+      await client.query('BEGIN');await client.query("UPDATE ai_pilot_control SET paused=false");
+      await client.query("UPDATE generation_request SET status='queued' WHERE id=$1",[failed[0].id]);
+      for(let i=0;i<500;i++){const row=(await client.query('SELECT id FROM claim_generation_request()')).rows[0];if(!row)break;claimed.push(row.id);}
+    }finally{await client.query('ROLLBACK');client.release();}
+    expect(claimed).not.toContain(failed[0].id);
+    await expect(resumeGenerationRequest(pool,admin,failed[0].id)).rejects.toMatchObject({status:409});
   });
 });
 

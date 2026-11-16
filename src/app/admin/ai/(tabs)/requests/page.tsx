@@ -29,15 +29,15 @@ export default async function AiRequestsPage({searchParams}:{searchParams:Promis
       </form>
       <h3 className="ai-subheading">{filtering?'Filtered requests':'All requests'}</h3>
       <dl className="metric-list">
-        <div><dt>Requests</dt><dd>{stats.total}</dd></div><div><dt>Drafts ready</dt><dd>{stats.ready}</dd></div><div><dt>Blocked by safety</dt><dd>{stats.blocked}</dd></div><div><dt>Failed or stopped</dt><dd>{stats.failed}</dd></div>
+        <div><dt>Requests</dt><dd>{stats.total}</dd></div><div><dt>Drafts ready</dt><dd>{stats.ready}</dd></div><div><dt>Read-aloud audio</dt><dd>{stats.audio}</dd></div><div><dt>Blocked by safety</dt><dd>{stats.blocked}</dd></div><div><dt>Failed or stopped</dt><dd>{stats.failed}</dd></div>
         <div><dt>Total cost</dt><dd>{money(stats.spend)}</dd></div>
         <div><dt>Average cost, finished {finished}</dt><dd>{stats.avg_cost===null?'—':money(stats.avg_cost)}</dd></div><div><dt>Average time, finished {finished}</dt><dd>{stats.avg_seconds===null?'—':`${Math.round(stats.avg_seconds)} s`}</dd></div>
         <div><dt>Average rating</dt><dd>{stats.avg_rating===null?'—':`${stats.avg_rating.toFixed(1)} / 5`}</dd></div><div><dt>Rated usable</dt><dd>{stats.evaluated?`${stats.usable} of ${stats.evaluated}`:'—'}</dd></div>
       </dl></section>
     <section className="studio-section" aria-labelledby="by-model-title"><h2 id="by-model-title">By model</h2>
-      <p className="studio-help">Each model the filtered requests used. A lesson uses a text and an image model, so it counts in both rows. Cost and time are per successful call.</p>
+      <p className="studio-help">Each model the filtered requests used. A lesson uses a text and an image model, so it counts in both rows; read-aloud audio has a voice row per voice. Cost and time are per successful call.</p>
       {byModel.length?<div className="ai-table-wrap"><table className="ai-model-table"><thead><tr><th scope="col">Model</th><th scope="col">Requests</th><th scope="col">Drafts ready</th><th scope="col">Blocked</th><th scope="col">Failed</th><th scope="col">Calls</th><th scope="col">Average cost a call</th><th scope="col">Total cost</th><th scope="col">Average time a call</th><th scope="col">Rating</th><th scope="col">Rated usable</th></tr></thead>
-        <tbody>{byModel.map(row=><tr key={`${row.role}-${row.model}-${row.quality}`}><th scope="row">{row.model}<small>{row.role==='image'?`Images${row.quality?` · ${row.quality}`:''}`:'Text'}</small></th>
+        <tbody>{byModel.map(row=><tr key={`${row.role}-${row.model}-${row.quality}`}><th scope="row">{row.model}<small>{row.role==='image'?`Images${row.quality?` · ${row.quality}`:''}`:row.role==='voice'?`Voice${row.quality?` · ${row.quality}`:''}`:'Text'}</small></th>
           <td>{row.requests}</td><td>{row.ready}</td><td>{row.blocked}</td><td>{row.failed}</td><td>{row.calls}</td><td>{row.avg_cost===null?'—':money(row.avg_cost)}</td><td>{money(row.total_cost)}</td><td>{seconds(row.avg_ms)}</td>
           <td>{row.avg_rating===null?'—':`${row.avg_rating.toFixed(1)} / 5`}</td><td>{row.evaluated?`${row.usable} of ${row.evaluated}`:'—'}</td></tr>)}</tbody></table></div>
         :<p className="studio-help">No requests match these filters.</p>}</section>
