@@ -18,7 +18,8 @@ export default async function AiModelsPage(){
   const image=optionsFor('image',config).map(option=>{const price=config.prices[option.id];
     return {...option,unavailable:unavailable(option.id,option.endsOn),costs:{low:price?pageCost(price,'low'):0,medium:price?pageCost(price,'medium'):0,high:price?pageCost(price,'high'):0}};});
   const voiceDefaults=readVoiceConfig(),voice=await voiceConfigFor(getPool(),actor.id,voiceDefaults);
-  const voices=VOICES.map(id=>id==='cedar'||id==='marin'?{id,tag:'Recommended',note:'One of OpenAI’s two best-quality voices for this model.'}:{id,note:'Also available on this model.'});
+  // The two recommended voices first, cedar (the default) at the top.
+  const voices=[...VOICES].sort((a,b)=>Number(b==='cedar')*2+Number(b==='marin')-Number(a==='cedar')*2-Number(a==='marin')).map(id=>id==='cedar'||id==='marin'?{id,tag:'Recommended',note:'One of OpenAI’s two best-quality voices for this model.'}:{id,note:'Also available on this model.'});
   return <><section className="studio-section" aria-labelledby="ai-models-title"><div className="ai-status-heading"><h2 id="ai-models-title">Models</h2></div>
     <p className="studio-help">Choose the models new AI requests use. Requests already made keep theirs, so the Requests tab can compare them. Costs are the most a call can reserve from the budget; the real cost is usually lower. Safety checks always use {config.models.moderation}, which is free.</p>
     <ModelPicker text={text} image={image} qualities={IMAGE_QUALITIES} fake={config.provider==='fake'}

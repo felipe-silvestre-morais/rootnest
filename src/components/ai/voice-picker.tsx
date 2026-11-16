@@ -15,7 +15,7 @@ export function VoicePicker({voices,model,initial,fallback,lessonCost,fake,probl
       const next=value??fallback;setChoice(next);setSaved(next);setStatus(value?`Saved. New read-aloud audio uses ${next}.`:`Back to the deployment default, ${next}.`);router.refresh();
     }catch(problem){setError(problem instanceof Error?problem.message:'The voice could not be saved.');}finally{setBusy(false);}}
   return <form className="ai-models" onSubmit={event=>{event.preventDefault();void save(choice);}}>
-    <fieldset className="ai-model-group"><legend>Read-aloud voice <span>Reads AI lessons aloud with {model}</span></legend>
+    <fieldset className="ai-model-group"><legend>Voice <span>Reads AI lessons aloud with {model}</span></legend>
       {voices.map(option=><label key={option.id} className="ai-model-option">
         <input type="radio" name="voice" value={option.id} checked={choice===option.id} disabled={busy} onChange={()=>{setChoice(option.id);setStatus('');}}/>
         <span><strong>{option.id[0].toUpperCase()+option.id.slice(1)}</strong>{option.tag&&<em>{option.tag}</em>}{option.id===fallback&&option.tag!=='Default'&&<em>Default</em>}<small>{option.note}</small></span></label>)}
