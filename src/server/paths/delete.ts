@@ -3,7 +3,7 @@ import {ContentError} from '@/features/authoring/document';
 import {withContentActor} from '../db/content-context';
 import {assertAdmin} from '../authoring/service';
 
-// Deleting a Rootnest path (admins only; parents delete their own paths in My paths). A path that was never published is
+// Deleting a Entrello path (admins only; parents delete their own paths in My paths). A path that was never published is
 // erased. One that was published stays for the families who saved or planned it, as a parent's deleted path does
 // (migration 0025): it is made private and leaves the workshop. Its lessons can go too. A lesson that was never published
 // is deleted; a published one is withdrawn. Parents' lessons and lessons used by another path are kept.
@@ -49,7 +49,7 @@ export async function deletePath(pool:Pool,actor:string,id:string,withLessons:bo
   const published=!!(await client.query('SELECT FROM path_revision WHERE path_id=$1 AND approved_at IS NOT NULL',[pathId])).rowCount;
   if(published){
     if((await client.query("SELECT FROM path_revision WHERE path_id=$1 AND status='approved' AND visibility='public'",[pathId])).rowCount){
-      await client.query("SELECT set_config('rootnest.path_decision',$1,true)",[JSON.stringify({action:'unpublish',reason:'Deleted by an admin.',checklist:{}})]);
+      await client.query("SELECT set_config('entrello.path_decision',$1,true)",[JSON.stringify({action:'unpublish',reason:'Deleted by an admin.',checklist:{}})]);
       await client.query("UPDATE path_revision SET visibility='private' WHERE path_id=$1 AND status='approved' AND visibility='public'",[pathId]);
     }
     for(const table of ['path_publish_request','path_planned_lesson'])await client.query(`DELETE FROM ${table} WHERE path_id=$1`,[pathId]);
@@ -61,7 +61,7 @@ export async function deletePath(pool:Pool,actor:string,id:string,withLessons:bo
   const result={deleted:true,hidden:published,lessonsDeleted:0,lessonsWithdrawn:0,audio:[] as string[]};
   if(!lessons)return result;
   for(const lesson of lessons.withdraw)for(const revision of lesson.approved!){
-    await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'withdraw',category:'other',reason:`Removed with the learning path “${title}”.`.slice(0,2000)})]);
+    await client.query("SELECT set_config('entrello.editorial',$1,true)",[JSON.stringify({action:'withdraw',category:'other',reason:`Removed with the learning path “${title}”.`.slice(0,2000)})]);
     await client.query("UPDATE lesson_revision SET status='withdrawn' WHERE id=$1",[revision]);
   }
   result.lessonsWithdrawn=lessons.withdraw.length;

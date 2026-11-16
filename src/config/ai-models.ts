@@ -8,13 +8,13 @@ export const TEXT_MODELS:ModelOption[]=[
   {id:'gpt-6.1-terra',tag:'Recommended',note:'Balanced quality and cost. Plans paths and writes lesson details well.'},
   {id:'gpt-6-luna',note:'The cheapest. Fine for short lesson details; weaker at planning long paths.'},
   {id:'gpt-6.1-sol',note:'Stronger reasoning, for long or tricky path plans.'},
-  {id:'gpt-5-mini',tag:'Previous default',endsOn:'2026-12-11',note:'What Rootnest used before. OpenAI shuts it down on 11 December 2026.'}
+  {id:'gpt-5-mini',tag:'Previous default',endsOn:'2026-12-11',note:'What Entrello used before. OpenAI shuts it down on 11 December 2026.'}
 ];
 export const IMAGE_MODELS:ModelOption[]=[
   {id:'gpt-image-2.6-sunburst',tag:'Recommended',note:'The newest. Best for detailed pages and precise redraws.'},
   {id:'gpt-image-2.6-flare',note:'The newest, tuned for speed. Good for quick tries; fine detail can suffer.'},
   {id:'gpt-image-2.5-sunburst',note:'The generation before 2.6. Strong at edits.'},
-  {id:'gpt-image-2',tag:'Previous default',note:'What Rootnest used before.'}
+  {id:'gpt-image-2',tag:'Previous default',note:'What Entrello used before.'}
 ];
 export const IMAGE_QUALITIES:{id:ImageQuality;note:string}[]=[
   {id:'low',note:'Rough drafts for trying out a prompt. Small text is often blurry or misspelled.'},

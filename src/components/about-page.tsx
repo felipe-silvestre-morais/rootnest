@@ -9,13 +9,13 @@ const beliefs = [
   { title: "Parents are a child’s first teachers.", text: "You know your child better than anyone. No school, app or expert can take the place of a parent who sits down beside them." },
   { title: "Time together is the lesson.", text: "The activity is only the beginning. The conversation, the laughter and the memory are what children carry with them." },
   { title: "Everything is worth learning.", text: "Life itself is the curriculum: how the world works, where we come from, and how we care for one another." },
-  { title: "We help. We never replace.", text: "Rootnest brings the ideas, the materials and a little confidence. The teaching, and the love, are yours." },
+  { title: "We help. We never replace.", text: "Entrello brings the ideas, the materials and a little confidence. The teaching, and the love, are yours." },
 ];
 
 const helps = [
   { icon: Printer, title: "Lessons that bring you to the table", text: "Every lesson prints on A4, so the screen can go away and the learning happens on paper, with your hands and theirs." },
   { icon: Lightbulb, title: "Guidance for you, the parent", text: "Conversation starters, answers and simple tips come with each lesson. No teaching experience needed." },
-  { icon: ShieldCheck, title: "Reviewed by an editor", text: "A Rootnest editor checks each lesson before it reaches Explore, so you can start with confidence." },
+  { icon: ShieldCheck, title: "Reviewed by an editor", text: "A Entrello editor checks each lesson before it reaches Explore, so you can start with confidence." },
   { icon: Route, title: "Learning paths and a gentle plan", text: "Follow lessons in a thoughtful order, and make room for them in your week with My Plan." },
   { icon: Heart, title: "A calm, private place", text: "No adverts, no tracking, no endless feed to scroll. Just good things to learn together." },
 ];
@@ -24,9 +24,9 @@ export function AboutPage() {
   return <div className={styles.about}>
     <section className={`container ${styles.hero}`} aria-labelledby="about-title">
       <div className={styles.heroCopy}>
-        <p className={styles.kicker}><Sprout size={20} aria-hidden="true" /> About Rootnest</p>
+        <p className={styles.kicker}><Sprout size={20} aria-hidden="true" /> About Entrello</p>
         <h1 id="about-title">We’re here for the time you spend <span className={styles.highlight}>together</span>.</h1>
-        <p className={styles.lead}>Rootnest exists to promote, support and make possible one of the most precious relationships there is: the one between parents and their children.</p>
+        <p className={styles.lead}>Entrello exists to promote, support and make possible one of the most precious relationships there is: the one between parents and their children.</p>
         <p className={styles.leadSmall}>Everything we make is meant to bring you closer, side by side, discovering the world one small lesson at a time.</p>
         <div className={styles.heroActions}><a href="#mission" className="button button-primary">Our mission and vision <ArrowRight size={18} aria-hidden="true" /></a><Link href="/explore" className={styles.quietLink}>Explore the lessons</Link></div>
       </div>
@@ -48,7 +48,7 @@ export function AboutPage() {
         <p className={styles.label}>Why we exist</p>
         <h2 id="why-title">Screens are everywhere. Time together is precious.</h2>
         <p>Modern life is full of clever technology, and much of it is wonderful. But it can quietly pull a family apart: each of us on our own screen, in our own corner. Little by little, it can take away the time parents have with their children, and even the sense that teaching them is ours to do.</p>
-        <p>Rootnest was started to gently push the other way. We want to encourage every parent to put the busy world down for a while and spend real time with their little ones: talking, wondering, making things and finding answers together.</p>
+        <p>Entrello was started to gently push the other way. We want to encourage every parent to put the busy world down for a while and spend real time with their little ones: talking, wondering, making things and finding answers together.</p>
       </div>
       <figure className={styles.whyArt}><PhoneDownArt /><figcaption>Phone down. Pages open. Something starts to grow.</figcaption></figure>
     </section>
@@ -84,7 +84,7 @@ export function AboutPage() {
         <div className={styles.helpPhoto}><Image src="/images/landing/volcano-eruption.webp" alt="Two girls laughing with delight as their model volcano erupts with orange foam" fill sizes="(max-width: 760px) 30vw, 22vw" /></div>
       </div>
       <div>
-        <p className={styles.label}>How Rootnest helps</p>
+        <p className={styles.label}>How Entrello helps</p>
         <h2 id="helps-title">Everything you need to teach, so you can simply be there.</h2>
         <ul className={styles.helpList}>{helps.map(item => <li key={item.title}><span aria-hidden="true"><item.icon size={21} /></span><div><h3>{item.title}</h3><p>{item.text}</p></div></li>)}</ul>
         <p className={styles.helpMore}>Curious how it all works? <Link href="/help" className={styles.textLink}>Read the how-to guide <ArrowRight size={15} aria-hidden="true" /></Link></p>

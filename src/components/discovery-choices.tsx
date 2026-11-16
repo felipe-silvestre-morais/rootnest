@@ -165,7 +165,7 @@ function Chips<T extends string>({ label, filters, field, options }: { label: st
   </div>;
 }
 
-const madeByLabels: Record<MadeBy, string> = { rootnest: "Rootnest", parents: "Parents" };
+const madeByLabels: Record<MadeBy, string> = { entrello: "Entrello", parents: "Parents" };
 function AgeTiles({ current, href }: { current: number | null; href: (age: number | null) => string }) {
   return <nav aria-label="Choose your child's age" className="age-grid">
     <Link href={href(null)} scroll={false} className="age-tile age-all" aria-label="All ages" aria-current={current === null ? "true" : undefined}><span>All ages</span></Link>
@@ -188,7 +188,7 @@ function SubjectTiles({ current, subjects, href }: { current: string | null; sub
   </nav><Link className="text-link suggest-subject-link" href="/suggest-subject">Suggest a new subject</Link></>;
 }
 function MadeByChoices({ current, href }: { current: MadeBy | null; href: (from: MadeBy | null) => string }) {
-  const options: [MadeBy | null, string, typeof Sparkles][] = [[null, "All", Sparkles], ["rootnest", "Rootnest", BadgeCheck], ["parents", "Parents", Users]];
+  const options: [MadeBy | null, string, typeof Sparkles][] = [[null, "All", Sparkles], ["entrello", "Entrello", BadgeCheck], ["parents", "Parents", Users]];
   return <nav aria-label="Made by" className="made-by-choices">{options.map(([value, label, Icon]) => <Link key={label} href={href(value)} scroll={false} className={`made-by-option made-by-${value ?? "all"}`} aria-current={current === value ? "true" : undefined}>
     <span className="made-by-icon" aria-hidden="true"><Icon size={17} /></span>{label}</Link>)}</nav>;
 }

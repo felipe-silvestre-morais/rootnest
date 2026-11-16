@@ -2,8 +2,8 @@ import type { Pool, PoolClient } from "pg";
 import { log } from "../observability/log";
 import { histogram, secondsBuckets } from "../observability/metrics";
 
-const waitTime = histogram("rootnest.db.pool.wait_time", "s", secondsBuckets, "Time spent waiting for a pooled database connection.");
-const transactionTime = histogram("rootnest.db.transaction.duration", "s", secondsBuckets, "Duration of each row-level-security transaction.");
+const waitTime = histogram("entrello.db.pool.wait_time", "s", secondsBuckets, "Time spent waiting for a pooled database connection.");
+const transactionTime = histogram("entrello.db.transaction.duration", "s", secondsBuckets, "Duration of each row-level-security transaction.");
 const SLOW_MS = 500;
 
 // Call only with a server-verified actor (or null for public reads), never a form owner ID.
@@ -16,8 +16,8 @@ export async function withContentActor<T>(pool: Pool, actor: string | null, run:
   let outcome = "ok";
   try {
     await client.query("BEGIN");
-    await client.query("SET LOCAL ROLE rootnest_content");
-    await client.query("SELECT set_config('rootnest.user_id',$1,true)",[actor ?? ""]);
+    await client.query("SET LOCAL ROLE entrello_content");
+    await client.query("SELECT set_config('entrello.user_id',$1,true)",[actor ?? ""]);
     const result = await run(client);
     await client.query("COMMIT");
     return result;

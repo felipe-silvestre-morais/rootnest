@@ -20,7 +20,7 @@ try{
   // Counted in one snapshot just before the dump; a busy site may differ slightly.
   const counts:Record<string,number>={};
   for(const table of countedTables)counts[table]=(await pool.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
-  const migrations=(await pool.query('SELECT name FROM rootnest_migration ORDER BY name')).rows.map(row=>row.name as string);
+  const migrations=(await pool.query('SELECT name FROM entrello_migration ORDER BY name')).rows.map(row=>row.name as string);
   await pgTool('pg_dump',databaseUrl,['--format=custom','--no-password'],{output:join(folder,'database.dump')});
   const dump=await readFile(join(folder,'database.dump'));
   const media:{key:string;bytes:number;sha256:string}[]=[];

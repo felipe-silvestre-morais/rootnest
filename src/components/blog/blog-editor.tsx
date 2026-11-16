@@ -22,7 +22,7 @@ const tools:{label:ToolLabel;icon:LucideIcon;keys?:string}[]=[{label:'Heading',i
 type ToolLabel='Heading'|'Smaller heading'|'Bold'|'Italic'|'Link'|'Bulleted list'|'Numbered list'|'Quote'|'Divider';
 const marker=(item:BlogItem)=>`[[${item.kind}:${item.id}]]`;
 const keyOf=(item:BlogItem)=>`${item.kind}:${item.id}`;
-const origins={human:'Made or photographed by Rootnest',ai:'Made with an AI tool',licensed:'Used with permission or a free licence'} as const;
+const origins={human:'Made or photographed by Entrello',ai:'Made with an AI tool',licensed:'Used with permission or a free licence'} as const;
 type Origin=keyof typeof origins;
 
 // The blog editor: words on the left with a formatting bar, a live preview on the right.
@@ -185,7 +185,7 @@ export function BlogEditor({initial,ai,notice:startNotice=''}:{initial:Initial;a
           <div className={styles.coverActions}><Button type="button" variant="secondary" disabled={working} onClick={()=>coverInput.current?.click()}><ImagePlus size={16} aria-hidden="true"/>{doc.coverAssetId?'Change picture':'Upload a picture'}</Button>
             {doc.coverAssetId&&<Button type="button" variant="secondary" disabled={working} onClick={()=>update({coverAssetId:null})}><X size={16} aria-hidden="true"/>Remove</Button>}
             <label className={styles.origin}><span>Pictures you upload are</span><select value={origin} onChange={event=>setOrigin(event.target.value as Origin)}>{Object.entries(origins).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
-          <p className="field-help">A wide picture works best (3 by 2). PNG, JPEG or WebP, up to 8 MB. Only use pictures Rootnest may publish.</p>
+          <p className="field-help">A wide picture works best (3 by 2). PNG, JPEG or WebP, up to 8 MB. Only use pictures Entrello may publish.</p>
         </section>
 
         <section className={styles.panel} aria-labelledby="post-body"><div className={styles.panelHead}><h2 id="post-body">Write</h2><span className={styles.optional}>{minutes} min read</span></div>
@@ -200,7 +200,7 @@ export function BlogEditor({initial,ai,notice:startNotice=''}:{initial:Initial;a
             placeholder={'Start writing…\n\nSelect words and use the buttons above to make them bold, a heading or a link. Leave an empty line between paragraphs.'}/>
           <details className={styles.help}><summary>Formatting help</summary><dl>
             <div><dt>## Heading</dt><dd>A section heading (### for a smaller one)</dd></div><div><dt>**bold** and *italic*</dt><dd>Emphasis</dd></div>
-            <div><dt>[words](https://…)</dt><dd>A link. Use /explore for Rootnest pages</dd></div><div><dt>- item / 1. item</dt><dd>Bulleted or numbered lists, one item per line</dd></div>
+            <div><dt>[words](https://…)</dt><dd>A link. Use /explore for Entrello pages</dd></div><div><dt>- item / 1. item</dt><dd>Bulleted or numbered lists, one item per line</dd></div>
             <div><dt>&gt; words</dt><dd>A highlighted quote</dd></div><div><dt>---</dt><dd>A divider</dd></div>
             <div><dt>![What it shows](image:…)</dt><dd>A picture. Use the Picture button; add a caption in quotes after the id</dd></div>
             <div><dt>[[lesson:…]]</dt><dd>A lesson or path card inside the text. Use “Place in text” under Lessons and paths</dd></div></dl></details>
@@ -226,7 +226,7 @@ export function BlogEditor({initial,ai,notice:startNotice=''}:{initial:Initial;a
       <aside className={styles.preview} aria-label="Preview">
         <p className={styles.previewLabel}><Eye size={15} aria-hidden="true"/>How families will see it</p>
         <div className={styles.previewPage}>
-          <div className={styles.previewHead}><CategoryPill category={doc.category}/><h2>{doc.title||'Your title'}</h2>{doc.summary&&<p>{doc.summary}</p>}<span>{initial.authorName?`By ${initial.authorName} · `:''}The Rootnest team · {minutes} min read</span></div>
+          <div className={styles.previewHead}><CategoryPill category={doc.category}/><h2>{doc.title||'Your title'}</h2>{doc.summary&&<p>{doc.summary}</p>}<span>{initial.authorName?`By ${initial.authorName} · `:''}The Entrello team · {minutes} min read</span></div>
           {doc.coverAssetId&&<div className={styles.previewCover}>{picture(doc.coverAssetId,'')}</div>}
           {doc.body.trim()?<div className={styles.previewBody}><BlogBody body={doc.body} picture={picture} card={cardPreview}/></div>:<p className={styles.previewEmpty}>Your words appear here as you write.</p>}
           {doc.items.some(item=>!placed.has(keyOf(item)))&&<div className={styles.previewCards}><strong>Cards under the post</strong><ul>{doc.items.filter(item=>!placed.has(keyOf(item))).map(item=><li key={keyOf(item)}>{item.kind==='lesson'?<BookOpen size={14} aria-hidden="true"/>:<Route size={14} aria-hidden="true"/>}{labels.get(keyOf(item))?.title??item.kind}</li>)}</ul></div>}

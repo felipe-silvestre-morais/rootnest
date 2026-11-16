@@ -44,7 +44,7 @@ describe('beta operations',()=>{
     expect(searchIndexing({APP_ENV:'development',SEARCH_INDEXING:'true'})).toBe(false);
     expect(searchIndexing({APP_ENV:'production'})).toBe(false);
     expect(searchIndexing({APP_ENV:'production',SEARCH_INDEXING:'true'})).toBe(true);
-    expect(siteOrigin({APP_URL:'https://rootnest.app/'})).toBe('https://rootnest.app');
+    expect(siteOrigin({APP_URL:'https://entrello.app/'})).toBe('https://entrello.app');
     expect(isoMinutes(25)).toBe('PT25M');
   });
   it('reports coverage gaps by age, subject and early-years play',()=>{
@@ -99,6 +99,6 @@ describe('explore highlights',()=>{
   it('reads and keeps the made-by choice in lesson links',async()=>{
     const {catalogueHref,parseCatalogueFilters}=await import('@/features/catalogue/filters');
     expect(parseCatalogueFilters({from:'parents'}).from).toBe('parents');expect(parseCatalogueFilters({from:'aliens'}).from).toBeNull();
-    expect(catalogueHref(parseCatalogueFilters({age:'6',from:'rootnest'}),{subject:'maths'})).toBe('/explore?age=6&subject=maths&from=rootnest#lessons');
+    expect(catalogueHref(parseCatalogueFilters({age:'6',from:'entrello'}),{subject:'maths'})).toBe('/explore?age=6&subject=maths&from=entrello#lessons');
   });
 });

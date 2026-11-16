@@ -12,7 +12,7 @@ let topicId:string;
 async function lesson(by:string,title:string,status:'draft'|'pending'='draft',contributed=false){
   const id=(await owner.query('INSERT INTO lesson(owner_id,primary_topic_id,contributed) VALUES($1,$2,$3) RETURNING id',[by,topicId,contributed])).rows[0].id as string;
   const revision=(await owner.query('INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max) VALUES($1,1,$2,4,7) RETURNING id',[id,title])).rows[0].id;
-  if(status==='pending') await withContentActor(pool,by,async client=>{await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'submit'})]);await client.query("UPDATE lesson_revision SET status='pending' WHERE id=$1",[revision]);});
+  if(status==='pending') await withContentActor(pool,by,async client=>{await client.query("SELECT set_config('entrello.editorial',$1,true)",[JSON.stringify({action:'submit'})]);await client.query("UPDATE lesson_revision SET status='pending' WHERE id=$1",[revision]);});
   return id;
 }
 const find=(q:Record<string,string>)=>searchStudio(pool,admin,studioQuery({subject,...q}));

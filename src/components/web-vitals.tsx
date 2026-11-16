@@ -3,7 +3,7 @@ import { useReportWebVitals } from "next/web-vitals";
 import { routeTemplate, vitalNames, type VitalName } from "@/features/observability/routes";
 
 // How fast pages feel in families' browsers: LCP (main content shown), INP (response to a tap), CLS (layout
-// jumps), TTFB and FCP. Sent to Rootnest's own /api/vitals with the route template only; no cookies are read,
+// jumps), TTFB and FCP. Sent to Entrello's own /api/vitals with the route template only; no cookies are read,
 // and browsers that send Global Privacy Control or Do Not Track send nothing.
 function optedOut() {
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };

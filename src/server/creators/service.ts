@@ -16,7 +16,7 @@ export function validateCreatorName(value:unknown){
 }
 function friendly(error:unknown):never{
   const message=typeof error==='object'&&error&&'message' in error?String(error.message):'',code=typeof error==='object'&&error&&'code' in error?error.code:'';
-  if(message.includes('rootnest:creator-name'))throw new ContentError('Choose a different name: links, contact details, unkind words and names like “Rootnest” or “Moderator” are not allowed.');
+  if(message.includes('entrello:creator-name'))throw new ContentError('Choose a different name: links, contact details, unkind words and names like “Entrello” or “Moderator” are not allowed.');
   if(code==='23505')throw new ContentError('Another parent already uses that name. Try a different one.',409);
   throw error;
 }

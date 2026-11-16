@@ -13,7 +13,7 @@ import {approveForTest} from './editorial-helpers';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`related-admin-${randomUUID()}`,id=randomUUID().slice(0,8),subject=`rel-${id}`,other=`rel-other-${id}`,first=`tag-a-${id}`,second=`tag-b-${id}`;
 const lessons:string[]=[];
 let assetId:string,main:string;

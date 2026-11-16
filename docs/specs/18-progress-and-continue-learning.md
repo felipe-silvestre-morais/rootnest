@@ -1,6 +1,6 @@
 # Spec 18: Assigned lessons, progress and continue learning
 
-When a lesson or learning path enters a parent's plan, Rootnest creates that parent's ordered **assignments**: one for a lesson, and one per lesson for a path, in the path's order. Progress belongs to each assignment, so marking something done for one child, plan or path never marks it done anywhere else.
+When a lesson or learning path enters a parent's plan, Entrello creates that parent's ordered **assignments**: one for a lesson, and one per lesson for a path, in the path's order. Progress belongs to each assignment, so marking something done for one child, plan or path never marks it done anywhere else.
 
 ## Behaviour
 

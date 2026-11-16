@@ -3,7 +3,7 @@ import {readStorageConfig} from '@/config/storage';
 import {histogram,secondsBuckets,timed} from '../observability/metrics';
 import {log} from '../observability/log';
 
-const storageTime=histogram('rootnest.storage.operation.duration','s',secondsBuckets,'Object storage calls by operation and outcome.');
+const storageTime=histogram('entrello.storage.operation.duration','s',secondsBuckets,'Object storage calls by operation and outcome.');
 // Times every storage call and logs failures without the object key (keys contain account and lesson ids).
 async function measured<T>(op:string,work:()=>Promise<T>){
   try{return await timed(storageTime,{op},work);}

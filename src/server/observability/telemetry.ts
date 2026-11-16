@@ -43,7 +43,7 @@ export function startTelemetry(service: ServiceName): Telemetry {
     autoDetectResources: false,
     resource: resourceFromAttributes({
       "service.name": service,
-      "service.namespace": "rootnest",
+      "service.namespace": "entrello",
       "service.version": config.version,
       "deployment.environment.name": config.environment,
       "service.instance.id": `${process.pid}`
@@ -65,9 +65,9 @@ export function startTelemetry(service: ServiceName): Telemetry {
     ]
   });
   sdk.start();
-  new HostMetrics({ name: "rootnest-host" }).start();
+  new HostMetrics({ name: "entrello-host" }).start();
   const startTime = Date.now() / 1000;
-  gauge("rootnest.process.start_time", "s", () => [[startTime]], "When this process started (crash loops show as frequent changes).");
+  gauge("entrello.process.start_time", "s", () => [[startTime]], "When this process started (crash loops show as frequent changes).");
   bindGauges();
   let stopping: Promise<void> | undefined;
   const telemetry: Telemetry = { enabled: true, shutdown: () => (stopping ??= sdk.shutdown().catch(() => {})) };

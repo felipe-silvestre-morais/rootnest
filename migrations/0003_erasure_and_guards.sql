@@ -21,7 +21,7 @@ BEGIN
     IF OLD.approved_at IS NOT NULL THEN
       IF TG_TABLE_NAME='lesson_revision' THEN SELECT owner_id INTO parent_owner FROM lesson WHERE id=OLD.lesson_id;
       ELSE SELECT owner_id INTO parent_owner FROM learning_path WHERE id=OLD.path_id; END IF;
-      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('rootnest.erasing_user',true),'')) THEN
+      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('entrello.erasing_user',true),'')) THEN
         RAISE EXCEPTION 'Approved revisions cannot be deleted' USING ERRCODE='23514';
       END IF;
     END IF;
@@ -54,13 +54,13 @@ END $$;
 
 CREATE FUNCTION erase_parent_private_content() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
-  PERFORM set_config('rootnest.erasing_user',OLD.id,true);
+  PERFORM set_config('entrello.erasing_user',OLD.id,true);
   DELETE FROM path_revision WHERE path_id IN (SELECT id FROM learning_path WHERE owner_id=OLD.id) AND visibility='private';
   DELETE FROM learning_path WHERE owner_id=OLD.id AND NOT EXISTS(SELECT FROM path_revision WHERE path_id=learning_path.id);
   DELETE FROM lesson_revision WHERE lesson_id IN (SELECT id FROM lesson WHERE owner_id=OLD.id) AND visibility='private';
   DELETE FROM lesson WHERE owner_id=OLD.id AND NOT EXISTS(SELECT FROM lesson_revision WHERE lesson_id=lesson.id);
   DELETE FROM auth_verification WHERE value=OLD.id OR identifier=OLD.email;
-  PERFORM set_config('rootnest.erasing_user','',true);
+  PERFORM set_config('entrello.erasing_user','',true);
   RETURN OLD;
 END $$;
 REVOKE ALL ON FUNCTION erase_parent_private_content() FROM PUBLIC;

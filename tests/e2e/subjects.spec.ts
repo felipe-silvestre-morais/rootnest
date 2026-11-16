@@ -50,7 +50,7 @@ test('cards show the subject with its picture; a parent suggests a subject and a
   await main.getByLabel('New topic').fill('Planets');await main.getByRole('button',{name:'Add topic'}).click();await expect(main.locator('.topic-list')).toContainText('Planets');
   await axe(page);await fits(page);await page.screenshot({path:`artifacts/subjects/admin-${info.project.name}.png`,fullPage:true});
   await page.goto('/admin/subjects');await expect(main.locator('.subject-card').filter({hasText:name})).toContainText('Not in Explore yet · 2 topics');
-  await page.goto('/suggest-subject');await expect(main.locator('.library-item').filter({hasText:name})).toContainText('Added to Rootnest');
+  await page.goto('/suggest-subject');await expect(main.locator('.library-item').filter({hasText:name})).toContainText('Added to Entrello');
 });
 
 test('lessons and paths share the same age, subject and made-by choices, with stacked path previews',async({page},info)=>{
@@ -60,22 +60,22 @@ test('lessons and paths share the same age, subject and made-by choices, with st
     const menu=(label:string)=>main.locator('summary',{hasText:label}).click();
     await menu('All ages');await expect(main.getByRole('navigation',{name:"Choose your child's age"})).toBeVisible();await menu('All subjects');await expect(main.getByRole('navigation',{name:'Choose a subject'})).toBeVisible();
     await menu('Anyone');const madeBy=main.getByRole('navigation',{name:'Made by'});await expect(madeBy.locator('.made-by-icon')).toHaveCount(3);
-    await madeBy.getByRole('link',{name:/Rootnest/}).click();await expect(page).toHaveURL(/from=rootnest/);
-    await expect(main.getByRole('link',{name:'Remove By Rootnest'})).toBeVisible();
-    await menu('All ages');await main.getByRole('navigation',{name:"Choose your child's age"}).getByRole('link',{name:'Age 6'}).click();await expect(page).toHaveURL(/age=6/);await expect(page).toHaveURL(/from=rootnest/);
+    await madeBy.getByRole('link',{name:/Entrello/}).click();await expect(page).toHaveURL(/from=entrello/);
+    await expect(main.getByRole('link',{name:'Remove By Entrello'})).toBeVisible();
+    await menu('All ages');await main.getByRole('navigation',{name:"Choose your child's age"}).getByRole('link',{name:'Age 6'}).click();await expect(page).toHaveURL(/age=6/);await expect(page).toHaveURL(/from=entrello/);
     await expect(main.locator('summary',{hasText:'6 years'})).toBeVisible();await expect(main.getByRole('link',{name:'Remove Age 6'})).toBeVisible();
     await expect(main.locator('.card-ribbon.is-community')).toHaveCount(0);
   }
-  // Rootnest work is labelled on every card.
-  await page.goto('/explore');await expect(main.locator('.lesson-card.is-rootnest').first().locator('.card-ribbon.is-rootnest')).toHaveText('Made by Rootnest');
+  // Entrello work is labelled on every card.
+  await page.goto('/explore');await expect(main.locator('.lesson-card.is-entrello').first().locator('.card-ribbon.is-entrello')).toHaveText('Made by Entrello');
   // The first lessons are in view without scrolling, and the bar stays while scrolling.
   await page.setViewportSize({width:1280,height:720});await page.goto('/explore');expect(await main.locator('.lesson-card').first().evaluate(card=>card.getBoundingClientRect().top)).toBeLessThan(640);
   await page.mouse.wheel(0,900);await expect.poll(()=>main.locator('.filter-bar').evaluate(bar=>bar.getBoundingClientRect().top)).toBeLessThan(20);
   // One set of filters above the tabs: choices carry across, and the old address still works.
-  await page.goto('/explore?age=6&from=rootnest');const tabs=main.getByRole('navigation',{name:'Lessons or learning paths'});await expect(tabs.locator('[aria-current=page]')).toContainText('All');
+  await page.goto('/explore?age=6&from=entrello');const tabs=main.getByRole('navigation',{name:'Lessons or learning paths'});await expect(tabs.locator('[aria-current=page]')).toContainText('All');
   expect(await page.evaluate(()=>!!(document.querySelector('.filter-bar')!.compareDocumentPosition(document.querySelector('.resource-switch')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-  await tabs.getByRole('link',{name:/Learning paths/}).click();await expect(page).toHaveURL(/view=paths&age=6&from=rootnest/);await expect(tabs.locator('[aria-current=page]')).toContainText('Learning paths');await expect(main.getByRole('link',{name:'Remove By Rootnest'})).toBeVisible();await expect(main.locator('.path-card').first()).toBeVisible();await expect(main.locator('.lesson-card')).toHaveCount(0);
-  await page.goto('/paths?from=rootnest');await expect(page).toHaveURL(/explore\?view=paths&from=rootnest/);
+  await tabs.getByRole('link',{name:/Learning paths/}).click();await expect(page).toHaveURL(/view=paths&age=6&from=entrello/);await expect(tabs.locator('[aria-current=page]')).toContainText('Learning paths');await expect(main.getByRole('link',{name:'Remove By Entrello'})).toBeVisible();await expect(main.locator('.path-card').first()).toBeVisible();await expect(main.locator('.lesson-card')).toHaveCount(0);
+  await page.goto('/paths?from=entrello');await expect(page).toHaveURL(/explore\?view=paths&from=entrello/);
   await page.goto('/paths');const stack=main.locator('.path-stack-pages.has-3').first();await expect(stack.locator('.path-stack-page')).toHaveCount(3);
   await mkdir('artifacts/explore',{recursive:true});await stack.scrollIntoViewIfNeeded();await expect.poll(()=>stack.locator('img').evaluateAll(images=>images.every(image=>(image as HTMLImageElement).naturalWidth>0))).toBe(true);await page.screenshot({path:`artifacts/explore/paths-${info.project.name}.png`});
 });

@@ -1,6 +1,6 @@
-# Rootnest architecture
+# Entrello architecture
 
-Engineering documentation for Rootnest: how the system is built, what its data means, how AI drafts are made, and how to host it on AWS. Start with the system overview, then read whichever part you're about to change.
+Engineering documentation for Entrello: how the system is built, what its data means, how AI drafts are made, and how to host it on AWS. Start with the system overview, then read whichever part you're about to change.
 
 | Document | Read it to learn |
 |---|---|

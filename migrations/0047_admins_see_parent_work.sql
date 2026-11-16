@@ -33,27 +33,27 @@ CREATE OR REPLACE FUNCTION can_edit_path_revision(target uuid) RETURNS boolean L
  SELECT EXISTS(SELECT FROM path_revision WHERE id=target AND (owns_path(path_id) OR app_is_admin() OR (app_can_review() AND path_is_curated(path_id))))
 $$;
 DROP POLICY path_read ON learning_path;
-CREATE POLICY path_read ON learning_path FOR SELECT TO rootnest_content USING(owner_id=app_actor() OR app_is_admin() OR (app_can_review() AND kind='curated') OR can_read_path(id));
+CREATE POLICY path_read ON learning_path FOR SELECT TO entrello_content USING(owner_id=app_actor() OR app_is_admin() OR (app_can_review() AND kind='curated') OR can_read_path(id));
 DROP POLICY path_update ON learning_path;
-CREATE POLICY path_update ON learning_path FOR UPDATE TO rootnest_content USING(owns_path(id) OR app_is_admin() OR (app_can_review() AND kind='curated')) WITH CHECK(owner_id=app_actor() OR app_is_admin() OR (app_can_review() AND kind='curated'));
+CREATE POLICY path_update ON learning_path FOR UPDATE TO entrello_content USING(owns_path(id) OR app_is_admin() OR (app_can_review() AND kind='curated')) WITH CHECK(owner_id=app_actor() OR app_is_admin() OR (app_can_review() AND kind='curated'));
 DROP POLICY path_revision_write ON path_revision;
-CREATE POLICY path_revision_write ON path_revision FOR ALL TO rootnest_content
+CREATE POLICY path_revision_write ON path_revision FOR ALL TO entrello_content
  USING(owns_path(path_id) OR app_is_admin() OR (app_can_review() AND (path_is_curated(path_id) OR approved_at IS NOT NULL)))
  WITH CHECK(owns_path(path_id) OR app_is_admin() OR (app_can_review() AND (path_is_curated(path_id) OR approved_at IS NOT NULL)));
 -- A live edit (0045) is now open to an administrator on any path, and to a parent on their own.
 CREATE OR REPLACE FUNCTION live_path_edit(target uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT coalesce(current_setting('rootnest.live_path_edit',true),'')='on' AND (app_is_admin() OR owns_path(target))
+  SELECT coalesce(current_setting('entrello.live_path_edit',true),'')='on' AND (app_is_admin() OR owns_path(target))
 $$;
 -- Administrators log their changes to a parent's path too.
 DROP POLICY path_change_read ON path_change;
-CREATE POLICY path_change_read ON path_change FOR SELECT TO rootnest_content USING(app_can_review() OR owns_path(path_id));
+CREATE POLICY path_change_read ON path_change FOR SELECT TO entrello_content USING(app_can_review() OR owns_path(path_id));
 
 -- The account name of a parent, for an administrator's editor; nobody else gets it.
 CREATE FUNCTION admin_account_name(target text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT name FROM auth_user WHERE id=target AND app_is_admin()
 $$;
 REVOKE ALL ON FUNCTION admin_account_name(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION admin_account_name(text) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION admin_account_name(text) TO entrello_content;
 
 -- Lesson Studio lists parents' unsubmitted drafts too. Same as 0044 apart from the first filter.
 CREATE OR REPLACE FUNCTION studio_lessons(search text,state text,subject_id text,topic_id uuid,age integer,kind text,made text,sort text,page_size integer,page_offset integer)
@@ -108,8 +108,8 @@ BEGIN
   RETURN result;
 END $$;
 
--- The path workshop lists parents' paths too, for administrators (moderators still see Rootnest's only),
--- with a "made" filter (rootnest or parent) and the parent's name on each card. A path the parent
+-- The path workshop lists parents' paths too, for administrators (moderators still see Entrello's only),
+-- with a "made" filter (entrello or parent) and the parent's name on each card. A path the parent
 -- removed from My paths is left out. Otherwise as 0046.
 DROP FUNCTION workshop_paths(text,text,text,integer,text,text,text,integer,integer);
 CREATE FUNCTION workshop_paths(search text,state text,subject_id text,age integer,size text,needs text,made text,sort text,page_size integer,page_offset integer)
@@ -141,7 +141,7 @@ BEGIN
     WHEN 'planned' THEN ' AND EXISTS(SELECT FROM path_planned_lesson pl WHERE pl.path_id=p.id)'
     WHEN 'broken' THEN ' AND EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id AND (l.status<>''approved'' OR l.visibility<>''public''))'
     ELSE '' END;
-  filters=filters||CASE made WHEN 'rootnest' THEN ' AND p.kind=''curated''' WHEN 'parent' THEN ' AND p.kind=''parent''' ELSE '' END;
+  filters=filters||CASE made WHEN 'entrello' THEN ' AND p.kind=''curated''' WHEN 'parent' THEN ' AND p.kind=''parent''' ELSE '' END;
   ordering=CASE sort WHEN 'oldest' THEN 'm.updated_at,m.id' WHEN 'title' THEN 'lower(m.title),m.id' ELSE CASE WHEN q<>'' THEN 'm.rank DESC,' ELSE '' END||'m.updated_at DESC,m.id' END;
   EXECUTE format($sql$
     WITH matched AS MATERIALIZED (
@@ -173,4 +173,4 @@ BEGIN
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,text,integer,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,text,integer,integer) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,text,integer,integer) TO entrello_content;

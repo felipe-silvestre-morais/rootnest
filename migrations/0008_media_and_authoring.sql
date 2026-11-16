@@ -90,11 +90,11 @@ $$;
 REVOKE ALL ON FUNCTION reclaim_abandoned_media() FROM PUBLIC;
 
 ALTER TABLE media_asset ENABLE ROW LEVEL SECURITY;
-CREATE POLICY media_read ON media_asset FOR SELECT TO rootnest_content USING(owner_id=app_actor() OR app_can_review() OR (state='ready' AND asset_is_public(id)));
-CREATE POLICY media_insert ON media_asset FOR INSERT TO rootnest_content WITH CHECK(app_is_admin() AND owner_id=app_actor());
-CREATE POLICY media_update ON media_asset FOR UPDATE TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
-CREATE POLICY media_delete ON media_asset FOR DELETE TO rootnest_content USING(app_is_admin() OR owner_id=app_actor());
+CREATE POLICY media_read ON media_asset FOR SELECT TO entrello_content USING(owner_id=app_actor() OR app_can_review() OR (state='ready' AND asset_is_public(id)));
+CREATE POLICY media_insert ON media_asset FOR INSERT TO entrello_content WITH CHECK(app_is_admin() AND owner_id=app_actor());
+CREATE POLICY media_update ON media_asset FOR UPDATE TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+CREATE POLICY media_delete ON media_asset FOR DELETE TO entrello_content USING(app_is_admin() OR owner_id=app_actor());
 ALTER TABLE revision_asset ENABLE ROW LEVEL SECURITY;
-CREATE POLICY asset_ref_read ON revision_asset FOR SELECT TO rootnest_content USING(can_read_lesson_revision(revision_id));
-CREATE POLICY asset_ref_write ON revision_asset FOR ALL TO rootnest_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
-GRANT SELECT,INSERT,UPDATE,DELETE ON media_asset,revision_asset TO rootnest_content;
+CREATE POLICY asset_ref_read ON revision_asset FOR SELECT TO entrello_content USING(can_read_lesson_revision(revision_id));
+CREATE POLICY asset_ref_write ON revision_asset FOR ALL TO entrello_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
+GRANT SELECT,INSERT,UPDATE,DELETE ON media_asset,revision_asset TO entrello_content;

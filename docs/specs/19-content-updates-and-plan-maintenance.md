@@ -4,7 +4,7 @@
 
 > Update, 4 November 2026 (migrations 0043 and 0044): **a lesson has one version.** Extra revisions were merged into one (the newest public, else the newest approved, else the newest), with plans, paths, saved lessons, completions, reviews, reports and history pointing to it, and the database now allows only revision 1 per lesson. Admins edit an approved lesson in place in Lesson Studio and families see the change straight away. The same rules as approval still hold: every page has an image and a description, there is at least one learning goal, and the ages still cover every approved path that uses the lesson. Only the lesson's content can change; its status, visibility and approval stay as they are. Each in-place change is logged in `lesson_change` (who, when, which parts) and shown in the editor as "Changes since approval". Parents cannot edit a lesson once it is submitted. To rework a decided lesson, use **Duplicate as a new lesson**, which makes a new draft and leaves the original alone. Plans and saved lessons no longer offer lesson updates. Learning paths still have revisions. The "Update available" offer and comparison below now apply to learning paths only.
 
-Plans pin exact versions. When something changes, Rootnest offers an explicit update, shows exactly what it would change, and keeps past completion meaningful. Nothing in a plan changes silently.
+Plans pin exact versions. When something changes, Entrello offers an explicit update, shows exactly what it would change, and keeps past completion meaningful. Nothing in a plan changes silently.
 
 ## Behaviour
 

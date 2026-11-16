@@ -16,7 +16,7 @@ export async function POST(request:Request,{params}:Context){try{
   const reader=request.body.getReader(),chunks:Uint8Array[]=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_IMAGE_BYTES){await reader.cancel();throw new ContentError('Choose an image up to 8 MB.',413);}chunks.push(value);}}finally{reader.releaseLock();}
   const name=decodeURIComponent(request.headers.get('x-file-name')??'path-cover').slice(0,300);
-  const asset=await ingestImage(getPool(),getObjectStore(),actor.id,Buffer.concat(chunks),{contentType:request.headers.get('content-type')??'',name,origin:'human',rights:'Uploaded by a Rootnest admin as a learning path cover.',licence:'Rootnest'});
+  const asset=await ingestImage(getPool(),getObjectStore(),actor.id,Buffer.concat(chunks),{contentType:request.headers.get('content-type')??'',name,origin:'human',rights:'Uploaded by a Entrello admin as a learning path cover.',licence:'Entrello'});
   await setPathCover(getPool(),actor.id,id,asset.id);
   return Response.json({assetId:asset.id},{status:201});
 }catch(error){return apiError(error);}}

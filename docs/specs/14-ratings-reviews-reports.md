@@ -1,6 +1,6 @@
 # Spec 14 — Ratings, reviews and content reports
 
-Builds on Specs 08–13. Parents tell each other which lessons and paths work, and tell Rootnest when something is wrong.
+Builds on Specs 08–13. Parents tell each other which lessons and paths work, and tell Entrello when something is wrong.
 
 ## Ratings and reviews
 
@@ -9,7 +9,7 @@ Builds on Specs 08–13. Parents tell each other which lessons and paths work, a
 - Self-rating is impossible: the account that owns the lesson or path is refused by the database, not only by the interface.
 - Only content the parent can read can be rated: approved public content, or an approved revision they saved (Spec 13). Drafts, withdrawn content and unsaved retired content cannot be rated.
 - Summaries show the average (one decimal), the number of ratings and a five-bar distribution. Cards show a compact "★ 4.6 (12)" when a resource has ratings. "No ratings yet" otherwise.
-- Comments are shown as "A Rootnest parent" with the month and year. No names, emails or account ids are shown or returned by public queries.
+- Comments are shown as "A Entrello parent" with the month and year. No names, emails or account ids are shown or returned by public queries.
 
 ## Abuse controls and moderation
 

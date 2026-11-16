@@ -5,9 +5,9 @@ export const timeBands={short:{label:'Up to 15 min',min:5,max:15},medium:{label:
 export const difficulties={introductory:'A first discovery',developing:'A little practice',challenging:'A bigger stretch'} as const;
 export type TimeBand=keyof typeof timeBands;
 export type Difficulty=keyof typeof difficulties;
-// Who made it: Rootnest's editors, or a parent from the community.
-export type MadeBy='rootnest'|'parents';
-export const madeBy=(value:unknown):MadeBy|null=>value==='rootnest'||value==='parents'?value:null;
+// Who made it: Entrello's editors, or a parent from the community.
+export type MadeBy='entrello'|'parents';
+export const madeBy=(value:unknown):MadeBy|null=>value==='entrello'||value==='parents'?value:null;
 // all: lessons and learning paths together, in the Explore order.
 export type ExploreView='lessons'|'all'|'paths';
 export type CatalogueFilters={age:number|null;subject:string|null;topic:string|null;time:TimeBand|null;type:LessonType|null;difficulty:Difficulty|null;from:MadeBy|null;tag:string|null;q:string;page:number;view:ExploreView};

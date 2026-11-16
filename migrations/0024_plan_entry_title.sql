@@ -9,7 +9,7 @@ BEGIN
  END IF;
  SELECT k.parent_id INTO parent FROM curriculum c JOIN child_profile k ON k.id=c.child_id WHERE c.id=NEW.curriculum_id FOR UPDATE OF c;
  IF parent IS NULL OR parent IS DISTINCT FROM app_actor() THEN RAISE EXCEPTION 'Plan only for your own children' USING ERRCODE='42501'; END IF;
- IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'rootnest:entry-limit' USING ERRCODE='23514'; END IF;
+ IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'entrello:entry-limit' USING ERRCODE='23514'; END IF;
  IF NEW.lesson_revision_id IS NOT NULL THEN
   SELECT title INTO label FROM lesson_revision WHERE id=NEW.lesson_revision_id AND lesson_id=NEW.lesson_id AND status='approved' AND visibility='public';
  ELSE
@@ -17,7 +17,7 @@ BEGIN
    (p.kind='parent' AND p.owner_id=parent AND r.sealed_at IS NOT NULL)
    OR (p.kind='curated' AND r.status='approved' AND r.visibility='public' AND NOT EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id AND (l.status<>'approved' OR l.visibility<>'public'))));
  END IF;
- IF label IS NULL THEN RAISE EXCEPTION 'rootnest:unavailable' USING ERRCODE='23514'; END IF;
+ IF label IS NULL THEN RAISE EXCEPTION 'entrello:unavailable' USING ERRCODE='23514'; END IF;
  NEW.title=label;NEW.added_at=now();
  RETURN NEW;
 END $$;

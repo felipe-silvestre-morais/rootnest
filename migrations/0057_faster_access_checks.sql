@@ -77,25 +77,25 @@ ALTER POLICY media_read ON media_asset USING(owner_id=app_actor() OR (state='rea
 --    always within reading for these tables, so the edit rules now cover only adding, changing and removing.
 
 DROP POLICY lesson_page_write ON lesson_page;
-CREATE POLICY lesson_page_write_insert ON lesson_page FOR INSERT TO rootnest_content WITH CHECK(can_edit_lesson_revision(revision_id));
-CREATE POLICY lesson_page_write_update ON lesson_page FOR UPDATE TO rootnest_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
-CREATE POLICY lesson_page_write_delete ON lesson_page FOR DELETE TO rootnest_content USING(can_edit_lesson_revision(revision_id));
+CREATE POLICY lesson_page_write_insert ON lesson_page FOR INSERT TO entrello_content WITH CHECK(can_edit_lesson_revision(revision_id));
+CREATE POLICY lesson_page_write_update ON lesson_page FOR UPDATE TO entrello_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
+CREATE POLICY lesson_page_write_delete ON lesson_page FOR DELETE TO entrello_content USING(can_edit_lesson_revision(revision_id));
 DROP POLICY lesson_revision_write ON lesson_revision;
-CREATE POLICY lesson_revision_write_insert ON lesson_revision FOR INSERT TO rootnest_content WITH CHECK(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id)));
-CREATE POLICY lesson_revision_write_update ON lesson_revision FOR UPDATE TO rootnest_content USING(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id))) WITH CHECK(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id)));
-CREATE POLICY lesson_revision_write_delete ON lesson_revision FOR DELETE TO rootnest_content USING(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id)));
+CREATE POLICY lesson_revision_write_insert ON lesson_revision FOR INSERT TO entrello_content WITH CHECK(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id)));
+CREATE POLICY lesson_revision_write_update ON lesson_revision FOR UPDATE TO entrello_content USING(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id))) WITH CHECK(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id)));
+CREATE POLICY lesson_revision_write_delete ON lesson_revision FOR DELETE TO entrello_content USING(app_actor() IS NOT NULL AND (owns_lesson(lesson_id) OR reviewer_can_see_revision(id)));
 DROP POLICY path_item_write ON path_item;
-CREATE POLICY path_item_write_insert ON path_item FOR INSERT TO rootnest_content WITH CHECK(can_edit_path_revision(path_revision_id) AND can_reuse_lesson_revision(lesson_revision_id));
-CREATE POLICY path_item_write_update ON path_item FOR UPDATE TO rootnest_content USING(can_edit_path_revision(path_revision_id)) WITH CHECK(can_edit_path_revision(path_revision_id) AND can_reuse_lesson_revision(lesson_revision_id));
-CREATE POLICY path_item_write_delete ON path_item FOR DELETE TO rootnest_content USING(can_edit_path_revision(path_revision_id));
+CREATE POLICY path_item_write_insert ON path_item FOR INSERT TO entrello_content WITH CHECK(can_edit_path_revision(path_revision_id) AND can_reuse_lesson_revision(lesson_revision_id));
+CREATE POLICY path_item_write_update ON path_item FOR UPDATE TO entrello_content USING(can_edit_path_revision(path_revision_id)) WITH CHECK(can_edit_path_revision(path_revision_id) AND can_reuse_lesson_revision(lesson_revision_id));
+CREATE POLICY path_item_write_delete ON path_item FOR DELETE TO entrello_content USING(can_edit_path_revision(path_revision_id));
 DROP POLICY asset_ref_write ON revision_asset;
-CREATE POLICY asset_ref_write_insert ON revision_asset FOR INSERT TO rootnest_content WITH CHECK(can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
-CREATE POLICY asset_ref_write_update ON revision_asset FOR UPDATE TO rootnest_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
-CREATE POLICY asset_ref_write_delete ON revision_asset FOR DELETE TO rootnest_content USING(can_edit_lesson_revision(revision_id));
+CREATE POLICY asset_ref_write_insert ON revision_asset FOR INSERT TO entrello_content WITH CHECK(can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
+CREATE POLICY asset_ref_write_update ON revision_asset FOR UPDATE TO entrello_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id) AND can_use_asset(asset_id));
+CREATE POLICY asset_ref_write_delete ON revision_asset FOR DELETE TO entrello_content USING(can_edit_lesson_revision(revision_id));
 DROP POLICY revision_source_write ON revision_source;
-CREATE POLICY revision_source_write_insert ON revision_source FOR INSERT TO rootnest_content WITH CHECK(can_edit_lesson_revision(revision_id));
-CREATE POLICY revision_source_write_update ON revision_source FOR UPDATE TO rootnest_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
-CREATE POLICY revision_source_write_delete ON revision_source FOR DELETE TO rootnest_content USING(can_edit_lesson_revision(revision_id));
+CREATE POLICY revision_source_write_insert ON revision_source FOR INSERT TO entrello_content WITH CHECK(can_edit_lesson_revision(revision_id));
+CREATE POLICY revision_source_write_update ON revision_source FOR UPDATE TO entrello_content USING(can_edit_lesson_revision(revision_id)) WITH CHECK(can_edit_lesson_revision(revision_id));
+CREATE POLICY revision_source_write_delete ON revision_source FOR DELETE TO entrello_content USING(can_edit_lesson_revision(revision_id));
 
 -- 4. These checks run once per row. Postgres 17 plans a SQL-language function again on every call (about half a
 --    millisecond each), while PL/pgSQL keeps the plan. Each boolean check keeps its exact body, read from the catalogue.

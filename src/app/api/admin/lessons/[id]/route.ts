@@ -7,7 +7,7 @@ export async function GET(request:Request,{params}:Context){try{const actor=awai
 export async function PUT(request:Request,{params}:Context){try{const actor=await adminRequest(request,true),body=await documentBody(request);return Response.json(await saveLesson(getPool(),actor.id,validId((await params).id),body.document,body.editVersion));}catch(error){return apiError(error);}}
 // POST makes a new draft lesson from this one.
 export async function POST(request:Request,{params}:Context){try{const actor=await adminRequest(request,true);return Response.json(await duplicateLesson(getPool(),actor.id,validId((await params).id)),{status:201});}catch(error){return apiError(error);}}
-// DELETE removes a Rootnest lesson that was never published, with its read-aloud audio files.
+// DELETE removes a Entrello lesson that was never published, with its read-aloud audio files.
 export async function DELETE(request:Request,{params}:Context){try{const actor=await adminRequest(request,true),store=getObjectStore();
   const result=await deleteDraftLesson(getPool(),actor.id,validId((await params).id));
   for(const key of result.audio) await store.remove(key).catch(()=>{});

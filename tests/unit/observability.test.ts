@@ -30,7 +30,7 @@ describe("safeError", () => {
     expect(safe.error_message).toBeUndefined();
     expect(JSON.stringify(safe)).not.toContain("parent@example.com");
   });
-  it("keeps messages Rootnest wrote itself", () => {
+  it("keeps messages Entrello wrote itself", () => {
     class ContentError extends Error { name = "ContentError"; }
     expect(safeError(new ContentError("Choose a PDF.")).error_message).toBe("Choose a PDF.");
   });

@@ -5,9 +5,9 @@
 #   GRAFANA_CLOUD_OTLP_ENDPOINT   e.g. https://otlp-gateway-prod-eu-west-2.grafana.net/otlp
 #   GRAFANA_CLOUD_INSTANCE_ID     the stack's numeric instance id (the OTLP username)
 #   GRAFANA_CLOUD_API_TOKEN       an access-policy token with metrics:write, logs:write and traces:write only
-#   ROOTNEST_DB_HOST              the database host
-#   ROOTNEST_MONITOR_PASSWORD     password of the read-only rootnest_monitor login
-#   ROOTNEST_MONITOR_DSN          host=... port=5432 user=rootnest_monitor password=... dbname=rootnest sslmode=require
+#   ENTRELLO_DB_HOST              the database host
+#   ENTRELLO_MONITOR_PASSWORD     password of the read-only entrello_monitor login
+#   ENTRELLO_MONITOR_DSN          host=... port=5432 user=entrello_monitor password=... dbname=entrello sslmode=require
 #   DEPLOYMENT_ENVIRONMENT        production or staging
 #
 # Differences from local: logs arrive from the container log router (Fluent Bit / FireLens, forward protocol),
@@ -31,11 +31,11 @@ receivers:
     endpoint: 0.0.0.0:8006
 
   postgresql:
-    endpoint: ${env:ROOTNEST_DB_HOST}:5432
+    endpoint: ${env:ENTRELLO_DB_HOST}:5432
     transport: tcp
-    username: rootnest_monitor
-    password: ${env:ROOTNEST_MONITOR_PASSWORD}
-    databases: [rootnest]
+    username: entrello_monitor
+    password: ${env:ENTRELLO_MONITOR_PASSWORD}
+    databases: [entrello]
     collection_interval: 30s
     tls:
       insecure: false
@@ -50,55 +50,55 @@ receivers:
   # Aggregates only: the monitoring.* functions (migration 0063) return counts and ages, never rows.
   sql_query:
     driver: postgres
-    datasource: ${env:ROOTNEST_MONITOR_DSN}
+    datasource: ${env:ENTRELLO_MONITOR_DSN}
     collection_interval: 30s
     queries:
       - sql: "SELECT kind, status, requests, oldest_age_seconds, expired_locks FROM monitoring.ai_queue()"
         metrics:
-          - {metric_name: rootnest.ai.queue.requests, value_column: requests, attribute_columns: [kind, status], value_type: int}
-          - {metric_name: rootnest.ai.queue.oldest_age, value_column: oldest_age_seconds, attribute_columns: [kind, status], value_type: double, unit: s}
-          - {metric_name: rootnest.ai.queue.expired_locks, value_column: expired_locks, attribute_columns: [kind, status], value_type: int}
+          - {metric_name: entrello.ai.queue.requests, value_column: requests, attribute_columns: [kind, status], value_type: int}
+          - {metric_name: entrello.ai.queue.oldest_age, value_column: oldest_age_seconds, attribute_columns: [kind, status], value_type: double, unit: s}
+          - {metric_name: entrello.ai.queue.expired_locks, value_column: expired_locks, attribute_columns: [kind, status], value_type: int}
       - sql: "SELECT month_usd, uncertain_last_day FROM monitoring.ai_spend()"
         metrics:
-          - {metric_name: rootnest.ai.spend.month, value_column: month_usd, value_type: double, unit: "{USD}"}
-          - {metric_name: rootnest.ai.spend.uncertain_last_day, value_column: uncertain_last_day, value_type: int}
+          - {metric_name: entrello.ai.spend.month, value_column: month_usd, value_type: double, unit: "{USD}"}
+          - {metric_name: entrello.ai.spend.uncertain_last_day, value_column: uncertain_last_day, value_type: int}
       - sql: "SELECT status, messages, oldest_age_seconds FROM monitoring.email_outbox()"
         metrics:
-          - {metric_name: rootnest.email.outbox.messages, value_column: messages, attribute_columns: [status], value_type: int}
-          - {metric_name: rootnest.email.outbox.oldest_age, value_column: oldest_age_seconds, attribute_columns: [status], value_type: double, unit: s}
+          - {metric_name: entrello.email.outbox.messages, value_column: messages, attribute_columns: [status], value_type: int}
+          - {metric_name: entrello.email.outbox.oldest_age, value_column: oldest_age_seconds, attribute_columns: [status], value_type: double, unit: s}
       - sql: "SELECT failed_last_hour FROM monitoring.email_outbox() LIMIT 1"
         metrics:
-          - {metric_name: rootnest.email.outbox.failed_last_hour, value_column: failed_last_hour, value_type: int}
+          - {metric_name: entrello.email.outbox.failed_last_hour, value_column: failed_last_hour, value_type: int}
       - sql: "SELECT pending, oldest_age_seconds, max_attempts FROM monitoring.media_deletion()"
         metrics:
-          - {metric_name: rootnest.storage.deletion.pending, value_column: pending, value_type: int}
-          - {metric_name: rootnest.storage.deletion.oldest_age, value_column: oldest_age_seconds, value_type: double, unit: s}
-          - {metric_name: rootnest.storage.deletion.max_attempts, value_column: max_attempts, value_type: int}
+          - {metric_name: entrello.storage.deletion.pending, value_column: pending, value_type: int}
+          - {metric_name: entrello.storage.deletion.oldest_age, value_column: oldest_age_seconds, value_type: double, unit: s}
+          - {metric_name: entrello.storage.deletion.max_attempts, value_column: max_attempts, value_type: int}
       - sql: "SELECT pending_reviews, held_comments, open_reports, published_lessons, published_paths FROM monitoring.content_queue()"
         metrics:
-          - {metric_name: rootnest.content.pending_reviews, value_column: pending_reviews, value_type: int}
-          - {metric_name: rootnest.content.held_comments, value_column: held_comments, value_type: int}
-          - {metric_name: rootnest.content.open_reports, value_column: open_reports, value_type: int}
-          - {metric_name: rootnest.content.published_lessons, value_column: published_lessons, value_type: int}
-          - {metric_name: rootnest.content.published_paths, value_column: published_paths, value_type: int}
+          - {metric_name: entrello.content.pending_reviews, value_column: pending_reviews, value_type: int}
+          - {metric_name: entrello.content.held_comments, value_column: held_comments, value_type: int}
+          - {metric_name: entrello.content.open_reports, value_column: open_reports, value_type: int}
+          - {metric_name: entrello.content.published_lessons, value_column: published_lessons, value_type: int}
+          - {metric_name: entrello.content.published_paths, value_column: published_paths, value_type: int}
       - sql: "SELECT accounts, verified, created_last_day FROM monitoring.accounts()"
         metrics:
-          - {metric_name: rootnest.accounts.total, value_column: accounts, value_type: int}
-          - {metric_name: rootnest.accounts.verified, value_column: verified, value_type: int}
-          - {metric_name: rootnest.accounts.created_last_day, value_column: created_last_day, value_type: int}
+          - {metric_name: entrello.accounts.total, value_column: accounts, value_type: int}
+          - {metric_name: entrello.accounts.verified, value_column: verified, value_type: int}
+          - {metric_name: entrello.accounts.created_last_day, value_column: created_last_day, value_type: int}
       - sql: "SELECT active, idle_in_transaction, waiting_on_locks, long_running, oldest_transaction_seconds FROM monitoring.db_activity()"
         metrics:
-          - {metric_name: rootnest.db.sessions.active, value_column: active, value_type: int}
-          - {metric_name: rootnest.db.sessions.idle_in_transaction, value_column: idle_in_transaction, value_type: int}
-          - {metric_name: rootnest.db.sessions.waiting_on_locks, value_column: waiting_on_locks, value_type: int}
-          - {metric_name: rootnest.db.sessions.long_running, value_column: long_running, value_type: int}
-          - {metric_name: rootnest.db.oldest_transaction, value_column: oldest_transaction_seconds, value_type: double, unit: s}
+          - {metric_name: entrello.db.sessions.active, value_column: active, value_type: int}
+          - {metric_name: entrello.db.sessions.idle_in_transaction, value_column: idle_in_transaction, value_type: int}
+          - {metric_name: entrello.db.sessions.waiting_on_locks, value_column: waiting_on_locks, value_type: int}
+          - {metric_name: entrello.db.sessions.long_running, value_column: long_running, value_type: int}
+          - {metric_name: entrello.db.oldest_transaction, value_column: oldest_transaction_seconds, value_type: double, unit: s}
       - sql: "SELECT available, calls, total_seconds, slow_statements FROM monitoring.statements()"
         metrics:
-          - {metric_name: rootnest.db.statements.available, value_column: available, value_type: int}
-          - {metric_name: rootnest.db.statements.calls, value_column: calls, value_type: double, data_type: sum, monotonic: true}
-          - {metric_name: rootnest.db.statements.time, value_column: total_seconds, value_type: double, data_type: sum, monotonic: true, unit: s}
-          - {metric_name: rootnest.db.statements.slow, value_column: slow_statements, value_type: int}
+          - {metric_name: entrello.db.statements.available, value_column: available, value_type: int}
+          - {metric_name: entrello.db.statements.calls, value_column: calls, value_type: double, data_type: sum, monotonic: true}
+          - {metric_name: entrello.db.statements.time, value_column: total_seconds, value_type: double, data_type: sum, monotonic: true, unit: s}
+          - {metric_name: entrello.db.statements.slow, value_column: slow_statements, value_type: int}
 
 processors:
   memory_limiter:
@@ -169,8 +169,8 @@ processors:
 
   resource/infra:
     attributes:
-      - {key: service.namespace, value: rootnest, action: insert}
-      - {key: service.name, value: rootnest-monitor, action: insert}
+      - {key: service.namespace, value: entrello, action: insert}
+      - {key: service.name, value: entrello-monitor, action: insert}
       - {key: deployment.environment.name, value: "${env:DEPLOYMENT_ENVIRONMENT}", action: insert}
   # Receivers put "which container / table" in resource attributes, which Prometheus would otherwise drop and
   # merge into one series. Copy them onto each data point (container, database, table, index).
@@ -200,7 +200,7 @@ processors:
 
 connectors:
   span_metrics:
-    namespace: rootnest.http.server
+    namespace: entrello.http.server
     histogram:
       unit: s
       explicit:

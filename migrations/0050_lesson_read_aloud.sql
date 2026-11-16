@@ -19,8 +19,8 @@ CREATE TABLE lesson_narration (
 );
 ALTER TABLE lesson_narration ENABLE ROW LEVEL SECURITY;
 -- Anyone who can see the revision can read its script and play its audio; only administrators change them.
-CREATE POLICY lesson_narration_read ON lesson_narration FOR SELECT TO rootnest_content USING(EXISTS(SELECT FROM lesson_revision r WHERE r.id=revision_id));
-CREATE POLICY lesson_narration_add ON lesson_narration FOR INSERT TO rootnest_content WITH CHECK(app_is_admin());
-CREATE POLICY lesson_narration_change ON lesson_narration FOR UPDATE TO rootnest_content USING(app_is_admin()) WITH CHECK(app_is_admin());
-CREATE POLICY lesson_narration_remove ON lesson_narration FOR DELETE TO rootnest_content USING(app_is_admin());
-GRANT SELECT,INSERT,UPDATE,DELETE ON lesson_narration TO rootnest_content;
+CREATE POLICY lesson_narration_read ON lesson_narration FOR SELECT TO entrello_content USING(EXISTS(SELECT FROM lesson_revision r WHERE r.id=revision_id));
+CREATE POLICY lesson_narration_add ON lesson_narration FOR INSERT TO entrello_content WITH CHECK(app_is_admin());
+CREATE POLICY lesson_narration_change ON lesson_narration FOR UPDATE TO entrello_content USING(app_is_admin()) WITH CHECK(app_is_admin());
+CREATE POLICY lesson_narration_remove ON lesson_narration FOR DELETE TO entrello_content USING(app_is_admin());
+GRANT SELECT,INSERT,UPDATE,DELETE ON lesson_narration TO entrello_content;

@@ -1,9 +1,9 @@
 {
-  "uid": "rootnest-database",
-  "title": "Rootnest database",
+  "uid": "entrello-database",
+  "title": "Entrello database",
   "description": "Connection pools, transaction time, PostgreSQL load and slow statements.",
   "tags": [
-    "rootnest",
+    "entrello",
     "database"
   ],
   "timezone": "browser",
@@ -46,7 +46,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service_name, pool) (rootnest_db_pool_connections{state=\"used\"})",
+          "expr": "sum by (service_name, pool) (entrello_db_pool_connections{state=\"used\"})",
           "legendFormat": "{{service_name}} {{pool}} used",
           "datasource": {
             "type": "prometheus",
@@ -55,7 +55,7 @@
         },
         {
           "refId": "B",
-          "expr": "max by (service_name, pool) (rootnest_db_pool_max)",
+          "expr": "max by (service_name, pool) (entrello_db_pool_max)",
           "legendFormat": "{{service_name}} {{pool}} max",
           "datasource": {
             "type": "prometheus",
@@ -102,7 +102,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (service_name, pool) (rootnest_db_pool_pending)",
+          "expr": "max by (service_name, pool) (entrello_db_pool_pending)",
           "legendFormat": "{{service_name}} {{pool}}",
           "datasource": {
             "type": "prometheus",
@@ -149,7 +149,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, service_name) (rate(rootnest_db_pool_wait_time_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, service_name) (rate(entrello_db_pool_wait_time_seconds_bucket[5m])))",
           "legendFormat": "{{service_name}}",
           "datasource": {
             "type": "prometheus",
@@ -197,7 +197,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, area) (rate(rootnest_db_transaction_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, area) (rate(entrello_db_transaction_duration_seconds_bucket[5m])))",
           "legendFormat": "{{area}}",
           "datasource": {
             "type": "prometheus",
@@ -245,7 +245,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (rate(rootnest_db_transaction_duration_seconds_count[5m]))",
+          "expr": "sum by (outcome) (rate(entrello_db_transaction_duration_seconds_count[5m]))",
           "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -324,7 +324,7 @@
         },
         {
           "refId": "C",
-          "expr": "max(rootnest_db_sessions_active)",
+          "expr": "max(entrello_db_sessions_active)",
           "legendFormat": "active",
           "datasource": {
             "type": "prometheus",
@@ -333,7 +333,7 @@
         },
         {
           "refId": "D",
-          "expr": "max(rootnest_db_sessions_idle_in_transaction)",
+          "expr": "max(entrello_db_sessions_idle_in_transaction)",
           "legendFormat": "idle in transaction",
           "datasource": {
             "type": "prometheus",
@@ -486,7 +486,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_db_sessions_waiting_on_locks)",
+          "expr": "max(entrello_db_sessions_waiting_on_locks)",
           "legendFormat": "waiting on locks",
           "datasource": {
             "type": "prometheus",
@@ -495,7 +495,7 @@
         },
         {
           "refId": "B",
-          "expr": "max(rootnest_db_sessions_long_running)",
+          "expr": "max(entrello_db_sessions_long_running)",
           "legendFormat": "running > 30 s",
           "datasource": {
             "type": "prometheus",
@@ -542,7 +542,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_db_oldest_transaction_seconds)",
+          "expr": "max(entrello_db_oldest_transaction_seconds)",
           "legendFormat": "age",
           "datasource": {
             "type": "prometheus",
@@ -734,7 +734,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(rootnest_log_records_total{event=\"db.slow_transaction\"}[5m]))",
+          "expr": "sum(increase(entrello_log_records_total{event=\"db.slow_transaction\"}[5m]))",
           "legendFormat": "slow transactions",
           "datasource": {
             "type": "prometheus",
@@ -743,7 +743,7 @@
         },
         {
           "refId": "B",
-          "expr": "max(rootnest_db_statements_slow)",
+          "expr": "max(entrello_db_statements_slow)",
           "legendFormat": "statements averaging > 500 ms",
           "datasource": {
             "type": "prometheus",
@@ -825,10 +825,10 @@
     {
       "type": "dashboards",
       "tags": [
-        "rootnest"
+        "entrello"
       ],
       "asDropdown": true,
-      "title": "Rootnest dashboards",
+      "title": "Entrello dashboards",
       "includeVars": false,
       "keepTime": true
     }

@@ -16,7 +16,7 @@ import {renderLesson} from '@/server/render/service';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`catalogue-admin-${randomUUID()}`,subject=`cat-${randomUUID().slice(0,8)}`,other=`cat-${randomUUID().slice(0,8)}`;
 const ids:Record<string,{lessonId:string;revisionId:string}>={};
 const lessons:string[]=[];

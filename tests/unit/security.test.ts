@@ -6,7 +6,7 @@ import { readVoiceConfig } from "@/config/voice";
 const headers = (values: Record<string, string>) => new Headers(values);
 
 describe("security headers", () => {
-  it("lets only Rootnest's own origin run script, and nothing frame the site", () => {
+  it("lets only Entrello's own origin run script, and nothing frame the site", () => {
     const policy = contentSecurityPolicy(false);
     expect(policy).toContain("default-src 'self'");
     expect(policy).toContain("script-src 'self' 'unsafe-inline';");

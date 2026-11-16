@@ -70,7 +70,7 @@ function Result({query,total,noun}:{query:ReviewQuery;total:number;noun:[string,
 function Maker({item}:{item:ReviewItem}){
   if(item.contributed) return <span className="studio-maker is-parent"><Users size={13} aria-hidden="true"/>From a parent</span>;
   if(item.origin==='ai') return <span className="studio-maker is-ai"><Sparkles size={13} aria-hidden="true"/>Made with AI</span>;
-  return <span className="studio-maker">Rootnest team</span>;
+  return <span className="studio-maker">Entrello team</span>;
 }
 // Admins can approve a waiting lesson from the queue; everyone else opens it to review.
 function Rows({items,empty,admin=false}:{items:ReviewItem[];empty:string;admin?:boolean}){

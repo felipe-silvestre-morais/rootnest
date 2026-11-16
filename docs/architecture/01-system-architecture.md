@@ -1,12 +1,12 @@
 # 1. System architecture
 
-This page explains how Rootnest's parts fit together: what runs, what each part owns, and how a request moves through the system. Read it before changing anything that crosses a boundary (database access, storage, rendering, background work, AI).
+This page explains how Entrello's parts fit together: what runs, what each part owns, and how a request moves through the system. Read it before changing anything that crosses a boundary (database access, storage, rendering, background work, AI).
 
 Diagrams use [Mermaid](https://mermaid.js.org/), which GitHub renders in place.
 
 ## 1.1 The system on one page
 
-Rootnest is **one Next.js application** plus a few **background processes** that share one **PostgreSQL** database and one **private S3-compatible bucket**. There is no separate API service, no message broker and no cache server: queues live in PostgreSQL tables, and files are always served through the app.
+Entrello is **one Next.js application** plus a few **background processes** that share one **PostgreSQL** database and one **private S3-compatible bucket**. There is no separate API service, no message broker and no cache server: queues live in PostgreSQL tables, and files are always served through the app.
 
 ```mermaid
 flowchart LR
@@ -15,7 +15,7 @@ flowchart LR
     S[Editors and admins<br/>browser]
   end
 
-  subgraph App["Rootnest web app (Next.js 16, Node 24)"]
+  subgraph App["Entrello web app (Next.js 16, Node 24)"]
     UI[Pages<br/>src/app]
     API[API routes<br/>src/app/api]
     SVC[Services<br/>src/server]
@@ -116,8 +116,8 @@ sequenceDiagram
   A-->>R: actor id and role
   R->>S: service(pool, actor.id, input)
   S->>PG: BEGIN
-  S->>PG: SET LOCAL ROLE rootnest_content
-  S->>PG: set_config('rootnest.user_id', actor)
+  S->>PG: SET LOCAL ROLE entrello_content
+  S->>PG: set_config('entrello.user_id', actor)
   S->>PG: queries, filtered by row-level security
   S->>PG: COMMIT (or ROLLBACK on error)
   S-->>R: result or ContentError(status)
@@ -126,8 +126,8 @@ sequenceDiagram
 
 Security is enforced twice. The service checks the role (`assertAdmin`, `assertReviewer`), and the database enforces it again:
 
-- **Database roles.** `rootnest` owns the schema and runs migrations. `rootnest_runtime` is the login the app uses; it has no table rights of its own. It only switches into `rootnest_content`, a `NOLOGIN` role that row-level security applies to (`NOBYPASSRLS`).
-- **Row-level security.** Policies call `app_actor()`, `app_is_admin()` and `app_can_review()`, which read `rootnest.user_id` set for the transaction. A parent can only see their own drafts, library and plan, even if a service has a bug.
+- **Database roles.** `entrello` owns the schema and runs migrations. `entrello_runtime` is the login the app uses; it has no table rights of its own. It only switches into `entrello_content`, a `NOLOGIN` role that row-level security applies to (`NOBYPASSRLS`).
+- **Row-level security.** Policies call `app_actor()`, `app_is_admin()` and `app_can_review()`, which read `entrello.user_id` set for the transaction. A parent can only see their own drafts, library and plan, even if a service has a bug.
 - **Triggers** guard editorial rules: frozen approved revisions, allowed status changes, the contribution agreement and an append-only `editorial_event` history.
 - **Public reads** pass `actor = null`, so RLS shows only approved public content.
 

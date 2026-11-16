@@ -6,7 +6,7 @@ import {occasionIds,occasions,type Occasion} from '@/features/occasions/registry
 import {OccasionPreview} from './occasion-decor';
 
 const choices:{id:Occasion;label:string;description:string}[]=[
-  {id:'none',label:'No theme',description:'Rootnest as it always looks. No decorations.'},
+  {id:'none',label:'No theme',description:'Entrello as it always looks. No decorations.'},
   ...occasionIds.map(id=>({id,label:occasions[id].label,description:occasions[id].description}))
 ];
 const labelOf=(id:Occasion)=>choices.find(choice=>choice.id===id)?.label??'No theme';
@@ -20,7 +20,7 @@ export function OccasionAdmin({current}:{current:Occasion}){
       const response=await fetch('/api/admin/occasion',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({occasion:choice})}),data=await response.json();
       if(!response.ok)throw new Error(data.message);
       setSaved(data.occasion);
-      setMessage(data.occasion==='none'?'The theme is off. Families see the usual Rootnest within about a minute.':`${labelOf(data.occasion)} is on. Families see it within about a minute.`);
+      setMessage(data.occasion==='none'?'The theme is off. Families see the usual Entrello within about a minute.':`${labelOf(data.occasion)} is on. Families see it within about a minute.`);
       router.refresh();
     }catch(problem){setError(problem instanceof Error&&problem.message?problem.message:'That did not save. Please try again.');}
     finally{setBusy(false);}

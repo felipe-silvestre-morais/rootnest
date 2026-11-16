@@ -32,4 +32,4 @@ CREATE FUNCTION recent_path_activity(since timestamptz) RETURNS TABLE(path_id uu
  SELECT b.path_id,count(*)::bigint FROM saved_path b WHERE b.saved_at>=since GROUP BY b.path_id
 $$;
 REVOKE ALL ON FUNCTION recent_lesson_activity(timestamptz),recent_path_activity(timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION recent_lesson_activity(timestamptz),recent_path_activity(timestamptz) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION recent_lesson_activity(timestamptz),recent_path_activity(timestamptz) TO entrello_content;

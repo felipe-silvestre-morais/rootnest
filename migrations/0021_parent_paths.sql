@@ -14,7 +14,7 @@ $$;
 CREATE FUNCTION guard_path_kind() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='INSERT' THEN
-  IF current_user='rootnest_content' AND NOT app_is_admin() THEN NEW.kind='parent'; END IF;
+  IF current_user='entrello_content' AND NOT app_is_admin() THEN NEW.kind='parent'; END IF;
   IF NEW.kind='curated' AND (NEW.adapted_from_path_id IS NOT NULL OR NEW.adapted_from_title<>'') THEN RAISE EXCEPTION 'Curated paths are not adaptations' USING ERRCODE='23514'; END IF;
   RETURN NEW;
  END IF;
@@ -68,8 +68,8 @@ CREATE OR REPLACE FUNCTION can_edit_path_revision(target uuid) RETURNS boolean L
  SELECT EXISTS(SELECT FROM path_revision WHERE id=target AND (owns_path(path_id) OR (app_can_review() AND path_is_curated(path_id))))
 $$;
 DROP POLICY path_update ON learning_path;
-CREATE POLICY path_update ON learning_path FOR UPDATE TO rootnest_content USING(owns_path(id) OR (app_can_review() AND kind='curated')) WITH CHECK(owner_id=app_actor() OR (app_can_review() AND kind='curated'));
+CREATE POLICY path_update ON learning_path FOR UPDATE TO entrello_content USING(owns_path(id) OR (app_can_review() AND kind='curated')) WITH CHECK(owner_id=app_actor() OR (app_can_review() AND kind='curated'));
 DROP POLICY path_delete ON learning_path;
-CREATE POLICY path_delete ON learning_path FOR DELETE TO rootnest_content USING(owns_path(id) OR (app_is_admin() AND kind='curated'));
+CREATE POLICY path_delete ON learning_path FOR DELETE TO entrello_content USING(owns_path(id) OR (app_is_admin() AND kind='curated'));
 DROP POLICY path_revision_write ON path_revision;
-CREATE POLICY path_revision_write ON path_revision FOR ALL TO rootnest_content USING(owns_path(path_id) OR (app_can_review() AND path_is_curated(path_id))) WITH CHECK(owns_path(path_id) OR (app_can_review() AND path_is_curated(path_id)));
+CREATE POLICY path_revision_write ON path_revision FOR ALL TO entrello_content USING(owns_path(path_id) OR (app_can_review() AND path_is_curated(path_id))) WITH CHECK(owns_path(path_id) OR (app_can_review() AND path_is_curated(path_id)));

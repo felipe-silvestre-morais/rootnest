@@ -1,7 +1,7 @@
 import type { ReadableSpan, Span, SpanProcessor } from "@opentelemetry/sdk-trace";
 import { pathOnly, scrub } from "./redact";
 
-// Library instrumentation records more than Rootnest wants to keep: full URLs (Explore search text is in ?q=),
+// Library instrumentation records more than Entrello wants to keep: full URLs (Explore search text is in ?q=),
 // client addresses, user agents and exception messages (PostgreSQL echoes failing values in them). This processor
 // runs before export and removes them. The collector repeats the same clean-up (observability/collector) in case
 // a library upgrade adds an attribute this list doesn't know yet.

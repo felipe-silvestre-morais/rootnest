@@ -15,7 +15,7 @@ import {draftPostWithAi} from '@/server/blog/ai';
 
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const run=randomUUID().slice(0,8),admin=`blog-admin-${run}`,moderator=`blog-mod-${run}`,parent=`blog-parent-${run}`,users=[admin,moderator,parent],subject=`blog-${run}`;
 const lessons:string[]=[],posts:string[]=[];
 let cover:string,publicLesson:string,privateLesson:string;

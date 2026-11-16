@@ -15,7 +15,7 @@ export function generateMetadata(): Metadata {
   const indexed = searchIndexing();
   return {
     metadataBase: new URL(siteOrigin()),
-    title: { default: "Rootnest — Learning starts together", template: "%s | Rootnest" },
+    title: { default: "Entrello — Learning starts together", template: "%s | Entrello" },
     description: site.description,
     icons: { icon: "/icon.svg" },
     openGraph: { siteName: site.name, locale: "en_GB", type: "website" },

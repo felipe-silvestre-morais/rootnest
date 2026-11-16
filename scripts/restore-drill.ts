@@ -21,7 +21,7 @@ for(const item of manifest.media){
   const bytes=await readFile(join(folder,'media',...item.key.split('/'))).catch(()=>null);
   if(!bytes||sha(bytes)!==item.sha256)problems.push(`Media object ${item.key} is missing or changed.`);
 }
-const scratch='rootnest_restore_drill',url=new URL(databaseUrl);url.pathname=`/${scratch}`;
+const scratch='entrello_restore_drill',url=new URL(databaseUrl);url.pathname=`/${scratch}`;
 const admin=createPool({...process.env,DATABASE_URL:databaseUrl});
 try{
   await admin.query(`DROP DATABASE IF EXISTS ${scratch} WITH (FORCE)`);
@@ -33,9 +33,9 @@ try{
       const n=(await restored.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
       if(n!==expected)problems.push(`${table}: ${n} rows restored, ${expected} expected.`);
     }
-    const migrations=(await restored.query('SELECT name FROM rootnest_migration ORDER BY name')).rows.map(row=>row.name);
+    const migrations=(await restored.query('SELECT name FROM entrello_migration ORDER BY name')).rows.map(row=>row.name);
     if(JSON.stringify(migrations)!==JSON.stringify(manifest.database.migrations))problems.push('Restored migrations differ from the backup manifest.');
-    const unprotected=(await restored.query("SELECT string_agg(c.relname,', ') AS names FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity AND has_table_privilege('rootnest_content',c.oid,'SELECT')")).rows[0].names;
+    const unprotected=(await restored.query("SELECT string_agg(c.relname,', ') AS names FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity AND has_table_privilege('entrello_content',c.oid,'SELECT')")).rows[0].names;
     if(unprotected)problems.push(`Row-level security is missing after restore on: ${unprotected}.`);
   }finally{await restored.end();}
 }finally{

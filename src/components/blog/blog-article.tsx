@@ -26,7 +26,7 @@ export function BlogArticle({post,staff,signedIn,more,home=false}:{post:BlogPost
   return <article className={styles.article}>
     {post.status==='published'&&<StructuredData data={{'@context':'https://schema.org','@type':'BlogPosting',headline:post.title,description:post.summary,datePublished:post.publishedAt,dateModified:post.updatedAt,
       url:`${origin}${path}`,image:post.coverAssetId?`${origin}${blogImageSrc(post.id,post.coverAssetId)}`:undefined,
-      author:author?{'@type':'Person',name:author,worksFor:{'@type':'Organization',name:'Rootnest'}}:{'@type':'Organization',name:'Rootnest'},publisher:{'@type':'Organization',name:'Rootnest'},inLanguage:'en-GB'}}/>}
+      author:author?{'@type':'Person',name:author,worksFor:{'@type':'Organization',name:'Entrello'}}:{'@type':'Organization',name:'Entrello'},publisher:{'@type':'Organization',name:'Entrello'},inLanguage:'en-GB'}}/>}
     {staff&&<div className={styles.draftBanner} role="note"><span>{post.status==='draft'?'Draft preview. Only moderators and administrators can see this post.':`Published ${post.publishedAt?blogDate(post.publishedAt):''}. You see an edit link because you are staff.`}</span>
       <Link href={`/admin/blog/${post.id}`}><Pencil size={14} aria-hidden="true"/> Edit this post</Link></div>}
     {!home&&<Link className={styles.back} href="/blog"><ArrowLeft size={16} aria-hidden="true"/>The blog</Link>}
@@ -35,9 +35,9 @@ export function BlogArticle({post,staff,signedIn,more,home=false}:{post:BlogPost
       <h1 className={styles.articleTitle}>{home?<Link href={path}>{post.title}</Link>:post.title}</h1>
       {post.summary&&<p className={styles.lead}>{post.summary}</p>}
       <div className={styles.details}>
-        <p className={styles.byline}>{author&&<>By <strong>{author}</strong><span aria-hidden="true">·</span></>}<strong>The Rootnest team</strong></p>
+        <p className={styles.byline}>{author&&<>By <strong>{author}</strong><span aria-hidden="true">·</span></>}<strong>The Entrello team</strong></p>
         <BlogMeta post={post} showHearts={false}/>
-        {post.status==='published'&&<span className={styles.detailActions}><HeartButton postId={post.id} initial={hearts} signedIn={signedIn} returnTo={path}/><ShareButton path={path} title={post.title} label="Share" text="Have a look at this on Rootnest"/></span>}
+        {post.status==='published'&&<span className={styles.detailActions}><HeartButton postId={post.id} initial={hearts} signedIn={signedIn} returnTo={path}/><ShareButton path={path} title={post.title} label="Share" text="Have a look at this on Entrello"/></span>}
       </div>
     </header>
     {post.coverAssetId&&<BlogCover post={post} size="full" className={styles.articleCover}/>}

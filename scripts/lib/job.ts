@@ -1,13 +1,13 @@
 import { counter, gauge, histogram, log, slowSecondsBuckets } from "../../src/server/observability";
 
-const runs = histogram("rootnest.job.duration", "s", slowSecondsBuckets, "Scheduled job run time by outcome.");
-const failures = counter("rootnest.worker.loop.failures", "{failure}", "Worker loop or job failures.");
+const runs = histogram("entrello.job.duration", "s", slowSecondsBuckets, "Scheduled job run time by outcome.");
+const failures = counter("entrello.worker.loop.failures", "{failure}", "Worker loop or job failures.");
 let lastSuccess: { job: string; at: number } | undefined;
-gauge("rootnest.job.last_success", "s", () => lastSuccess ? [[lastSuccess.at, { job_name: lastSuccess.job }]] : [], "When each scheduled job last finished without error (Unix seconds).");
+gauge("entrello.job.last_success", "s", () => lastSuccess ? [[lastSuccess.at, { job_name: lastSuccess.job }]] : [], "When each scheduled job last finished without error (Unix seconds).");
 
 /**
  * Runs one scheduled job (cleanup, prune, backup…): logs job.completed or job.failed with its duration and
- * records rootnest.job.last_success, which the ScheduledJobMissed alert watches. Sets a failing exit code on error.
+ * records entrello.job.last_success, which the ScheduledJobMissed alert watches. Sets a failing exit code on error.
  */
 export async function runJob(job: string, work: () => Promise<unknown>) {
   const started = performance.now();

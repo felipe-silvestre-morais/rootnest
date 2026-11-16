@@ -12,13 +12,13 @@ const subjects = [{ label: "Maths", id: "maths", symbol: "123" }, { label: "Scie
 
 const questions = [
   { question: "Do I need teaching experience?", answer: "No. Each lesson includes guidance to help you get started, with answers and conversation prompts where relevant. You bring your knowledge of your child. We help with a place to begin." },
-  { question: "What ages is Rootnest for?", answer: "Our lessons are designed for children aged 3–13. Filter by age and interest to find a starting point. Age ranges are a guide, so choose what feels right for the child in front of you." },
+  { question: "What ages is Entrello for?", answer: "Our lessons are designed for children aged 3–13. Filter by age and interest to find a starting point. Age ranges are a guide, so choose what feels right for the child in front of you." },
   { question: "How do the printable lessons work?", answer: "Explore a lesson, look through its preview, then download the PDF and print on A4 paper. You can see the suggested time and materials before you start. Teaching guidance stays with you while your child explores the activity." },
-  { question: "Can I use Rootnest in my classroom?", answer: "Teachers can explore the same reviewed lessons and printable activities, choosing what fits their learners. Use the age, subject, activity type and time filters to find an activity to support what you’re teaching." },
+  { question: "Can I use Entrello in my classroom?", answer: "Teachers can explore the same reviewed lessons and printable activities, choosing what fits their learners. Use the age, subject, activity type and time filters to find an activity to support what you’re teaching." },
   { question: "Do I need an account to explore?", answer: "You can browse lessons and see previews before joining. Create an account when you’re ready to save lessons and learning paths in My Library." },
 ];
 
-// A real lesson and a real learning path show what Rootnest is; the page still reads well when either is missing.
+// A real lesson and a real learning path show what Entrello is; the page still reads well when either is missing.
 export function LandingPage({ lesson = null, path = null }: { lesson?: ShowcaseLesson | null; path?: PathView | null }) {
   return <div className={styles.landing}>
     <section className={`container ${styles.hero}`} aria-labelledby="welcome-title">
@@ -46,7 +46,7 @@ export function LandingPage({ lesson = null, path = null }: { lesson?: ShowcaseL
     <PathStory path={path} />
 
 
-    <section id="how-it-works" className={`container ${styles.journeySection}`} aria-labelledby="journey-title"><div className={styles.sectionIntro}><p className={styles.sectionLabel}>How Rootnest works</p><h2 id="journey-title">From “why?” to “we did it!”<br />in four small steps.</h2></div><LandingJourney /></section>
+    <section id="how-it-works" className={`container ${styles.journeySection}`} aria-labelledby="journey-title"><div className={styles.sectionIntro}><p className={styles.sectionLabel}>How Entrello works</p><h2 id="journey-title">From “why?” to “we did it!”<br />in four small steps.</h2></div><LandingJourney /></section>
 
     <section className={`container ${styles.subjectSection}`} aria-labelledby="subject-title"><h2 id="subject-title">One question can open a whole new world.</h2><div className={styles.subjectLinks}>{subjects.map(subject => <Link key={subject.id} href={`/explore?subject=${subject.id}`}><span aria-hidden="true">{subject.symbol}</span>{subject.label}</Link>)}</div></section>
 

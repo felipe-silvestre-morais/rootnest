@@ -14,7 +14,7 @@ import {confirmAction} from '@/components/ui/confirm';
 type Options={subjects:{id:string;name:string}[];lessons:LessonOption[]};
 type Info={title:string;subject:string;subjectId:string;ageMin:number|null;ageMax:number|null;minutes:number;state:ParentStep['state']};
 const subscribe=(run:()=>void)=>{window.addEventListener('storage',run);return()=>window.removeEventListener('storage',run);};
-const notices:Record<string,string>={created:'Your path is saved. Only you and Rootnest admins can see it until you share it.',saved:'Changes saved.',savedShared:'Changes saved. Families who use this path see them straight away.',adapted:'Your own copy is ready. Change anything you like; the original stays as it is.',
+const notices:Record<string,string>={created:'Your path is saved. Only you and Entrello admins can see it until you share it.',saved:'Changes saved.',savedShared:'Changes saved. Families who use this path see them straight away.',adapted:'Your own copy is ready. Change anything you like; the original stays as it is.',
   shared:'Shared with the community. Families can now find it in Learning paths.',unshared:'Sharing stopped. Families who saved it can still use it.'};
 const ages=Array.from({length:11},(_,i)=>i+3);
 
@@ -23,7 +23,7 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
   const firstSubject=options.subjects.find(subject=>savedSubjects.has(subject.id))?.id??options.subjects[0]?.id??'';
   const initial=path?.document??{title:'',description:'',subjectId:firstSubject,ageMin:3,ageMax:13,goal:'',prerequisites:[],tags:[],revisionIds:[]};
   const [doc,setDoc]=useState<PathDocument>(initial),[saved,setSaved]=useState(JSON.stringify(initial)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(notices[notice]??''),[announce,setAnnounce]=useState(''),[query,setQuery]=useState(''),[fitOnly,setFitOnly]=useState(false),[dragging,setDragging]=useState<number|null>(null);
-  const dirty=JSON.stringify(doc)!==saved,storageKey=`rootnest:my-path:${actorId}:${path?.pathId??'new'}`;
+  const dirty=JSON.stringify(doc)!==saved,storageKey=`entrello:my-path:${actorId}:${path?.pathId??'new'}`;
   const recovered=useSyncExternalStore(subscribe,()=>{try{return sessionStorage.getItem(storageKey);}catch{return null;}},()=>null);
   useEffect(()=>{if(!dirty)return;try{sessionStorage.setItem(storageKey,JSON.stringify({document:doc,base:path?.editVersion??null}));}catch{}const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,doc,storageKey,path?.editVersion]);
 
@@ -56,8 +56,8 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
   return <div className="container my-path-page">
     <header className="my-path-header"><Link className="text-link" href="/library?section=made&type=path">← My Library</Link><div className="my-path-title"><span className="studio-book" aria-hidden="true"><Route size={34}/></span><div>
       <h1>{path?doc.title||'Your path':'Make a learning path'}</h1>
-      <p>{path?<>{path.share.shared?<strong className="share-pill is-shared"><Users size={14} aria-hidden="true"/>Shared with the community</strong>:<strong className="share-pill">Private to you and Rootnest admins</strong>}</>:'Pick lessons you saved, put them in a good order, and save. You can share it with other families afterwards.'}</p>
-      {path?.adaptedFrom&&<p className="adapted-note">Adapted from {path.adaptedFromHref?<Link href={pathHref(path.adaptedFromHref.title,path.adaptedFromHref.pathId)}>“{path.adaptedFrom}”</Link>:`“${path.adaptedFrom}”`} {path.adaptedFromParent?'shared by a Rootnest parent':'by Rootnest'}</p>}</div></div>
+      <p>{path?<>{path.share.shared?<strong className="share-pill is-shared"><Users size={14} aria-hidden="true"/>Shared with the community</strong>:<strong className="share-pill">Private to you and Entrello admins</strong>}</>:'Pick lessons you saved, put them in a good order, and save. You can share it with other families afterwards.'}</p>
+      {path?.adaptedFrom&&<p className="adapted-note">Adapted from {path.adaptedFromHref?<Link href={pathHref(path.adaptedFromHref.title,path.adaptedFromHref.pathId)}>“{path.adaptedFrom}”</Link>:`“${path.adaptedFrom}”`} {path.adaptedFromParent?'shared by a Entrello parent':'by Entrello'}</p>}</div></div>
       {path&&<div className="my-path-plan"><AddToPlan kind="path" id={path.pathId} revisionId={path.revisionId}/></div>}</header>
     {message&&<p role="status" className="form-notice">{message}</p>}<p className="sr-only" aria-live="polite">{announce}</p>
     {!dirty&&recovery&&JSON.stringify(recovery)!==saved&&<div className="form-notice"><p>Unsaved changes to this path were found in this tab.</p><Button type="button" variant="secondary" onClick={()=>setDoc(recovery!)}>Restore unsaved changes</Button></div>}
@@ -111,8 +111,8 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
     <div className="save-bar">{error&&<p role="alert" className="form-error">{error}</p>}<p className="save-state">{dirty?'You have unsaved changes.':path?'All changes saved.':'Nothing saved yet.'}</p><Button type="submit" disabled={busy||(!dirty&&!!path)}>{busy?'Saving…':path?'Save changes':'Save path'}</Button></div></form>
 
     {path&&<section className="builder-card share-card" aria-labelledby="share-title"><h2 id="share-title"><Share2 size={20} aria-hidden="true"/> Share with the community</h2>
-      <p>Sharing adds this path to <Link href="/paths?from=parents">Learning paths</Link> for every family, shown as “Shared by a Rootnest parent”. Your name is never shown. Every lesson in it has already been checked by a Rootnest editor, so there is no wait. Families can save, rate, adapt and report it, and changes you save reach them straight away. You can stop sharing whenever you like.</p>
-      {path.share.blocked?<p className="form-error">A Rootnest moderator stopped sharing this path: {path.share.blocked}</p>
+      <p>Sharing adds this path to <Link href="/paths?from=parents">Learning paths</Link> for every family, shown as “Shared by a Entrello parent”. Your name is never shown. Every lesson in it has already been checked by a Entrello editor, so there is no wait. Families can save, rate, adapt and report it, and changes you save reach them straight away. You can stop sharing whenever you like.</p>
+      {path.share.blocked?<p className="form-error">A Entrello moderator stopped sharing this path: {path.share.blocked}</p>
       :path.share.shared?<><p className="form-notice">Shared. <Link className="text-link" href={pathHref(path.title,path.pathId)}>See it as other families do</Link></p>
         {path.share.problems.length>0&&<ul className="share-problems">{path.share.problems.map(problem=><li key={problem}>{problem}</li>)}</ul>}
         <div className="button-row"><Button type="button" variant="secondary" disabled={busy} onClick={()=>share('unshare')}>Stop sharing</Button></div></>

@@ -22,7 +22,7 @@ type Output={title:string;summary:string;category:string;body:string};
 export const BLOG_POST_SCHEMA={type:'object',additionalProperties:false,required:['title','summary','category','body'],properties:{
   title:{type:'string'},summary:{type:'string'},category:{type:'string',enum:Object.keys(blogCategories)},body:{type:'string'}}};
 
-export const blogWriterSystem=`You write posts for the Rootnest blog. Rootnest is a website where parents and carers find printable, parent-led lessons and learning paths for children aged 3 to 13. Rootnest editors check every lesson. The readers are parents and carers.
+export const blogWriterSystem=`You write posts for the Entrello blog. Entrello is a website where parents and carers find printable, parent-led lessons and learning paths for children aged 3 to 13. Entrello editors check every lesson. The readers are parents and carers.
 
 How to write:
 - British English. Warm, clear and practical. Short paragraphs and plain words; no jargon, hype or emojis. Speak to parents as "you".
@@ -39,7 +39,7 @@ The body uses this simple formatting only, with an empty line between blocks:
 ## Section heading
 ### Smaller heading
 **bold** and *italic*
-[words](/explore) for links: only Rootnest pages (starting with /) or https addresses that appear in the request
+[words](/explore) for links: only Entrello pages (starting with /) or https addresses that appear in the request
 - a bullet item
 1. a numbered item
 > a highlighted quote, only when the request gives the words
@@ -89,7 +89,7 @@ export async function draftPostWithAi({pool,provider,config}:{pool:Pool;provider
     await assertReviewer(client);
     const limit=await consumeLimit(pool,`blog-ai:${actor}`,20,3600);
     if(!limit.allowed)throw new ContentError('The AI has written a lot of posts in the last hour. Please try again later.',429);
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('rootnest-ai-spend'))");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('entrello-ai-spend'))");
     const control=(await client.query('SELECT paused,text_model FROM blog_ai_control()')).rows[0];
     if(control?.paused)throw new ContentError('The AI pilot is paused. An administrator can resume it on the AI pilot page.',409);
     const model=applyChoice(config,{text:control?.text_model??null,image:null,quality:null}).models.text,price=config.prices[model];

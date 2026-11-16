@@ -49,7 +49,7 @@ test('a parent rates, comments and reports; a moderator decides the report and s
   await section.getByLabel('A printing or download problem').check();
   await section.getByLabel(/What did you notice/).fill(`The square printed off-centre on ${test.info().project.name}.`);
   await section.getByRole('button',{name:'Send report'}).click();
-  await expect(section.getByText('Thank you. A Rootnest moderator will look at this soon.')).toBeVisible();
+  await expect(section.getByText('Thank you. A Entrello moderator will look at this soon.')).toBeVisible();
   await axe(page);await fits(page);
   await mkdir('artifacts/spec-14',{recursive:true});await page.screenshot({path:`artifacts/spec-14/lesson-${info.project.name}.png`,fullPage:true});
   await page.goto('/admin/moderation');await expect(page).toHaveURL(/account$/);

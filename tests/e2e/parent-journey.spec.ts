@@ -105,10 +105,10 @@ test("a lesson page shows previews, guidance, hidden answers, printing help and 
   await page.goBack();
   await expect(page.getByRole("heading", { name: "You might also like" })).toBeVisible();
   await expect(page.locator(".lesson-more .lesson-card").first()).toBeVisible();
-  await expect(page.getByText(/Checked by a Rootnest editor on/)).toBeVisible();
+  await expect(page.getByText(/Checked by a Entrello editor on/)).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download PDF" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^shape-hunt-.*-rootnest\.pdf$/);
+  expect((await download).suggestedFilename()).toMatch(/^shape-hunt-.*-entrello\.pdf$/);
   await expect(page.getByRole("status").filter({ hasText: "Download PDF downloaded" })).toBeVisible();
   const canonical = path(titles.shapes);
   await page.goto(canonical.replace("shape-hunt", "an-older-title"));

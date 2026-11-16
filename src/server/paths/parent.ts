@@ -54,19 +54,19 @@ async function writeRevision(client:PoolClient,pathId:string,doc:PathDocument,le
   return revision;
 }
 async function reserve(client:PoolClient,actor:string){
-  await client.query("SELECT pg_advisory_xact_lock(hashtext('rootnest:paths:'||$1))",[actor]);
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('entrello:paths:'||$1))",[actor]);
   if((await client.query("SELECT count(*)::int AS n FROM learning_path WHERE owner_id=$1 AND kind='parent' AND removed_at IS NULL",[actor])).rows[0].n>=parentPathLimit)throw new ContentError(`You can keep up to ${parentPathLimit} paths. Delete one you no longer use first.`,409);
 }
 const parse=(input:unknown)=>validatePath(input,false,false);
 const noTags='Add at least one tag so parents can find this path.';
-const shareMessages:Record<string,string>={'rootnest:share-blocked':'A Rootnest moderator stopped sharing this path, so it cannot be shared again.','rootnest:share-text':'Remove links, contact details or unkind words from the name and notes before sharing.','rootnest:share-lessons':'Every lesson must still be published in Explore before you can share this path.'};
+const shareMessages:Record<string,string>={'entrello:share-blocked':'A Entrello moderator stopped sharing this path, so it cannot be shared again.','entrello:share-text':'Remove links, contact details or unkind words from the name and notes before sharing.','entrello:share-lessons':'Every lesson must still be published in Explore before you can share this path.'};
 async function shareProblems(client:PoolClient,revisionId:string,items:ParentStep[]){
   const problems=items.filter(step=>step.state!=='available').map(step=>`“${step.title}” isn’t in Explore right now (it may still be waiting for review). Replace or remove it to share.`);
   if(!(await client.query('SELECT jsonb_array_length(tags) AS n FROM path_revision WHERE id=$1',[revisionId])).rows[0].n)problems.push(noTags);
   if((await client.query('SELECT path_text_flagged($1) AS flagged',[revisionId])).rows[0].flagged)problems.push('The name or notes include a link, contact details or unkind words. Remove them to share.');
   return problems;
 }
-async function decide(client:PoolClient,action:string){await client.query("SELECT set_config('rootnest.path_decision',$1,true)",[JSON.stringify({action})]);}
+async function decide(client:PoolClient,action:string){await client.query("SELECT set_config('entrello.path_decision',$1,true)",[JSON.stringify({action})]);}
 async function publish(client:PoolClient,revisionId:string){
   if(!(await client.query('SELECT jsonb_array_length(tags) AS n FROM path_revision WHERE id=$1',[revisionId])).rows[0].n)throw new ContentError(noTags,409);
   await decide(client,'share');

@@ -30,16 +30,16 @@ datasources:
         spanEndTimeShift: "5m"
       serviceMap:
         datasourceUid: prometheus
-  # Product analytics: pseudonymous events and aggregate functions only (role rootnest_monitor, migration 0063).
-  - name: Rootnest analytics
+  # Product analytics: pseudonymous events and aggregate functions only (role entrello_monitor, migration 0063).
+  - name: Entrello analytics
     uid: analytics
     type: grafana-postgresql-datasource
     url: postgres:5432
-    user: rootnest_monitor
+    user: entrello_monitor
     jsonData:
-      database: rootnest
+      database: entrello
       sslmode: disable
       postgresVersion: 1700
       timescaledb: false
     secureJsonData:
-      password: $ROOTNEST_MONITOR_PASSWORD
+      password: $ENTRELLO_MONITOR_PASSWORD

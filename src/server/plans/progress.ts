@@ -12,7 +12,7 @@ const fallback='A lesson that is no longer available';
 const isDone=(last:Date|null,reopened:Date|null)=>!!last&&(!reopened||last>reopened);
 function failure(error:unknown):never{
   const message=typeof error==='object'&&error&&'message' in error?String(error.message):'';
-  if(message.includes('rootnest:unavailable'))throw new ContentError('This lesson is no longer available, so it cannot be marked done.',409);
+  if(message.includes('entrello:unavailable'))throw new ContentError('This lesson is no longer available, so it cannot be marked done.',409);
   throw error;
 }
 async function attempt<T>(run:()=>Promise<T>){try{return await run();}catch(error){return failure(error);}}

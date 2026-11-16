@@ -1,7 +1,7 @@
 // Response headers sent with every page and API answer (next.config.ts).
 // File downloads keep their own, stricter policy (src/server/render/http.ts).
 
-// Everything Rootnest loads comes from its own origin: scripts, styles, fonts, images, audio and API calls.
+// Everything Entrello loads comes from its own origin: scripts, styles, fonts, images, audio and API calls.
 // 'unsafe-inline' stays for scripts because Next writes inline bootstrap scripts into statically built pages;
 // a per-request nonce would force every page to render on demand. No other origin may run script.
 export function contentSecurityPolicy(development: boolean) {

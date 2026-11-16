@@ -1,7 +1,7 @@
 # Spec 11 — Public catalogue, search and lesson discovery
 
 > Update, 4 November 2026 at the owner's request (migration 0048): without search words, Explore orders lessons and paths in five steps, each taking at most 4 items so one busy day cannot push everything else down:
-> 1. **New:** Rootnest's own, published in the last 7 days, newest first.
+> 1. **New:** Entrello's own, published in the last 7 days, newest first.
 > 2. **Popular this week:** at least 3 saves or downloads in the last 3 days, most first. Downloads are now also counted per day (`lesson_stat_day`); only totals are kept, never who.
 > 3. **New parents' favourites:** a parent's lesson or path published in the last 30 days with the "Parents' favourite" ribbon (4.7 or more from at least 3 ratings).
 > 4. **Like what you saved:** for a signed-in parent, lessons or paths that share a tag (or, less strongly, the subject) with what they saved. Saved items themselves are not lifted.
@@ -37,7 +37,7 @@ Every choice is a link that keeps the others, so pages work without JavaScript a
 - answers in a closed "Show answers" section, so parents can keep them for later;
 - a download panel: lesson PDF (primary), page images and the separate parent guide PDF;
 - printing help: print at actual size on A4, double-sided flip on the long edge, phone steps, and what to do without a printer;
-- a trust note with the review date, plus "Made with AI assistance and checked by a Rootnest editor" for AI-origin lessons.
+- a trust note with the review date, plus "Made with AI assistance and checked by a Entrello editor" for AI-origin lessons.
 
 Downloads are fetched with visible progress and plain-language retry if preparing the file fails, with an ordinary link as a fallback.
 

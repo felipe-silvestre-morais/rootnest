@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("visitors understand Rootnest and can start exploring", async ({ page }) => {
+test("visitors understand Entrello and can start exploring", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Their next big discovery starts with you.");
   await expect(page.getByRole("heading", { name: /One printed page/ })).toBeVisible();

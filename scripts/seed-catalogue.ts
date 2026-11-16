@@ -22,7 +22,7 @@ if(!['localhost','127.0.0.1'].includes(ownerUrl.hostname))throw new Error('The b
 const args=new Set(process.argv.slice(2));
 const owner=createPool({...process.env,DATABASE_URL:ownerUrl.toString()}),pool=createPool(process.env),store=createObjectStore();
 const editor='seed-editorial',parents=Array.from({length:6},(_,i)=>`seed-parent-${i+1}`);
-const PLACEHOLDER='rootnest-placeholder-page.png';
+const PLACEHOLDER='entrello-placeholder-page.png';
 const checklist={facts:true,ageFit:true,content:true,safety:true,rights:true,print:true,guidance:true,accessibility:true,noSourcesNeeded:true};
 const log=(message:string)=>console.log(message);
 
@@ -48,9 +48,9 @@ async function reset(){
 }
 
 async function accounts(){
-  await owner.query(`INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,'Rootnest editorial team','editorial@rootnest.test',true) ON CONFLICT DO NOTHING`,[editor]);
+  await owner.query(`INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,'Entrello editorial team','editorial@entrello.test',true) ON CONFLICT DO NOTHING`,[editor]);
   await owner.query("UPDATE app_profile SET role='admin' WHERE user_id=$1",[editor]);
-  for(const [index,id] of parents.entries())await owner.query(`INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true) ON CONFLICT DO NOTHING`,[id,`Beta parent ${index+1}`,`${id}@rootnest.test`]);
+  for(const [index,id] of parents.entries())await owner.query(`INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$2,$3,true) ON CONFLICT DO NOTHING`,[id,`Beta parent ${index+1}`,`${id}@entrello.test`]);
 }
 async function catalogueTopics(){
   const ids=new Map<string,string>();
@@ -63,7 +63,7 @@ async function catalogueTopics(){
 async function placeholder(){
   const existing=(await owner.query("SELECT id FROM media_asset WHERE owner_id=$1 AND filename=$2 AND state='ready' ORDER BY created_at LIMIT 1",[editor,PLACEHOLDER])).rows[0];
   if(existing)return existing.id as string;
-  return (await ingestImage(pool,store,editor,await placeholderPng(),{contentType:'image/png',name:PLACEHOLDER,origin:'human',rights:'Generic placeholder created by Rootnest for local beta testing',licence:'Original work'})).id;
+  return (await ingestImage(pool,store,editor,await placeholderPng(),{contentType:'image/png',name:PLACEHOLDER,origin:'human',rights:'Generic placeholder created by Entrello for local beta testing',licence:'Original work'})).id;
 }
 async function publishLessons(topicIds:Map<string,string>,asset:string){
   const revisions=new Map<string,{lessonId:string;revisionId:string}>();let created=0;

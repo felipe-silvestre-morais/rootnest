@@ -16,7 +16,7 @@ const runId=randomUUID();
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`render-admin-${randomUUID()}`,parent=`render-parent-${randomUUID()}`;
 let topicId:string,lessonId:string,revisionId:string,pages:string[]=[];
 const renderKey=async(kind:string)=>(await owner.query('SELECT object_key FROM lesson_render WHERE revision_id=$1 AND kind=$2',[revisionId,kind])).rows[0]?.object_key as string|undefined;
@@ -46,11 +46,11 @@ afterAll(async()=>{
 describe('watermarked lesson rendering',()=>{
   it('renders a draft PDF for its editor, stores it privately and reuses it',async()=>{
     const first=await renderLesson(pool,store,admin,revisionId,'pdf',`test-admin-${runId}`);
-    expect(first.mimeType).toBe('application/pdf');expect(first.filename).toBe('shapes-we-can-print-rootnest.pdf');
+    expect(first.mimeType).toBe('application/pdf');expect(first.filename).toBe('shapes-we-can-print-entrello.pdf');
     const doc=await PDFDocument.load(first.bytes);expect(doc.getPageCount()).toBe(2);
     const key=await renderKey('pdf');expect(key).toMatch(new RegExp(`^renders/${revisionId}/`));
     expect((await owner.query('SELECT FROM media_deletion WHERE object_key=$1',[key])).rowCount).toBe(0);
-    expect((await fetch(`${process.env.S3_ENDPOINT}/rootnest-test/${key}`)).status).toBe(403);
+    expect((await fetch(`${process.env.S3_ENDPOINT}/entrello-test/${key}`)).status).toBe(403);
     const again=await renderLesson(pool,store,admin,revisionId,'pdf',`test-admin-${runId}`);
     expect(await renderKey('pdf')).toBe(key);expect(Buffer.compare(again.bytes,first.bytes)).toBe(0);
   });

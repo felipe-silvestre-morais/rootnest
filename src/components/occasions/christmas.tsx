@@ -1,4 +1,4 @@
-// The Christmas theme's pieces, drawn for Rootnest (no third-party images). Every piece is decoration only: the
+// The Christmas theme's pieces, drawn for Entrello (no third-party images). Every piece is decoration only: the
 // wrapper in occasion-decor.tsx hides it from screen readers, and CSS (globals.css, "Occasion themes") places,
 // animates and hides it. Motion runs only when the visitor has not asked for less, and settles within seconds.
 
@@ -14,7 +14,7 @@ export function ChristmasGarland() {
     </svg>)}</span>;
 }
 
-// A small Santa hat that sits on the Rootnest book.
+// A small Santa hat that sits on the Entrello book.
 export function ChristmasHat() {
   return <svg className="xmas-hat" viewBox="0 0 40 32" width="26" height="21">
     <path d="M6 24C8 13 15 5 26 4c5 0 8 3 9 8l-4 2c-1-3-3-4-5-4-6 1-10 7-11 14Z" fill="#d23c35" />

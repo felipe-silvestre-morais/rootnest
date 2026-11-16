@@ -23,7 +23,7 @@ export function PilotFlow({config}:{config:AiConfig}){
       {title:'Draw the page',who:`${m.image}, ${config.imageQuality} quality`,text:'The page image prompt plus the safety rules, what page 1 covers and the page image rules. Page 2 of a two-page lesson uses the page 2 activity prompt instead, with page 1 attached so it matches. Each page, text and pictures, is one image, drawn once.'},
       {title:'Image safety check',who:m.moderation,text:'Checks the finished picture.',stop:'A flagged image stops the request as Blocked.'}]},
     {title:'Lesson details',icon:ScrollText,steps:[
-      {title:'Write the details',who:m.text,text:'Reads every final page with the lesson details prompt and returns the title, summary, learning goals, what to know first, tags, page descriptions, parent guidance, answers, time and facts to check. Rootnest counts the words and notes any field outside its range.'},
+      {title:'Write the details',who:m.text,text:'Reads every final page with the lesson details prompt and returns the title, summary, learning goals, what to know first, tags, page descriptions, parent guidance, answers, time and facts to check. Entrello counts the words and notes any field outside its range.'},
       {title:'Details safety check',who:m.moderation,text:'Checks everything a parent or child will read.',stop:'Flagged text stops the request as Blocked.'}]},
     {title:'A person decides',icon:FileText,steps:[
       {title:'Private draft',who:'Lesson Studio',text:'The draft opens for the creator, marked as AI-generated and not reviewed. Check each page there, and redraw one with a change request if it needs fixing. It is never published on its own: an editor must review it first.'}]}
@@ -48,7 +48,7 @@ export function PathFlow({config}:{config:AiConfig}){
       {title:'The creator fills in the form',who:'Admin',text:'Subject, topic, ages, number of lessons and their own words, merged into the learning path prompt on the Prompts tab.'},
       {title:'Request safety check',who:m.moderation,text:'Checks the creator’s words before anything is planned.',stop:'Flagged words stop the request as Blocked.'}]},
     {title:'The plan',icon:ListOrdered,steps:[
-      {title:'Plan the lessons',who:m.text,text:'Returns the path’s title, summary, learning goal, before you begin and tags, and each lesson’s title, description, type, pages, what page 1 covers and any page 2 activity, in teaching order. Rootnest counts the words and notes any field outside its range.'},
+      {title:'Plan the lessons',who:m.text,text:'Returns the path’s title, summary, learning goal, before you begin and tags, and each lesson’s title, description, type, pages, what page 1 covers and any page 2 activity, in teaching order. Entrello counts the words and notes any field outside its range.'},
       {title:'Plan safety check',who:m.moderation,text:'Checks everything a parent will read.',stop:'Flagged text stops the request as Blocked.'},
       {title:'Draw the cover',who:`${m.image}, ${config.imageQuality} quality`,text:'One landscape picture with no words, from the path cover prompt, checked like a page.',stop:'If the cover cannot be drawn, the path is still ready: make one from the path.'}]},
     {title:'A person decides',icon:Route,steps:[

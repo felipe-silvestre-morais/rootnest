@@ -1,88 +1,88 @@
-# Rootnest alert rules: one file for local Prometheus (npm run obs:up) and Grafana Cloud
+# Entrello alert rules: one file for local Prometheus (npm run obs:up) and Grafana Cloud
 # (mimirtool rules sync, docs/operations/observability.md). Thresholds are starting points; tune them after the
 # staging load test. Each rule's runbook is the matching heading in docs/operations/observability.md.
 #
-# severity: page = act now, warn = look today. Tests: observability/alerts/rootnest.rules.test.yaml
+# severity: page = act now, warn = look today. Tests: observability/alerts/entrello.rules.test.yaml
 # (npm run obs:test-rules). Every series comes from OpenTelemetry, so names follow the OTLP-to-Prometheus
 # convention: dots become underscores, counters end in _total, durations in _seconds.
 groups:
-  - name: rootnest-web
+  - name: entrello-web
     rules:
       - alert: WebErrorRateHigh
         expr: |
-          sum(rate(rootnest_http_server_calls_total{service_name="rootnest-web", http_status_code=~"5.."}[5m]))
-            / sum(rate(rootnest_http_server_calls_total{service_name="rootnest-web"}[5m])) > 0.02
-          and sum(rate(rootnest_http_server_calls_total{service_name="rootnest-web"}[5m])) > 1
+          sum(rate(entrello_http_server_calls_total{service_name="entrello-web", http_status_code=~"5.."}[5m]))
+            / sum(rate(entrello_http_server_calls_total{service_name="entrello-web"}[5m])) > 0.02
+          and sum(rate(entrello_http_server_calls_total{service_name="entrello-web"}[5m])) > 1
         for: 5m
-        labels: {severity: page, service: rootnest-web}
+        labels: {severity: page, service: entrello-web}
         annotations:
           summary: "More than 2% of requests are failing with server errors."
           runbook_url: "docs/operations/observability.md#weberrorratehigh"
       - alert: WebErrorRateElevated
         expr: |
-          sum(rate(rootnest_http_server_calls_total{service_name="rootnest-web", http_status_code=~"5.."}[15m]))
-            / sum(rate(rootnest_http_server_calls_total{service_name="rootnest-web"}[15m])) > 0.01
-          and sum(increase(rootnest_http_server_calls_total{service_name="rootnest-web", http_status_code=~"5.."}[15m])) >= 5
+          sum(rate(entrello_http_server_calls_total{service_name="entrello-web", http_status_code=~"5.."}[15m]))
+            / sum(rate(entrello_http_server_calls_total{service_name="entrello-web"}[15m])) > 0.01
+          and sum(increase(entrello_http_server_calls_total{service_name="entrello-web", http_status_code=~"5.."}[15m])) >= 5
         for: 15m
-        labels: {severity: warn, service: rootnest-web}
+        labels: {severity: warn, service: entrello-web}
         annotations:
           summary: "More than 1% of requests have failed for 15 minutes."
           runbook_url: "docs/operations/observability.md#weberrorrateelevated"
       - alert: UnhandledErrorsSpike
         expr: |
-          (sum(increase(rootnest_http_unhandled_errors_total[5m])) or vector(0))
-            + (sum(increase(rootnest_api_errors_total{kind="unexpected"}[5m])) or vector(0)) > 10
+          (sum(increase(entrello_http_unhandled_errors_total[5m])) or vector(0))
+            + (sum(increase(entrello_api_errors_total{kind="unexpected"}[5m])) or vector(0)) > 10
         for: 5m
-        labels: {severity: warn, service: rootnest-web}
+        labels: {severity: warn, service: entrello-web}
         annotations:
           summary: "More than 10 unexpected errors in 5 minutes. Logs: event http.unhandled_error or api.operation_failed."
           runbook_url: "docs/operations/observability.md#unhandlederrorsspike"
       # Pages only: renders, downloads and read-aloud are slow by nature and have their own rule.
       - alert: PagesSlow
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(rootnest_http_server_duration_seconds_bucket{service_name="rootnest-web",
+          histogram_quantile(0.95, sum by (le) (rate(entrello_http_server_duration_seconds_bucket{service_name="entrello-web",
             http_route!~"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched"}[10m]))) > 1.5
         for: 10m
-        labels: {severity: warn, service: rootnest-web}
+        labels: {severity: warn, service: entrello-web}
         annotations:
           summary: "95% of page requests take up to {{ $value | humanizeDuration }}."
           runbook_url: "docs/operations/observability.md#pagesslow"
       - alert: PagesVerySlow
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(rootnest_http_server_duration_seconds_bucket{service_name="rootnest-web",
+          histogram_quantile(0.95, sum by (le) (rate(entrello_http_server_duration_seconds_bucket{service_name="entrello-web",
             http_route!~"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched"}[10m]))) > 3
         for: 10m
-        labels: {severity: page, service: rootnest-web}
+        labels: {severity: page, service: entrello-web}
         annotations:
           summary: "Pages are very slow: 95th percentile {{ $value | humanizeDuration }}."
           runbook_url: "docs/operations/observability.md#pagesslow"
       - alert: RendersSlow
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(rootnest_render_duration_seconds_bucket{cache="miss"}[10m]))) > 10
-          or sum(increase(rootnest_render_limited_total[10m])) > 20
+          histogram_quantile(0.95, sum by (le) (rate(entrello_render_duration_seconds_bucket{cache="miss"}[10m]))) > 10
+          or sum(increase(entrello_render_limited_total[10m])) > 20
         for: 10m
-        labels: {severity: warn, service: rootnest-web}
+        labels: {severity: warn, service: entrello-web}
         annotations:
           summary: "Lesson PDFs and page images are slow to render, or requests are being turned away."
           runbook_url: "docs/operations/observability.md#rendersslow"
       - alert: ReadinessFailing
         expr: |
           max by (http_url) (httpcheck_status{http_url=~".*/api/health/ready", http_status_class="2xx"}) == 0
-          or sum by (component) (increase(rootnest_health_checks_total{outcome="error"}[2m])) >= 2
+          or sum by (component) (increase(entrello_health_checks_total{outcome="error"}[2m])) >= 2
         for: 1m
-        labels: {severity: page, service: rootnest-web}
+        labels: {severity: page, service: entrello-web}
         annotations:
           summary: "The readiness check is failing ({{ $labels.component }}{{ $labels.http_url }}): the database or storage is unreachable."
           runbook_url: "docs/operations/observability.md#readinessfailing"
-      - alert: RootnestDown
-        expr: absent(rootnest_process_start_time_seconds{service_name="rootnest-web"})
+      - alert: EntrelloDown
+        expr: absent(entrello_process_start_time_seconds{service_name="entrello-web"})
         for: 3m
-        labels: {severity: page, service: rootnest-web}
+        labels: {severity: page, service: entrello-web}
         annotations:
           summary: "The web app has stopped reporting: it is down, or its telemetry is broken."
-          runbook_url: "docs/operations/observability.md#rootnestdown"
+          runbook_url: "docs/operations/observability.md#entrellodown"
       - alert: CrashLoop
-        expr: changes(rootnest_process_start_time_seconds[15m]) > 3
+        expr: changes(entrello_process_start_time_seconds[15m]) > 3
         labels: {severity: page}
         annotations:
           summary: "{{ $labels.service_name }} restarted more than 3 times in 15 minutes."
@@ -103,27 +103,27 @@ groups:
           summary: "{{ $labels.service_name }} uses {{ $value | humanize1024 }}B of memory."
           runbook_url: "docs/operations/observability.md#memoryhigh"
       - alert: HostCpuHigh
-        expr: sum by (service_name) (process_cpu_utilization{service_name="rootnest-web"}) > 0.85
+        expr: sum by (service_name) (process_cpu_utilization{service_name="entrello-web"}) > 0.85
         for: 10m
-        labels: {severity: warn, service: rootnest-web}
+        labels: {severity: warn, service: entrello-web}
         annotations:
           summary: "The web process has used more than 85% CPU for 10 minutes."
           runbook_url: "docs/operations/observability.md#hostcpuhigh"
 
-  - name: rootnest-database
+  - name: entrello-database
     rules:
       - alert: DbPoolSaturated
         expr: |
-          max by (service_name, pool) (rootnest_db_pool_connections{state="used"}
-            / ignoring (state) rootnest_db_pool_max) > 0.9
-          or max by (service_name, pool) (rootnest_db_pool_pending) > 0
+          max by (service_name, pool) (entrello_db_pool_connections{state="used"}
+            / ignoring (state) entrello_db_pool_max) > 0.9
+          or max by (service_name, pool) (entrello_db_pool_pending) > 0
         for: 5m
         labels: {severity: warn}
         annotations:
           summary: "The {{ $labels.pool }} connection pool of {{ $labels.service_name }} is full, so requests wait for a connection."
           runbook_url: "docs/operations/observability.md#dbpoolsaturated"
       - alert: DbPoolWaitSlow
-        expr: histogram_quantile(0.95, sum by (le, service_name) (rate(rootnest_db_pool_wait_time_seconds_bucket[10m]))) > 0.5
+        expr: histogram_quantile(0.95, sum by (le, service_name) (rate(entrello_db_pool_wait_time_seconds_bucket[10m]))) > 0.5
         for: 10m
         labels: {severity: page}
         annotations:
@@ -138,15 +138,15 @@ groups:
           runbook_url: "docs/operations/observability.md#dbconnectionshigh"
       - alert: DbSlowQueries
         expr: |
-          sum(increase(rootnest_log_records_total{event="db.slow_transaction"}[5m])) > 10
-          or max(rootnest_db_statements_slow) > 0
+          sum(increase(entrello_log_records_total{event="db.slow_transaction"}[5m])) > 10
+          or max(entrello_db_statements_slow) > 0
         for: 15m
         labels: {severity: warn, service: postgres}
         annotations:
           summary: "Slow database work: transactions over 500 ms, or statements averaging over 500 ms."
           runbook_url: "docs/operations/observability.md#dbslowqueries"
       - alert: DbLocksOrLongTransactions
-        expr: max(rootnest_db_sessions_waiting_on_locks) > 0 or max(rootnest_db_oldest_transaction_seconds) > 300
+        expr: max(entrello_db_sessions_waiting_on_locks) > 0 or max(entrello_db_oldest_transaction_seconds) > 300
         for: 10m
         labels: {severity: warn, service: postgres}
         annotations:
@@ -167,109 +167,109 @@ groups:
           summary: "The database is using more than 80% CPU."
           runbook_url: "docs/operations/observability.md#dbcpuhigh"
 
-  - name: rootnest-workers
+  - name: entrello-workers
     rules:
       - alert: AiWorkerDown
         expr: |
-          (time() - max(rootnest_worker_loop_last_run_seconds{worker="ai"}) > 300
-            or absent(rootnest_worker_loop_last_run_seconds{worker="ai"}))
-          and on () (max(max_over_time(rootnest_ai_enabled[1d])) == 1)
+          (time() - max(entrello_worker_loop_last_run_seconds{worker="ai"}) > 300
+            or absent(entrello_worker_loop_last_run_seconds{worker="ai"}))
+          and on () (max(max_over_time(entrello_ai_enabled[1d])) == 1)
         for: 2m
-        labels: {severity: page, service: rootnest-ai-worker}
+        labels: {severity: page, service: entrello-ai-worker}
         annotations:
           summary: "The AI worker has not finished a polling loop for 5 minutes while the AI pilot is on."
           runbook_url: "docs/operations/observability.md#aiworkerdown"
       - alert: AiQueueStuck
-        expr: max(rootnest_ai_queue_oldest_age_seconds{status="queued"}) > 900 or max(rootnest_ai_queue_expired_locks) > 0
+        expr: max(entrello_ai_queue_oldest_age_seconds{status="queued"}) > 900 or max(entrello_ai_queue_expired_locks) > 0
         for: 5m
-        labels: {severity: warn, service: rootnest-ai-worker}
+        labels: {severity: warn, service: entrello-ai-worker}
         annotations:
           summary: "An AI request has waited over 15 minutes, or a running request's lock expired (a worker stopped mid-request)."
           runbook_url: "docs/operations/observability.md#aiqueuestuck"
       - alert: AiQueueStuckLong
-        expr: max(rootnest_ai_queue_oldest_age_seconds{status="queued"}) > 1800
+        expr: max(entrello_ai_queue_oldest_age_seconds{status="queued"}) > 1800
         for: 5m
-        labels: {severity: page, service: rootnest-ai-worker}
+        labels: {severity: page, service: entrello-ai-worker}
         annotations:
           summary: "An AI request has waited over 30 minutes."
           runbook_url: "docs/operations/observability.md#aiqueuestuck"
       - alert: AiFailureRateHigh
         expr: |
-          sum(increase(rootnest_ai_requests_total{outcome=~"failed|blocked"}[1h]))
-            / sum(increase(rootnest_ai_requests_total{outcome=~"ready_for_review|failed|blocked|budget_stopped"}[1h])) > 0.5
-          and sum(increase(rootnest_ai_requests_total{outcome=~"ready_for_review|failed|blocked|budget_stopped"}[1h])) >= 3
-        labels: {severity: warn, service: rootnest-ai-worker}
+          sum(increase(entrello_ai_requests_total{outcome=~"failed|blocked"}[1h]))
+            / sum(increase(entrello_ai_requests_total{outcome=~"ready_for_review|failed|blocked|budget_stopped"}[1h])) > 0.5
+          and sum(increase(entrello_ai_requests_total{outcome=~"ready_for_review|failed|blocked|budget_stopped"}[1h])) >= 3
+        labels: {severity: warn, service: entrello-ai-worker}
         annotations:
           summary: "More than half of AI requests failed or were blocked in the last hour."
           runbook_url: "docs/operations/observability.md#aifailureratehigh"
       - alert: AiUncertainSpend
-        expr: max(rootnest_ai_spend_uncertain_last_day) > 0 or sum(increase(rootnest_ai_attempts_uncertain_total[1h])) > 0
-        labels: {severity: warn, service: rootnest-ai-worker}
+        expr: max(entrello_ai_spend_uncertain_last_day) > 0 or sum(increase(entrello_ai_attempts_uncertain_total[1h])) > 0
+        labels: {severity: warn, service: entrello-ai-worker}
         annotations:
           summary: "An AI provider call ended without a confirmed cost. Reconcile it with the provider dashboard."
           runbook_url: "docs/operations/observability.md#aiuncertainspend"
       - alert: AiBudgetNearlyUsed
-        expr: max(rootnest_ai_spend_month) / max(max_over_time(rootnest_ai_budget[1d])) > 0.8
-        labels: {severity: warn, service: rootnest-ai-worker}
+        expr: max(entrello_ai_spend_month) / max(max_over_time(entrello_ai_budget[1d])) > 0.8
+        labels: {severity: warn, service: entrello-ai-worker}
         annotations:
           summary: "{{ $value | humanizePercentage }} of this month's AI budget is used."
           runbook_url: "docs/operations/observability.md#aibudgetnearlyused"
       - alert: AiBudgetAlmostGone
-        expr: max(rootnest_ai_spend_month) / max(max_over_time(rootnest_ai_budget[1d])) > 0.95
-        labels: {severity: page, service: rootnest-ai-worker}
+        expr: max(entrello_ai_spend_month) / max(max_over_time(entrello_ai_budget[1d])) > 0.95
+        labels: {severity: page, service: entrello-ai-worker}
         annotations:
           summary: "{{ $value | humanizePercentage }} of this month's AI budget is used; new requests will stop soon."
           runbook_url: "docs/operations/observability.md#aibudgetnearlyused"
       - alert: EmailWorkerDown
         expr: |
-          time() - max(rootnest_worker_loop_last_run_seconds{worker="email"}) > 180
-          or absent(rootnest_worker_loop_last_run_seconds{worker="email"})
+          time() - max(entrello_worker_loop_last_run_seconds{worker="email"}) > 180
+          or absent(entrello_worker_loop_last_run_seconds{worker="email"})
         for: 2m
-        labels: {severity: page, service: rootnest-email-worker}
+        labels: {severity: page, service: entrello-email-worker}
         annotations:
           summary: "The email worker has stopped, so sign-up, verification and password-reset emails are not being sent."
           runbook_url: "docs/operations/observability.md#emailworkerdown"
       - alert: EmailOutboxStuck
-        expr: max(rootnest_email_outbox_oldest_age_seconds{status="pending"}) > 600
+        expr: max(entrello_email_outbox_oldest_age_seconds{status="pending"}) > 600
         for: 5m
-        labels: {severity: page, service: rootnest-email-worker}
+        labels: {severity: page, service: entrello-email-worker}
         annotations:
           summary: "An account email has waited more than 10 minutes to be sent."
           runbook_url: "docs/operations/observability.md#emailoutboxstuck"
       - alert: EmailDeliveryFailing
         expr: |
-          max(rootnest_email_outbox_failed_last_hour) > 0
-          or sum(increase(rootnest_email_deliveries_total{outcome="retry"}[15m]))
-            / sum(increase(rootnest_email_deliveries_total[15m])) > 0.2
+          max(entrello_email_outbox_failed_last_hour) > 0
+          or sum(increase(entrello_email_deliveries_total{outcome="retry"}[15m]))
+            / sum(increase(entrello_email_deliveries_total[15m])) > 0.2
         for: 15m
-        labels: {severity: warn, service: rootnest-email-worker}
+        labels: {severity: warn, service: entrello-email-worker}
         annotations:
           summary: "Account emails are failing or being retried often. Check the SMTP provider."
           runbook_url: "docs/operations/observability.md#emaildeliveryfailing"
       # Jobs run and exit, so their last success is looked up over a window longer than the schedule.
       - alert: ScheduledJobMissed
         expr: |
-          time() - max by (job_name) (max_over_time(rootnest_job_last_success_seconds{job_name="cleanup-media"}[1d])) > 7200
-          or time() - max by (job_name) (max_over_time(rootnest_job_last_success_seconds{job_name="prune-auth"}[4d])) > 172800
+          time() - max by (job_name) (max_over_time(entrello_job_last_success_seconds{job_name="cleanup-media"}[1d])) > 7200
+          or time() - max by (job_name) (max_over_time(entrello_job_last_success_seconds{job_name="prune-auth"}[4d])) > 172800
         labels: {severity: warn}
         annotations:
           summary: "The {{ $labels.job_name }} job has not succeeded on schedule."
           runbook_url: "docs/operations/observability.md#scheduledjobmissed"
 
-  - name: rootnest-dependencies
+  - name: entrello-dependencies
     rules:
       - alert: StorageErrors
         expr: |
-          sum(increase(rootnest_storage_operation_duration_seconds_count{outcome="error"}[10m]))
-            / sum(increase(rootnest_storage_operation_duration_seconds_count[10m])) > 0.05
-          and sum(increase(rootnest_storage_operation_duration_seconds_count[10m])) >= 20
+          sum(increase(entrello_storage_operation_duration_seconds_count{outcome="error"}[10m]))
+            / sum(increase(entrello_storage_operation_duration_seconds_count[10m])) > 0.05
+          and sum(increase(entrello_storage_operation_duration_seconds_count[10m])) >= 20
         for: 10m
         labels: {severity: page}
         annotations:
           summary: "More than 5% of storage operations are failing."
           runbook_url: "docs/operations/observability.md#storageerrors"
       - alert: MediaCleanupBacklog
-        expr: max(rootnest_storage_deletion_pending) > 100 or max(rootnest_storage_deletion_oldest_age_seconds) > 7200
+        expr: max(entrello_storage_deletion_pending) > 100 or max(entrello_storage_deletion_oldest_age_seconds) > 7200
         for: 30m
         labels: {severity: warn}
         annotations:
@@ -277,25 +277,25 @@ groups:
           runbook_url: "docs/operations/observability.md#mediacleanupbacklog"
       - alert: SignInFailureSpike
         expr: |
-          sum(increase(rootnest_auth_requests_total{operation="sign_in", outcome="denied"}[5m])) > 50
-          or sum(increase(rootnest_rate_limit_hits_total[10m])) > 100
+          sum(increase(entrello_auth_requests_total{operation="sign_in", outcome="denied"}[5m])) > 50
+          or sum(increase(entrello_rate_limit_hits_total[10m])) > 100
         for: 5m
-        labels: {severity: warn, service: rootnest-web}
+        labels: {severity: warn, service: entrello-web}
         annotations:
           summary: "Many failed sign-ins or rate-limited requests: possible password guessing."
           runbook_url: "docs/operations/observability.md#signinfailurespike"
       - alert: VoiceProviderFailing
         expr: |
-          sum(increase(rootnest_voice_request_duration_seconds_count{outcome="error"}[15m]))
-            / sum(increase(rootnest_voice_request_duration_seconds_count[15m])) > 0.2
-          and sum(increase(rootnest_voice_request_duration_seconds_count[15m])) >= 5
+          sum(increase(entrello_voice_request_duration_seconds_count{outcome="error"}[15m]))
+            / sum(increase(entrello_voice_request_duration_seconds_count[15m])) > 0.2
+          and sum(increase(entrello_voice_request_duration_seconds_count[15m])) >= 5
         for: 15m
-        labels: {severity: warn, service: rootnest-web}
+        labels: {severity: warn, service: entrello-web}
         annotations:
           summary: "More than 20% of read-aloud requests fail at the voice provider."
           runbook_url: "docs/operations/observability.md#voiceproviderfailing"
 
-  - name: rootnest-monitoring
+  - name: entrello-monitoring
     rules:
       - alert: TelemetryPipelineFailing
         expr: |

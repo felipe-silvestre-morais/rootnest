@@ -6,11 +6,11 @@ import {submitForReview} from '../editorial/service';
 
 // Spec 20: lessons parents make and submit. Editing reuses the authoring service,
 // which lets a lesson's author (or an admin) edit it; editorial rules are unchanged.
-// From 2026-11, rightsTransfer (stored as rights_transfer) records the parent's licence to Rootnest, not a transfer.
-export const contributionTerms='rootnest-contribution-2026-11';
+// From 2026-11, rightsTransfer (stored as rights_transfer) records the parent's licence to Entrello, not a transfer.
+export const contributionTerms='entrello-contribution-2026-11';
 export type ContributionStatus='draft'|'waiting'|'changes'|'rejected'|'approved'|'published'|'retired'|'withdrawn';
 export type Contribution={lessonId:string;revisionId:string;revisionNumber:number;title:string;status:ContributionStatus;reason:string;published:boolean;publicRevisionId:string|null;updatedAt:string};
-export const contributionLabels:Record<ContributionStatus,string>={draft:'Draft · private to you and Rootnest admins',waiting:'Waiting for review',changes:'Changes requested',rejected:'Not accepted',approved:'Approved · not yet in Explore',published:'Published in Explore',retired:'Retired from Explore',withdrawn:'Withdrawn'};
+export const contributionLabels:Record<ContributionStatus,string>={draft:'Draft · private to you and Entrello admins',waiting:'Waiting for review',changes:'Changes requested',rejected:'Not accepted',approved:'Approved · not yet in Explore',published:'Published in Explore',retired:'Retired from Explore',withdrawn:'Withdrawn'};
 
 function statusOf(row:{status:string;visibility:string;decision:string|null}):ContributionStatus{
   if(row.status==='pending')return 'waiting';
@@ -30,7 +30,7 @@ export async function myLessons(pool:Pool,actor:string):Promise<Contribution[]>{
 export async function createContribution(pool:Pool,actor:string,input:unknown){const doc=validateLesson(input);try{return await withContentActor(pool,actor,async client=>{
   const lesson=(await client.query("INSERT INTO lesson(owner_id,primary_topic_id,origin) VALUES($1,$2,'human') RETURNING id",[actor,doc.topicId])).rows[0];
   return insertRevision(client,lesson.id,1,doc);
-});}catch(error){if(typeof error==='object'&&error&&'message' in error&&String(error.message).includes('rootnest:lesson-limit'))throw new ContentError('You can keep up to 40 lessons. Delete a draft you no longer need first.',409);throw error;}}
+});}catch(error){if(typeof error==='object'&&error&&'message' in error&&String(error.message).includes('entrello:lesson-limit'))throw new ContentError('You can keep up to 40 lessons. Delete a draft you no longer need first.',409);throw error;}}
 // The agreement is recorded for this exact revision, then the normal submission runs.
 export async function submitContribution(pool:Pool,actor:string,revisionId:string,body:{editVersion?:unknown;ownWork?:unknown;rightsTransfer?:unknown}){
   if(body.ownWork!==true||body.rightsTransfer!==true)throw new ContentError('Please confirm both statements to submit your lesson.');
@@ -45,6 +45,6 @@ export async function hasAgreement(pool:Pool,actor:string,revisionId:string){ret
 // A lesson that was never approved is still the parent's own and can be deleted.
 export async function deleteContribution(pool:Pool,actor:string,revisionId:string){return withContentActor(pool,actor,async client=>{
   const row=(await client.query('SELECT l.id FROM lesson l JOIN lesson_revision r ON r.lesson_id=l.id WHERE r.id=$1 AND l.owner_id=$2 AND l.contributed FOR UPDATE OF l',[revisionId,actor])).rows[0];const lessonId=row?.id as string;if(!row)throw new ContentError('This lesson could not be found.',404);
-  if((await client.query('SELECT 1 FROM lesson_revision WHERE lesson_id=$1 AND approved_at IS NOT NULL LIMIT 1',[lessonId])).rowCount)throw new ContentError('Rootnest has published this lesson, so it stays available. Report a problem if something needs to change.',409);
+  if((await client.query('SELECT 1 FROM lesson_revision WHERE lesson_id=$1 AND approved_at IS NOT NULL LIMIT 1',[lessonId])).rowCount)throw new ContentError('Entrello has published this lesson, so it stays available. Report a problem if something needs to change.',409);
   await client.query('DELETE FROM curriculum_entry WHERE lesson_id=$1',[lessonId]);await client.query('DELETE FROM lesson WHERE id=$1',[lessonId]);return {deleted:true};
 });}

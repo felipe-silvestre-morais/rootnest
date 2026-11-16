@@ -8,7 +8,7 @@
 // and never change a returned value: every visitor gets the same object.
 import {counter} from '../observability/metrics';
 
-const requests=counter('rootnest.cache.requests','{request}','Shared cache lookups by cache and result (hit, stale, miss).');
+const requests=counter('entrello.cache.requests','{request}','Shared cache lookups by cache and result (hit, stale, miss).');
 type Entry<T>={value?:T;loadedAt:number;pending?:Promise<T>};
 export type SharedCache<T>={get(key:string,load:()=>Promise<T>):Promise<T>;clear():void;readonly size:number};
 

@@ -59,12 +59,12 @@ CREATE TRIGGER bookmark_lesson BEFORE INSERT OR UPDATE ON saved_lesson FOR EACH 
 CREATE TRIGGER bookmark_path BEFORE INSERT OR UPDATE ON saved_path FOR EACH ROW EXECUTE FUNCTION guard_bookmark();
 ALTER TABLE saved_lesson ENABLE ROW LEVEL SECURITY;
 ALTER TABLE saved_path ENABLE ROW LEVEL SECURITY;
-CREATE POLICY saved_lesson_own ON saved_lesson FOR ALL TO rootnest_content USING(user_id=app_actor()) WITH CHECK(user_id=app_actor());
-CREATE POLICY saved_path_own ON saved_path FOR ALL TO rootnest_content USING(user_id=app_actor()) WITH CHECK(user_id=app_actor());
-GRANT SELECT,INSERT,UPDATE,DELETE ON saved_lesson,saved_path TO rootnest_content;
+CREATE POLICY saved_lesson_own ON saved_lesson FOR ALL TO entrello_content USING(user_id=app_actor()) WITH CHECK(user_id=app_actor());
+CREATE POLICY saved_path_own ON saved_path FOR ALL TO entrello_content USING(user_id=app_actor()) WITH CHECK(user_id=app_actor());
+GRANT SELECT,INSERT,UPDATE,DELETE ON saved_lesson,saved_path TO entrello_content;
 -- Retired sources are needed only by the existing, authorised watermarked renderer.
 DROP POLICY media_read ON media_asset;
-CREATE POLICY media_read ON media_asset FOR SELECT TO rootnest_content USING(owner_id=app_actor() OR app_can_review() OR (state='ready' AND (asset_is_public(id) OR EXISTS(SELECT FROM revision_asset a WHERE a.asset_id=media_asset.id AND saved_lesson_access(a.revision_id)))));
+CREATE POLICY media_read ON media_asset FOR SELECT TO entrello_content USING(owner_id=app_actor() OR app_can_review() OR (state='ready' AND (asset_is_public(id) OR EXISTS(SELECT FROM revision_asset a WHERE a.asset_id=media_asset.id AND saved_lesson_access(a.revision_id)))));
 
 CREATE TABLE path_event (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -75,8 +75,8 @@ CREATE TABLE path_event (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE path_event ENABLE ROW LEVEL SECURITY;
-CREATE POLICY path_event_read ON path_event FOR SELECT TO rootnest_content USING(app_can_review() OR owns_path(path_id));
-GRANT SELECT ON path_event TO rootnest_content;
+CREATE POLICY path_event_read ON path_event FOR SELECT TO entrello_content USING(app_can_review() OR owns_path(path_id));
+GRANT SELECT ON path_event TO entrello_content;
 CREATE FUNCTION guard_path_event() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Path history is append-only' USING ERRCODE='42501'; END IF;
@@ -88,7 +88,7 @@ BEGIN
 END $$;
 CREATE TRIGGER path_history_immutable BEFORE UPDATE OR DELETE ON path_event FOR EACH ROW EXECUTE FUNCTION guard_path_event();
 CREATE FUNCTION guard_curated_path() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE note jsonb=coalesce(nullif(current_setting('rootnest.path_decision',true),'')::jsonb,'{}'); reason text; n integer;
+DECLARE note jsonb=coalesce(nullif(current_setting('entrello.path_decision',true),'')::jsonb,'{}'); reason text; n integer;
 BEGIN
  reason=btrim(coalesce(note->>'reason',''));
  IF NEW.status IS DISTINCT FROM OLD.status OR NEW.visibility IS DISTINCT FROM OLD.visibility THEN
@@ -108,7 +108,7 @@ BEGIN
 END $$;
 CREATE TRIGGER curated_path_transition BEFORE UPDATE ON path_revision FOR EACH ROW EXECUTE FUNCTION guard_curated_path();
 CREATE FUNCTION record_path_decision() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE note jsonb=coalesce(nullif(current_setting('rootnest.path_decision',true),'')::jsonb,'{}');
+DECLARE note jsonb=coalesce(nullif(current_setting('entrello.path_decision',true),'')::jsonb,'{}');
 BEGIN
  IF NEW.status IS DISTINCT FROM OLD.status OR NEW.visibility IS DISTINCT FROM OLD.visibility THEN
   INSERT INTO path_event(path_id,revision_id,actor_id,action,reason,checklist) VALUES(NEW.path_id,NEW.id,app_actor(),coalesce(note->>'action','unknown'),coalesce(note->>'reason',''),coalesce(note->'checklist','{}'));
@@ -119,12 +119,12 @@ CREATE TRIGGER path_decision_history AFTER UPDATE ON path_revision FOR EACH ROW 
 
 CREATE OR REPLACE FUNCTION erase_parent_private_content() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
- PERFORM set_config('rootnest.erasing_user',OLD.id,true);
+ PERFORM set_config('entrello.erasing_user',OLD.id,true);
  DELETE FROM path_revision r WHERE path_id IN (SELECT id FROM learning_path WHERE owner_id=OLD.id) AND visibility='private' AND NOT EXISTS(SELECT FROM saved_path b WHERE b.revision_id=r.id);
  DELETE FROM learning_path WHERE owner_id=OLD.id AND NOT EXISTS(SELECT FROM path_revision WHERE path_id=learning_path.id);
  DELETE FROM lesson_revision r WHERE lesson_id IN (SELECT id FROM lesson WHERE owner_id=OLD.id) AND visibility='private'
  AND NOT EXISTS(SELECT FROM saved_lesson b WHERE b.revision_id=r.id) AND NOT EXISTS(SELECT FROM path_item i WHERE i.lesson_revision_id=r.id);
  DELETE FROM lesson WHERE owner_id=OLD.id AND NOT EXISTS(SELECT FROM lesson_revision WHERE lesson_id=lesson.id);
  DELETE FROM auth_verification WHERE value=OLD.id OR identifier=OLD.email;
- PERFORM set_config('rootnest.erasing_user','',true);RETURN OLD;
+ PERFORM set_config('entrello.erasing_user','',true);RETURN OLD;
 END $$;

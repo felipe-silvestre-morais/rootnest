@@ -15,8 +15,8 @@ CREATE INDEX analytics_event_event_at ON analytics_event(event,at);
 CREATE INDEX analytics_event_actor_at ON analytics_event(actor_ref,at) WHERE actor_ref IS NOT NULL;
 CREATE INDEX analytics_event_at ON analytics_event(at);
 ALTER TABLE analytics_event ENABLE ROW LEVEL SECURITY;
-CREATE POLICY analytics_event_staff_read ON analytics_event FOR SELECT TO rootnest_content USING(app_can_review());
-GRANT SELECT ON analytics_event TO rootnest_content;
+CREATE POLICY analytics_event_staff_read ON analytics_event FOR SELECT TO entrello_content USING(app_can_review());
+GRANT SELECT ON analytics_event TO entrello_content;
 
 -- The app writes batches through this function only, so the runtime role can't change or read other rows.
 CREATE FUNCTION record_analytics_events(batch jsonb) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -26,26 +26,26 @@ CREATE FUNCTION record_analytics_events(batch jsonb) RETURNS void LANGUAGE sql S
   LIMIT 5000
 $$;
 REVOKE ALL ON FUNCTION record_analytics_events(jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION record_analytics_events(jsonb) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION record_analytics_events(jsonb) TO entrello_content;
 
 -- Kept for 13 months (npm run auth:prune).
 CREATE FUNCTION prune_analytics_events() RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
   WITH gone AS (DELETE FROM analytics_event WHERE at<now()-interval '13 months' RETURNING 1) SELECT count(*) FROM gone
 $$;
 REVOKE ALL ON FUNCTION prune_analytics_events() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION prune_analytics_events() TO rootnest_content;
+GRANT EXECUTE ON FUNCTION prune_analytics_events() TO entrello_content;
 
--- 2. Monitoring. rootnest_monitoring is a NOLOGIN role; the login that the OpenTelemetry Collector and Grafana use
--- (rootnest_monitor, created by npm run db:setup locally and by the deployment bootstrap) is granted it and
+-- 2. Monitoring. entrello_monitoring is a NOLOGIN role; the login that the OpenTelemetry Collector and Grafana use
+-- (entrello_monitor, created by npm run db:setup locally and by the deployment bootstrap) is granted it and
 -- pg_monitor. It sees aggregates only, through these functions, plus the pseudonymous analytics events.
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rootnest_monitoring') THEN
-    CREATE ROLE rootnest_monitoring NOLOGIN NOSUPERUSER NOBYPASSRLS;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='entrello_monitoring') THEN
+    CREATE ROLE entrello_monitoring NOLOGIN NOSUPERUSER NOBYPASSRLS;
   END IF;
 END $$;
 CREATE SCHEMA monitoring;
 REVOKE ALL ON SCHEMA monitoring FROM PUBLIC;
-GRANT USAGE ON SCHEMA monitoring TO rootnest_monitoring;
+GRANT USAGE ON SCHEMA monitoring TO entrello_monitoring;
 
 -- AI pilot queue: how many requests wait or run, the oldest one's age, and expired locks (a stuck worker).
 CREATE FUNCTION monitoring.ai_queue() RETURNS TABLE(kind text,status text,requests bigint,oldest_age_seconds double precision,expired_locks bigint)
@@ -112,10 +112,10 @@ END $$;
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY['monitoring.ai_queue()','monitoring.ai_spend()','monitoring.email_outbox()','monitoring.media_deletion()','monitoring.content_queue()','monitoring.accounts()','monitoring.db_activity()','monitoring.statements()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO rootnest_monitoring',f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO entrello_monitoring',f);
   END LOOP;
 END $$;
 
 -- Grafana's product dashboards read the pseudonymous events directly.
-GRANT SELECT ON analytics_event TO rootnest_monitoring;
-CREATE POLICY analytics_event_monitoring_read ON analytics_event FOR SELECT TO rootnest_monitoring USING(true);
+GRANT SELECT ON analytics_event TO entrello_monitoring;
+CREATE POLICY analytics_event_monitoring_read ON analytics_event FOR SELECT TO entrello_monitoring USING(true);

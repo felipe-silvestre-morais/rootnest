@@ -1,4 +1,4 @@
-/* About Rootnest: why we exist, our mission and vision, what we believe. Same palette and shapes as the landing page. */
+/* About Entrello: why we exist, our mission and vision, what we believe. Same palette and shapes as the landing page. */
 .about { overflow: clip; }
 .about section[id] { scroll-margin-top: 35px; }
 .about :global(.about-art) { display: block; width: 100%; height: auto; }

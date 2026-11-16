@@ -26,7 +26,7 @@ export function LessonStory({ lesson }: { lesson: ShowcaseLesson | null }) {
     { photo: "/images/landing/volcano-eruption.webp", alt: "Two girls laughing with delight as their model volcano erupts with orange foam", icon: PartyPopper, title: "Then… it erupts!", text: "The laugh, the goggles, the “again!” That’s the memory.", note: guide.testing ? firstSentence(guide.testing) : "Change one thing at a time, like a real scientist." },
   ];
   return <section id="a-real-lesson" className={styles.story} aria-labelledby="story-title"><div className="container">
-    <div className={styles.storyIntro}><p className={styles.sectionLabel}>What is a Rootnest lesson?</p><h2 id="story-title">One printed page.<br />One afternoon together.</h2><p>A Rootnest lesson is a page your child explores and a short guide for you. Here is a real one, from the printer to the big eruption.</p></div>
+    <div className={styles.storyIntro}><p className={styles.sectionLabel}>What is a Entrello lesson?</p><h2 id="story-title">One printed page.<br />One afternoon together.</h2><p>A Entrello lesson is a page your child explores and a short guide for you. Here is a real one, from the printer to the big eruption.</p></div>
     <ol className={styles.storySteps}>{steps.map((step, index) => { const Icon = step.icon; return <li key={step.title}>
       <div className={styles.storyPhoto}><Image src={step.photo} alt={step.alt} fill sizes="(max-width: 760px) 92vw, 32vw" /><span className={styles.storyNumber} aria-hidden="true">{index + 1}</span></div>
       <h3><Icon size={20} aria-hidden="true" />{step.title}</h3><p>{step.text}</p>

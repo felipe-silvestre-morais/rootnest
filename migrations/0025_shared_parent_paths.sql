@@ -14,7 +14,7 @@ $$;
 CREATE OR REPLACE FUNCTION guard_path_kind() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='INSERT' THEN
-  IF current_user='rootnest_content' AND NOT app_is_admin() THEN NEW.kind='parent'; END IF;
+  IF current_user='entrello_content' AND NOT app_is_admin() THEN NEW.kind='parent'; END IF;
   IF NEW.kind='curated' AND (NEW.adapted_from_path_id IS NOT NULL OR NEW.adapted_from_title<>'') THEN RAISE EXCEPTION 'Curated paths are not adaptations' USING ERRCODE='23514'; END IF;
   IF NEW.share_blocked_at IS NOT NULL OR NEW.removed_at IS NOT NULL THEN RAISE EXCEPTION 'A new path starts unshared' USING ERRCODE='23514'; END IF;
   RETURN NEW;
@@ -50,11 +50,11 @@ BEGIN
  IF NEW.status='approved' AND NEW.visibility='public' THEN
   -- Share (or share again): the owner, an unblocked path, published lessons only, clean text.
   IF p.owner_id IS DISTINCT FROM app_actor() OR OLD.status NOT IN ('draft','approved') THEN RAISE EXCEPTION 'Only the parent who made this path can share it' USING ERRCODE='42501'; END IF;
-  IF p.share_blocked_at IS NOT NULL OR p.removed_at IS NOT NULL THEN RAISE EXCEPTION 'rootnest:share-blocked' USING ERRCODE='42501'; END IF;
-  IF path_text_flagged(NEW.id) THEN RAISE EXCEPTION 'rootnest:share-text' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=NEW.id AND (l.status<>'approved' OR l.visibility<>'public')) THEN RAISE EXCEPTION 'rootnest:share-lessons' USING ERRCODE='23514'; END IF;
+  IF p.share_blocked_at IS NOT NULL OR p.removed_at IS NOT NULL THEN RAISE EXCEPTION 'entrello:share-blocked' USING ERRCODE='42501'; END IF;
+  IF path_text_flagged(NEW.id) THEN RAISE EXCEPTION 'entrello:share-text' USING ERRCODE='23514'; END IF;
+  IF EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=NEW.id AND (l.status<>'approved' OR l.visibility<>'public')) THEN RAISE EXCEPTION 'entrello:share-lessons' USING ERRCODE='23514'; END IF;
  ELSIF OLD.status='approved' AND NEW.status='approved' AND NEW.visibility='private' THEN
-  IF p.owner_id IS DISTINCT FROM app_actor() AND NOT app_can_review() AND p.owner_id IS DISTINCT FROM nullif(current_setting('rootnest.erasing_user',true),'') THEN RAISE EXCEPTION 'Only the parent or a moderator can stop sharing' USING ERRCODE='42501'; END IF;
+  IF p.owner_id IS DISTINCT FROM app_actor() AND NOT app_can_review() AND p.owner_id IS DISTINCT FROM nullif(current_setting('entrello.erasing_user',true),'') THEN RAISE EXCEPTION 'Only the parent or a moderator can stop sharing' USING ERRCODE='42501'; END IF;
  ELSIF OLD.status='approved' AND NEW.status='withdrawn' THEN
   IF NOT app_can_review() THEN RAISE EXCEPTION 'Only moderators withdraw a shared path' USING ERRCODE='42501'; END IF;
  ELSE RAISE EXCEPTION 'This path change is not allowed' USING ERRCODE='23514';
@@ -65,7 +65,7 @@ END $$;
 -- Editorial rules for curated paths no longer apply to parent paths, whose
 -- sharing rules are above. Moderators still need a reason to remove one.
 CREATE OR REPLACE FUNCTION guard_curated_path() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE note jsonb=coalesce(nullif(current_setting('rootnest.path_decision',true),'')::jsonb,'{}'); reason text; n integer;
+DECLARE note jsonb=coalesce(nullif(current_setting('entrello.path_decision',true),'')::jsonb,'{}'); reason text; n integer;
 BEGIN
  reason=btrim(coalesce(note->>'reason',''));
  IF NOT path_is_curated(NEW.path_id) THEN
@@ -97,7 +97,7 @@ BEGIN
     IF OLD.approved_at IS NOT NULL THEN
       IF TG_TABLE_NAME='lesson_revision' THEN SELECT owner_id INTO parent_owner FROM lesson WHERE id=OLD.lesson_id;
       ELSE SELECT owner_id INTO parent_owner FROM learning_path WHERE id=OLD.path_id; END IF;
-      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('rootnest.erasing_user',true),'')) THEN
+      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('entrello.erasing_user',true),'')) THEN
         RAISE EXCEPTION 'Approved revisions cannot be deleted' USING ERRCODE='23514';
       END IF;
     END IF;
@@ -131,7 +131,7 @@ END $$;
 
 -- Moderators may change only the publication of a parent path that is or was shared.
 DROP POLICY path_revision_write ON path_revision;
-CREATE POLICY path_revision_write ON path_revision FOR ALL TO rootnest_content
+CREATE POLICY path_revision_write ON path_revision FOR ALL TO entrello_content
  USING(owns_path(path_id) OR (app_can_review() AND (path_is_curated(path_id) OR approved_at IS NOT NULL)))
  WITH CHECK(owns_path(path_id) OR (app_can_review() AND (path_is_curated(path_id) OR approved_at IS NOT NULL)));
 -- Moderators block further sharing through this function only.
@@ -141,11 +141,11 @@ BEGIN
  IF length(btrim(coalesce(reason,'')))<5 THEN RAISE EXCEPTION 'Add a reason' USING ERRCODE='23514'; END IF;
  UPDATE learning_path SET share_blocked_at=now(),share_blocked_reason=btrim(reason) WHERE id=target AND kind='parent';
  IF NOT FOUND THEN RAISE EXCEPTION 'This shared path could not be found' USING ERRCODE='23503'; END IF;
- PERFORM set_config('rootnest.path_decision',jsonb_build_object('action','stop-sharing','reason',btrim(reason))::text,true);
+ PERFORM set_config('entrello.path_decision',jsonb_build_object('action','stop-sharing','reason',btrim(reason))::text,true);
  UPDATE path_revision SET visibility='private' WHERE path_id=target AND status='approved' AND visibility='public';
 END $$;
 REVOKE ALL ON FUNCTION stop_sharing_path(uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION stop_sharing_path(uuid,text) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION stop_sharing_path(uuid,text) TO entrello_content;
 
 -- Any family may plan a shared parent path, like a curated one.
 CREATE OR REPLACE FUNCTION guard_curriculum_entry() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -157,7 +157,7 @@ BEGIN
  END IF;
  SELECT k.parent_id INTO parent FROM curriculum c JOIN child_profile k ON k.id=c.child_id WHERE c.id=NEW.curriculum_id FOR UPDATE OF c;
  IF parent IS NULL OR parent IS DISTINCT FROM app_actor() THEN RAISE EXCEPTION 'Plan only for your own children' USING ERRCODE='42501'; END IF;
- IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'rootnest:entry-limit' USING ERRCODE='23514'; END IF;
+ IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'entrello:entry-limit' USING ERRCODE='23514'; END IF;
  IF NEW.lesson_revision_id IS NOT NULL THEN
   SELECT title INTO label FROM lesson_revision WHERE id=NEW.lesson_revision_id AND lesson_id=NEW.lesson_id AND status='approved' AND visibility='public';
  ELSE
@@ -165,7 +165,7 @@ BEGIN
    (p.kind='parent' AND p.owner_id=parent AND r.sealed_at IS NOT NULL AND p.removed_at IS NULL)
    OR (r.status='approved' AND r.visibility='public' AND NOT EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id AND (l.status<>'approved' OR l.visibility<>'public'))));
  END IF;
- IF label IS NULL THEN RAISE EXCEPTION 'rootnest:unavailable' USING ERRCODE='23514'; END IF;
+ IF label IS NULL THEN RAISE EXCEPTION 'entrello:unavailable' USING ERRCODE='23514'; END IF;
  NEW.title=label;NEW.added_at=now();
  RETURN NEW;
 END $$;
@@ -174,7 +174,7 @@ END $$;
 -- version keep it; everything else private is erased as before.
 CREATE OR REPLACE FUNCTION erase_parent_private_content() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
- PERFORM set_config('rootnest.erasing_user',OLD.id,true);
+ PERFORM set_config('entrello.erasing_user',OLD.id,true);
  DELETE FROM child_profile WHERE parent_id=OLD.id;
  UPDATE path_revision SET visibility='private' WHERE visibility='public' AND path_id IN (SELECT id FROM learning_path WHERE owner_id=OLD.id AND kind='parent');
  DELETE FROM path_revision r WHERE path_id IN (SELECT id FROM learning_path WHERE owner_id=OLD.id) AND visibility='private'
@@ -185,5 +185,5 @@ BEGIN
  AND NOT EXISTS(SELECT FROM curriculum_entry e WHERE e.lesson_revision_id=r.id);
  DELETE FROM lesson WHERE owner_id=OLD.id AND NOT EXISTS(SELECT FROM lesson_revision WHERE lesson_id=lesson.id);
  DELETE FROM auth_verification WHERE value=OLD.id OR identifier=OLD.email;
- PERFORM set_config('rootnest.erasing_user','',true);RETURN OLD;
+ PERFORM set_config('entrello.erasing_user','',true);RETURN OLD;
 END $$;

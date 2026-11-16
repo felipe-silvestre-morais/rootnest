@@ -34,7 +34,7 @@ export async function saveReview(pool:Pool,actor:string,input:unknown){
       return {id:row.id as string,state:row.state as MyReview['state'],summary:await ratingSummary(client,review.kind,review.id)};
     });
   }catch(error){
-    if(error instanceof Error&&error.message==='rootnest:self-rating')throw new ContentError(`You can't rate a ${review.kind==='lesson'?'lesson':'path'} you made. Parents' ratings stay independent.`,403);
+    if(error instanceof Error&&error.message==='entrello:self-rating')throw new ContentError(`You can't rate a ${review.kind==='lesson'?'lesson':'path'} you made. Parents' ratings stay independent.`,403);
     if(code(error)==='23514')throw new ContentError('Only published lessons and paths you can open can be rated.',404);
     throw error;
   }

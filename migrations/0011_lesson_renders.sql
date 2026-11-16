@@ -38,8 +38,8 @@ BEGIN
  ON CONFLICT(revision_id,kind) DO UPDATE SET fingerprint=EXCLUDED.fingerprint,object_key=EXCLUDED.object_key,mime_type=EXCLUDED.mime_type,byte_size=EXCLUDED.byte_size,created_at=now();
 END $$;
 REVOKE ALL ON FUNCTION reserve_render_object(uuid,text),record_lesson_render(uuid,text,text,text,text,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION reserve_render_object(uuid,text),record_lesson_render(uuid,text,text,text,text,integer) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION reserve_render_object(uuid,text),record_lesson_render(uuid,text,text,text,text,integer) TO entrello_content;
 
 ALTER TABLE lesson_render ENABLE ROW LEVEL SECURITY;
-CREATE POLICY lesson_render_read ON lesson_render FOR SELECT TO rootnest_content USING(can_read_lesson_revision(revision_id));
-GRANT SELECT ON lesson_render TO rootnest_content;
+CREATE POLICY lesson_render_read ON lesson_render FOR SELECT TO entrello_content USING(can_read_lesson_revision(revision_id));
+GRANT SELECT ON lesson_render TO entrello_content;

@@ -19,14 +19,14 @@ const existing=async(client:PoolClient,name:string)=>(await client.query('SELECT
 export async function suggestSubject(pool:Pool,actor:string,input:{name?:unknown;note?:unknown}){
   const name=subjectName(input.name),note=shortNote(input.note);
   try{return await withContentActor(pool,actor,async client=>{
-    const found=await existing(client,name);if(found)throw new ContentError(`Rootnest already has ${found.name}. Choose it in Explore.`,409);
+    const found=await existing(client,name);if(found)throw new ContentError(`Entrello already has ${found.name}. Choose it in Explore.`,409);
     const id=(await client.query('INSERT INTO subject_suggestion(user_id,name,note) VALUES($1,$2,$3) RETURNING id',[actor,name,note])).rows[0].id as string;
     return {id,name};
   });}catch(error){
     if(error instanceof ContentError)throw error;
     const message=typeof error==='object'&&error&&'message' in error?String(error.message):'',code=typeof error==='object'&&error&&'code' in error?error.code:'';
-    if(message.includes('rootnest:suggestion-text'))throw new ContentError('Please leave out links, contact details and unkind words.');
-    if(message.includes('rootnest:suggestion-limit'))throw new ContentError('You have 10 suggestions waiting. Please wait for a decision before suggesting more.',409);
+    if(message.includes('entrello:suggestion-text'))throw new ContentError('Please leave out links, contact details and unkind words.');
+    if(message.includes('entrello:suggestion-limit'))throw new ContentError('You have 10 suggestions waiting. Please wait for a decision before suggesting more.',409);
     if(code==='23505')throw new ContentError('You already suggested that subject. It is waiting for a decision.',409);
     throw error;
   }
@@ -52,7 +52,7 @@ async function insertTopic(client:PoolClient,subjectId:string,title:string){
 }
 // A topic typed while creating a lesson: reuses a matching topic instead of refusing it.
 export async function ensureTopic(client:PoolClient,subjectId:string,title:unknown){
-  const name=subjectName(title,'topic name');await client.query("SELECT pg_advisory_xact_lock(hashtext('rootnest:subjects'))");
+  const name=subjectName(title,'topic name');await client.query("SELECT pg_advisory_xact_lock(hashtext('entrello:subjects'))");
   if(!(await client.query('SELECT 1 FROM subject WHERE id=$1',[subjectId])).rowCount)throw new ContentError('This subject could not be found.',404);
   const found=(await client.query('SELECT id FROM topic WHERE subject_id=$1 AND (slug=$2 OR lower(title)=lower($3))',[subjectId,slugify(name).slice(0,60)||'topic',name])).rows[0];
   return (found?.id as string|undefined)??insertTopic(client,subjectId,name);
@@ -63,7 +63,7 @@ const icon=(value:unknown,name:string)=>{if(value===undefined||value===null||val
 export async function createSubject(pool:Pool,actor:string,input:{name?:unknown;description?:unknown;topic?:unknown;suggestionId?:unknown;icon?:unknown}){
   const name=subjectName(input.name),description=shortNote(input.description,300),topic=subjectName(input.topic,'first topic'),art=icon(input.icon,name),suggestionId=typeof input.suggestionId==='string'?input.suggestionId:null;
   return withContentActor(pool,actor,async client=>{
-    await assertAdmin(client);await client.query("SELECT pg_advisory_xact_lock(hashtext('rootnest:subjects'))");
+    await assertAdmin(client);await client.query("SELECT pg_advisory_xact_lock(hashtext('entrello:subjects'))");
     let subject=await existing(client,name),created=false;
     if(subject&&!suggestionId)throw new ContentError(`${subject.name} already exists.`,409);
     if(!subject){const id=await uniqueSubjectId(client,name);await client.query('INSERT INTO subject(id,name,description,icon) VALUES($1,$2,$3,$4)',[id,name,description,art]);await insertTopic(client,id,topic);subject={id,name};created=true;}
@@ -92,7 +92,7 @@ export async function adminSubject(pool:Pool,actor:string,subjectId:string){cons
 export async function updateSubject(pool:Pool,actor:string,subjectId:string,input:{name?:unknown;description?:unknown}){
   const name=subjectName(input.name),description=shortNote(input.description,300);
   return withContentActor(pool,actor,async client=>{
-    await assertAdmin(client);await client.query("SELECT pg_advisory_xact_lock(hashtext('rootnest:subjects'))");
+    await assertAdmin(client);await client.query("SELECT pg_advisory_xact_lock(hashtext('entrello:subjects'))");
     const clash=await existing(client,name);if(clash&&clash.id!==subjectId)throw new ContentError(`${clash.name} already exists.`,409);
     if(!(await client.query('UPDATE subject SET name=$2,description=$3 WHERE id=$1',[subjectId,name,description])).rowCount)throw new ContentError('This subject could not be found.',404);
     return {subjectId,name};

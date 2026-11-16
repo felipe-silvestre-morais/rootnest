@@ -13,7 +13,7 @@ import {exploreOrder,isRecent,orderForExplore,stepTag,type CardTag} from '@/feat
 import {favouriteRating,isFavourite} from '@/features/community/reviews';
 export type PathItem={lessonId:string;revisionId:string;title:string;description:string;subject:string;subjectIcon:string|null;contributed:boolean;ageMin:number;ageMax:number;minutes:number;activityType:string;pages:number;ratingAverage:number|null;ratings:number;position:number};
 export type PathView={pathId:string;revisionId:string;title:string;description:string;subjectId:string;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags:string[];minutes:number;items:PathItem[];ratingAverage:number|null;ratings:number;byParent:boolean;creator:{name:string;slug:string}|null;publishedAt:string|null;coverAssetId:string|null;tag?:CardTag|null;step?:number|null};
-export type PathSource='rootnest'|'parents';
+export type PathSource='entrello'|'parents';
 // requestStatus comes from the lesson's latest AI request and draftStatus from its draft's review; approvedRevisionId is set once a reviewer
 // approves the lesson, and publishedRevisionId once it is also public and can join the path.
 export type PlannedLesson={id:string;title:string;description:string;position:number;topicId:string|null;requestId:string|null;requestStatus:string|null;draftRevisionId:string|null;draftStatus:string|null;approvedRevisionId:string|null;publishedRevisionId:string|null}&PlannedOptions&PlannedPages;
@@ -55,7 +55,7 @@ export async function readablePath(pool:Pool,actor:string,id:string){return with
 function pathMatches(filters:PathFilters){
   const q=filters.q?`%${filters.q.replace(/[\\%_]/g,'\\$&')}%`:null;
   return {sql:`($1::int IS NULL OR latest.age_min<=$1 AND latest.age_max>=$1) AND ($2::text IS NULL OR latest.subject_id=$2) AND ($3::text IS NULL OR latest.kind=$3) AND ($4::text IS NULL OR latest.tags?$4)
-    AND ($5::text IS NULL OR latest.title ILIKE $5 OR latest.description ILIKE $5 OR latest.goal ILIKE $5 OR EXISTS(SELECT FROM jsonb_array_elements_text(latest.tags) tag WHERE tag ILIKE $5))`,values:[filters.age??null,filters.subject??null,filters.from==='parents'?'parent':filters.from==='rootnest'?'curated':null,filters.tag??null,q]};
+    AND ($5::text IS NULL OR latest.title ILIKE $5 OR latest.description ILIKE $5 OR latest.goal ILIKE $5 OR EXISTS(SELECT FROM jsonb_array_elements_text(latest.tags) tag WHERE tag ILIKE $5))`,values:[filters.age??null,filters.subject??null,filters.from==='parents'?'parent':filters.from==='entrello'?'curated':null,filters.tag??null,q]};
 }
 // What a parent's saved paths say about them, for step 4 of the Explore order (saves are private, so read as the parent).
 export type PathTaste={pathIds:string[];tags:string[];subjectIds:string[]};
@@ -63,7 +63,7 @@ export async function pathTaste(pool:Pool,parentId:string):Promise<PathTaste>{re
   const rows=(await client.query('SELECT b.path_id,r.tags,p.subject_id FROM saved_path b JOIN path_revision r ON r.id=b.revision_id JOIN learning_path p ON p.id=b.path_id WHERE b.user_id=$1',[parentId])).rows;
   return {pathIds:rows.map(row=>row.path_id),tags:[...new Set(rows.flatMap(row=>row.tags as string[]))],subjectIds:[...new Set(rows.map(row=>row.subject_id as string))]};
 });}
-// A search keeps Rootnest's paths first; plain browsing follows the Explore order (features/catalogue/explore-order).
+// A search keeps Entrello's paths first; plain browsing follows the Explore order (features/catalogue/explore-order).
 export async function browsePaths(pool:Pool,filters:PathFilters={},taste:PathTaste|null=null){return withContentActor(pool,null,async client=>{
   const match=pathMatches(filters),rows=(await client.query(`SELECT latest.id FROM (${LATEST}) latest WHERE ${match.sql} LIMIT 200`,match.values)).rows;
   const result=await views(client,rows.map(row=>row.id));
@@ -79,7 +79,7 @@ export async function browsePaths(pool:Pool,filters:PathFilters={},taste:PathTas
 export async function countPaths(pool:Pool,filters:PathFilters={}){return withContentActor(pool,null,async client=>{
   const match=pathMatches(filters);return (await client.query(`SELECT count(*)::int AS n FROM (${LATEST}) latest WHERE ${match.sql} AND can_read_path_revision(latest.id)`,match.values)).rows[0].n as number;
 });}
-// The public paths whose current version includes a lesson, Rootnest's own first.
+// The public paths whose current version includes a lesson, Entrello's own first.
 export async function pathsWithLesson(pool:Pool,lessonId:string,limit=6){return withContentActor(pool,null,async client=>{
   const rows=(await client.query(`SELECT latest.id FROM (${LATEST}) latest WHERE EXISTS(SELECT 1 FROM path_item i WHERE i.path_revision_id=latest.id AND i.lesson_id=$1) ORDER BY latest.kind,latest.id LIMIT $2`,[lessonId,limit])).rows;
   return views(client,rows.map(row=>row.id));
@@ -93,7 +93,7 @@ export async function relatedPaths(pool:Pool,path:Pick<PathView,'pathId'|'tags'|
 });}
 export const workshopStates=['all','draft','waiting','problem','published','private','withdrawn'] as const;
 export type WorkshopState=typeof workshopStates[number];
-export const workshopSorts=['recent','oldest','title'] as const,workshopSizes=['small','medium','large'] as const,workshopNeeds=['planned','broken'] as const,workshopMade=['rootnest','parent'] as const;
+export const workshopSorts=['recent','oldest','title'] as const,workshopSizes=['small','medium','large'] as const,workshopNeeds=['planned','broken'] as const,workshopMade=['entrello','parent'] as const;
 export type WorkshopQuery={q:string;state:WorkshopState;subject:string|null;age:number|null;size:typeof workshopSizes[number]|null;needs:typeof workshopNeeds[number]|null;made:typeof workshopMade[number]|null;sort:typeof workshopSorts[number];page:number};
 export type WorkshopPath={id:string;pathId:string;title:string;description:string;state:Exclude<WorkshopState,'all'>;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;updatedAt:string;problem:string;byParent:boolean;parentName:string;
   lessons:number;minutes:number;planned:number;notGenerated:number;inReview:number;broken:number;families:number;ai:boolean;images:string[]};
@@ -262,22 +262,22 @@ async function documentOf(client:PoolClient,row:{id:string;path_id:string;title:
   return {title:row.title,description:row.description,subjectId:subject,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,revisionIds:items};
 }
 // A live edit (migration 0045): the database lets an approved path change, then checks it once the edit is done.
-export const liveEdit=(client:PoolClient)=>client.query("SELECT set_config('rootnest.live_path_edit','on',true)");
-const liveMessages:Record<string,string>={'rootnest:path-lessons':'A published path needs 1–30 lessons.','rootnest:path-published':'Every lesson in a published path must be published too. Replace or remove the ones that are not.',
-  'rootnest:path-ages':"Every lesson must cover the path's ages. Change the path ages or the lesson.",'rootnest:path-goal':'A published path needs a learning goal and at least one tag.',
-  'rootnest:share-text':'Remove links, contact details or unkind words from the name and notes, or stop sharing first.'};
+export const liveEdit=(client:PoolClient)=>client.query("SELECT set_config('entrello.live_path_edit','on',true)");
+const liveMessages:Record<string,string>={'entrello:path-lessons':'A published path needs 1–30 lessons.','entrello:path-published':'Every lesson in a published path must be published too. Replace or remove the ones that are not.',
+  'entrello:path-ages':"Every lesson must cover the path's ages. Change the path ages or the lesson.",'entrello:path-goal':'A published path needs a learning goal and at least one tag.',
+  'entrello:share-text':'Remove links, contact details or unkind words from the name and notes, or stop sharing first.'};
 // Runs those checks now, so a problem comes back as a message the editor can show.
 export async function checkLivePath(client:PoolClient){
   try{await client.query('SET CONSTRAINTS live_path_revision,live_path_item IMMEDIATE');}
   catch(error){const message=error instanceof Error?error.message:'',known=Object.keys(liveMessages).find(key=>message.includes(key));if(known)throw new ContentError(liveMessages[known],409);throw error;}
 }
-// A Rootnest path's cover: an AI drawing or an admin's upload, or null to remove it. It changes in place, even on a
+// A Entrello path's cover: an AI drawing or an admin's upload, or null to remove it. It changes in place, even on a
 // published path, without touching edit_version, so an editor open on the path can still save.
 export async function setPathCover(pool:Pool,actor:string,id:string,assetId:string|null){return withContentActor(pool,actor,async client=>{
   await assertAdmin(client);
   const row=(await client.query("SELECT r.path_id,r.status,r.approved_at,r.cover_asset_id,p.kind FROM path_revision r JOIN learning_path p ON p.id=r.path_id WHERE r.id=$1 FOR UPDATE OF r",[id])).rows[0];
   if(!row)throw new ContentError('This path could not be found.',404);
-  if(row.kind!=='curated')throw new ContentError('Only Rootnest paths have a cover image.',409);
+  if(row.kind!=='curated')throw new ContentError('Only Entrello paths have a cover image.',409);
   if(row.status==='withdrawn')throw new ContentError('This path was withdrawn. Duplicate it as a new path to rework it.',409);
   if(assetId&&!(await client.query("SELECT FROM media_asset WHERE id=$1 AND state='ready'",[assetId])).rowCount)throw new ContentError('This image could not be found. Upload it again.',404);
   if(row.cover_asset_id===assetId)return;
@@ -319,7 +319,7 @@ export async function decidePath(pool:Pool,actor:string,id:string,body:{action?:
   }
   else if(row.status!=='approved')throw new ContentError('Only published paths can be unpublished.',409);
   const note=action==='publish'?{action,reason:reason||(row.status==='withdrawn'?'Published again by an admin.':''),checklist:{sequence:true,ageFit:true,goal:true}}:{action,reason:reason||'Unpublished by an admin.',checklist:{}};
-  await client.query("SELECT set_config('rootnest.path_decision',$1,true)",[JSON.stringify(note)]);
+  await client.query("SELECT set_config('entrello.path_decision',$1,true)",[JSON.stringify(note)]);
   await client.query('UPDATE path_revision SET status=$2,visibility=$3 WHERE id=$1',[id,action==='withdraw'?'withdrawn':'approved',action==='publish'?'public':row.visibility==='public'&&action==='unpublish'?'private':row.visibility]);
   if(action==='publish')await client.query('DELETE FROM path_publish_request WHERE path_id=$1',[row.path_id]);
 });}

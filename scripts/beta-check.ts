@@ -20,14 +20,14 @@ const owner=createPool({...process.env,DATABASE_URL:process.env.MIGRATION_DATABA
 
 async function database(){
   const files=(await readdir(resolve('migrations'))).filter(name=>/^\d+_.+\.sql$/.test(name)).sort();
-  const applied=new Set((await owner.query('SELECT name FROM rootnest_migration')).rows.map(row=>row.name));
+  const applied=new Set((await owner.query('SELECT name FROM entrello_migration')).rows.map(row=>row.name));
   const missing=files.filter(name=>!applied.has(name));
   if(missing.length)fail(`Migrations not applied: ${missing.join(', ')}. Run npm run db:migrate.`);else pass(`All ${files.length} migrations applied.`);
   const unprotected=(await owner.query(`SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity
-    AND (has_table_privilege('rootnest_content',c.oid,'SELECT') OR has_table_privilege('rootnest_content',c.oid,'INSERT') OR has_table_privilege('rootnest_content',c.oid,'UPDATE') OR has_table_privilege('rootnest_content',c.oid,'DELETE')) ORDER BY 1`)).rows.map(row=>row.relname);
+    AND (has_table_privilege('entrello_content',c.oid,'SELECT') OR has_table_privilege('entrello_content',c.oid,'INSERT') OR has_table_privilege('entrello_content',c.oid,'UPDATE') OR has_table_privilege('entrello_content',c.oid,'DELETE')) ORDER BY 1`)).rows.map(row=>row.relname);
   if(unprotected.length)fail(`Content tables without row-level security: ${unprotected.join(', ')}.`);else pass('Row-level security protects every table the content role can reach.');
-  const role=(await owner.query("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname='rootnest_content'")).rows[0];
-  if(!role||role.rolsuper||role.rolbypassrls)fail('The rootnest_content role must exist without superuser or BYPASSRLS.');else pass('The content role cannot bypass row-level security.');
+  const role=(await owner.query("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname='entrello_content'")).rows[0];
+  if(!role||role.rolsuper||role.rolbypassrls)fail('The entrello_content role must exist without superuser or BYPASSRLS.');else pass('The content role cannot bypass row-level security.');
   const app=(await runtime.query("SELECT current_user AS name,r.rolsuper,r.rolbypassrls,(SELECT count(*)::int FROM pg_tables WHERE schemaname='public' AND tableowner=current_user) AS owned FROM pg_roles r WHERE r.rolname=current_user")).rows[0];
   if(app.rolsuper||app.rolbypassrls||app.owned>0)fail(`The app connects as ${app.name}, which is a superuser, bypasses RLS or owns tables.`);else pass(`The app connects as ${app.name}, an unprivileged role.`);
 }

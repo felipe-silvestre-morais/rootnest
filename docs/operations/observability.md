@@ -1,6 +1,6 @@
 # Observability
 
-How Rootnest reports what it is doing: logs, metrics, traces, product analytics and alerts. Everything is
+How Entrello reports what it is doing: logs, metrics, traces, product analytics and alerts. Everything is
 OpenTelemetry, so the app never imports a vendor SDK. Production sends it to Grafana Cloud (Free tier to start);
 locally the same signals go to Grafana, Prometheus, Loki and Tempo in Docker.
 
@@ -11,8 +11,8 @@ locally the same signals go to Grafana, Prometheus, Loki and Tempo in Docker.
 | Logs | `log` in `src/server/observability` (pino): one JSON line per event on stdout | Loki |
 | Metrics | `counter`, `histogram`, `gauge` wrappers; Node runtime and host metrics; Next.js request spans turned into request rate, errors and latency by route template; PostgreSQL statistics and the `monitoring.*` aggregate functions | Prometheus / Grafana Cloud Metrics |
 | Traces | Next.js, HTTP, `pg`, `undici` and AWS SDK instrumentation | Tempo |
-| Product analytics | `track()` in `src/server/analytics` | `analytics_event` table (Postgres) and the `rootnest.product.events` counter |
-| Web vitals | `src/components/web-vitals.tsx` → `POST /api/vitals` | `rootnest.web_vitals.*` histograms |
+| Product analytics | `track()` in `src/server/analytics` | `analytics_event` table (Postgres) and the `entrello.product.events` counter |
+| Web vitals | `src/components/web-vitals.tsx` → `POST /api/vitals` | `entrello.web_vitals.*` histograms |
 
 Never recorded anywhere: names, emails, passwords or tokens, network addresses, user agents, query strings (Explore
 search text is in `?q=`), request or response bodies, prompts, lesson text, PostgreSQL error messages or details
@@ -50,16 +50,16 @@ their logs land in `logs/*.log`, which the collector reads. To run something by 
 | Alertmanager | http://127.0.0.1:9093 |
 | Alert emails (Mailpit) | http://127.0.0.1:8025 |
 
-Dashboards (folder **Rootnest**): *Overview* (start here), *Runtime*, *Database*, *Workers and queues*, *Product*.
+Dashboards (folder **Entrello**): *Overview* (start here), *Runtime*, *Database*, *Workers and queues*, *Product*.
 They are files in `observability/grafana/dashboards/`; edit in Grafana, then export the JSON over the file.
 
 Notes:
 
 - `compose.yaml` starts PostgreSQL with `pg_stat_statements` and slow-statement logging. After the first restart
-  with these settings, run `npm run db:setup` once so the extension and the `rootnest_monitor` login exist.
+  with these settings, run `npm run db:setup` once so the extension and the `entrello_monitor` login exist.
 - The app is checked at `http://host.docker.internal:3000`. Running it on another port? Start the stack with
-  `ROOTNEST_APP_URL=http://host.docker.internal:3002 npm run obs:up`.
-- `npm run obs:test-rules` runs the alert rule tests (`observability/alerts/rootnest.rules.test.yaml`).
+  `ENTRELLO_APP_URL=http://host.docker.internal:3002 npm run obs:up`.
+- `npm run obs:test-rules` runs the alert rule tests (`observability/alerts/entrello.rules.test.yaml`).
 - `npm run obs:down` stops the stack; its data stays in Docker volumes (15 days of metrics, 7 of logs, 3 of traces).
 
 ## Production: Grafana Cloud
@@ -72,11 +72,11 @@ Notes:
    example as an ECS sidecar, with `observability/collector/collector.grafana-cloud.yaml` and the environment
    variables listed at its top. Point the app and workers at it with `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`.
    Route container stdout to it with FireLens (Fluent Bit `forward` output to port 8006).
-4. **Database login.** On the database, create the `rootnest_monitor` login as `scripts/setup-local.ts` does
-   (`GRANT rootnest_monitoring, pg_monitor`), with a long random password, and enable `pg_stat_statements` in the
+4. **Database login.** On the database, create the `entrello_monitor` login as `scripts/setup-local.ts` does
+   (`GRANT entrello_monitoring, pg_monitor`), with a long random password, and enable `pg_stat_statements` in the
    parameter group. The migration owner needs `pg_read_all_stats` for `monitoring.statements()`.
 5. **Alert rules.** Sync the same file Prometheus uses locally:
-   `mimirtool rules sync --address=<prometheus url> --id=<instance id> --key=<token with rules:write> observability/alerts/rootnest.rules.yaml`.
+   `mimirtool rules sync --address=<prometheus url> --id=<instance id> --key=<token with rules:write> observability/alerts/entrello.rules.yaml`.
 6. **Contact points.** Email for `warn`, email plus the Grafana IRM / OnCall app (phone push) for `page`. Route
    `Watchdog` to a Healthchecks.io webhook that expects a ping every minute and alerts you when it stops.
 7. **Synthetic Monitoring** (included in Free): HTTP checks every minute from 3 locations on
@@ -84,7 +84,7 @@ Notes:
    a multi-step check every 5 minutes that opens Explore, a published lesson and its PDF (*KeyPagesBroken*), and the
    TLS certificate expiry check (warn at 14 days, page at 3: *TlsCertExpiring*).
 8. **Dashboards.** Import the five JSON files. The *Product* and *Database* SQL panels need a PostgreSQL data
-   source using `rootnest_monitor`, reached through Grafana's Private Data source Connect, so the database never
+   source using `entrello_monitor`, reached through Grafana's Private Data source Connect, so the database never
    opens to the internet.
 9. **Infrastructure alarms** stay in the cloud provider (CloudWatch): RDS CPU, connections and free storage,
    load-balancer 5xx and healthy hosts, ECS running tasks, and AWS Budgets.
@@ -104,7 +104,7 @@ monthly. The collector already drops index-level database statistics and samples
 ## Runbooks
 
 Each alert links here. `page` means act now; `warn` means look today. Start with the *Overview* dashboard, then
-the logs for the named `event` (Grafana → Explore → Loki: `{service_name="rootnest-web"} | event="..."`).
+the logs for the named `event` (Grafana → Explore → Loki: `{service_name="entrello-web"} | event="..."`).
 
 ### WebErrorRateHigh
 
@@ -128,7 +128,7 @@ slowest route's traces in Tempo. A cache miss storm after a deploy settles withi
 
 ### RendersSlow
 
-PDF or page-image renders are slow or turned away (`rootnest.render.limited`). Check CPU on *Runtime*, and whether
+PDF or page-image renders are slow or turned away (`entrello.render.limited`). Check CPU on *Runtime*, and whether
 many first-time renders follow a content import. Renders are cached in storage after the first one.
 
 ### ReadinessFailing
@@ -136,7 +136,7 @@ many first-time renders follow a content import. Renders are cached in storage a
 `/api/health/ready` fails: the database or storage is unreachable from the app. The `health.ready_failed` log names
 the component. Check the database's status and connection count, the bucket's permissions, and network changes.
 
-### RootnestDown
+### EntrelloDown
 
 The web app stopped sending metrics. Check the hosting service (tasks running? crash-looping?), then the collector
 (TelemetryPipelineFailing). If the site loads fine, telemetry is the problem, not the app.
@@ -172,7 +172,7 @@ Transactions wait over 500 ms for a connection: families feel this directly. Sam
 ### DbConnectionsHigh
 
 PostgreSQL is near `max_connections`. Count connections per service (pools × instances) and check for leaks
-(`rootnest_db_sessions_idle_in_transaction`).
+(`entrello_db_sessions_idle_in_transaction`).
 
 ### DbSlowQueries
 
@@ -272,4 +272,4 @@ Run these after changing alerts, with the stack and app running:
 
 - Stop the email worker tab: *EmailWorkerDown* email in Mailpit within about 5 minutes.
 - `docker compose stop storage`: *ReadinessFailing* within 2 minutes. Start it again afterwards.
-- Stop the server tab: *RootnestDown* within about 4 minutes.
+- Stop the server tab: *EntrelloDown* within about 4 minutes.

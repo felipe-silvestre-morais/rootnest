@@ -4,7 +4,7 @@ import {PDFArray,PDFDict,PDFDocument,PDFName,PDFString} from 'pdf-lib';
 import {readSiteAddress} from '@/config/site';
 import {layoutSheet,renderSheetImage,renderLessonPdf,renderGuidePdf,printChecks,watermarkStrip,ownBytes,A4} from '@/server/render/a4';
 
-const site={address:'rootnest.app',url:'https://rootnest.app'};
+const site={address:'entrello.app',url:'https://entrello.app'};
 async function page(width:number,height:number,background='#ffde90'){
   // A dark centre mark gives contrast like real artwork.
   const mark=await sharp({create:{width:Math.round(width/2),height:Math.round(height/2),channels:3,background:'#2b304b'}}).png().toBuffer();
@@ -19,11 +19,11 @@ async function hasBrandBlue(image:Buffer,top:number,bottom:number,tolerance=12){
 
 describe('watermark address',()=>{
   it('prefers a validated SITE_ADDRESS and falls back to the APP_URL host',()=>{
-    expect(readSiteAddress({SITE_ADDRESS:'Rootnest.app'})).toEqual({address:'rootnest.app',url:'https://rootnest.app'});
-    expect(()=>readSiteAddress({SITE_ADDRESS:'https://rootnest.app/path'})).toThrow();
+    expect(readSiteAddress({SITE_ADDRESS:'Entrello.app'})).toEqual({address:'entrello.app',url:'https://entrello.app'});
+    expect(()=>readSiteAddress({SITE_ADDRESS:'https://entrello.app/path'})).toThrow();
     expect(()=>readSiteAddress({SITE_ADDRESS:'<script>'})).toThrow();
-    expect(readSiteAddress({APP_URL:'https://www.rootnest.app'})).toEqual({address:'rootnest.app',url:'https://www.rootnest.app'});
-    expect(readSiteAddress({})).toEqual({address:'rootnest',url:''});
+    expect(readSiteAddress({APP_URL:'https://www.entrello.app'})).toEqual({address:'entrello.app',url:'https://www.entrello.app'});
+    expect(readSiteAddress({})).toEqual({address:'entrello',url:''});
   });
 });
 
@@ -70,7 +70,7 @@ describe('PDF output',()=>{
     expect(first.getWidth()).toBeCloseTo(A4.width);expect(first.getHeight()).toBeCloseTo(A4.height);
     expect(second.getWidth()).toBeCloseTo(A4.height);
     const annots=first.node.lookup(PDFName.of('Annots'),PDFArray),link=doc.context.lookup(annots.get(0),PDFDict);
-    expect(link.lookup(PDFName.of('A'),PDFDict).lookup(PDFName.of('URI'),PDFString).decodeText()).toBe('https://rootnest.app');
+    expect(link.lookup(PDFName.of('A'),PDFDict).lookup(PDFName.of('URI'),PDFString).decodeText()).toBe('https://entrello.app');
   });
   it('embeds small page images whose bytes sit inside a shared buffer pool',async()=>{
     const bytes=await renderLessonPdf([await page(150,220)],{title:'Tiny'},site);

@@ -28,7 +28,7 @@ export function ReportForm({target,id,revisionId,label,onDone}:{target:'lesson'|
   const library=useLibrary(),field=useId(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[sent,setSent]=useState(false);
   const categories:Record<string,string>=target==='review'?reviewReportCategories:resourceReportCategories;
   if(!library.authenticated)return <p className="field-help"><Link className="text-link" href="/sign-in">Sign in to report a problem</Link>. We check every report.</p>;
-  if(sent)return <p className="form-notice" role="status">Thank you. A Rootnest moderator will look at this soon.</p>;
+  if(sent)return <p className="form-notice" role="status">Thank you. A Entrello moderator will look at this soon.</p>;
   async function submit(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError('');const form=new FormData(event.currentTarget);
     try{await send('/api/reports','POST',{target,id,revisionId,category:form.get('category'),details:form.get('details')});setSent(true);onDone?.();}
@@ -81,7 +81,7 @@ export function CommunitySection({kind,id,revisionId,title,initial}:{kind:Resour
       </div>
       <div><h3 className="community-subtitle">{data.comments?`${data.comments} ${data.comments===1?'comment':'comments'}`:'Comments'}</h3>
         {data.reviews.length===0?<p className="rating-empty">No comments yet.</p>:<ul className="review-list">{data.reviews.map(review=><li key={review.id}>
-          <p className="review-head"><Stars value={review.rating} size={16}/><span className="sr-only">{review.rating} out of 5 stars.</span><span>{review.mine?'You':'A Rootnest parent'} · {monthYear(review.updatedAt)}</span></p>
+          <p className="review-head"><Stars value={review.rating} size={16}/><span className="sr-only">{review.rating} out of 5 stars.</span><span>{review.mine?'You':'A Entrello parent'} · {monthYear(review.updatedAt)}</span></p>
           <p className="review-text">{review.comment}</p>
           {!review.mine&&library.authenticated&&(reporting===review.id?<ReportForm target="review" id={review.id} label="What is wrong with this comment?"/>:<button type="button" className="text-button" onClick={()=>setReporting(review.id)}><Flag size={14} aria-hidden="true"/>Report this comment</button>)}
         </li>)}</ul>}

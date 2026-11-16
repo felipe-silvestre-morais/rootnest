@@ -8,8 +8,8 @@ import {BlogCard,categoryIcons} from '@/components/blog/blog-card';
 import styles from '@/components/blog/blog.module.css';
 
 export const dynamic='force-dynamic';
-const description='Every post on the Rootnest blog: new lessons and learning paths, new features, and ideas for teaching your children at home.';
-export const metadata:Metadata={title:'All blog posts',description,alternates:{canonical:BLOG_ARCHIVE},openGraph:{title:'All posts on the Rootnest blog',description,type:'website'}};
+const description='Every post on the Entrello blog: new lessons and learning paths, new features, and ideas for teaching your children at home.';
+export const metadata:Metadata={title:'All blog posts',description,alternates:{canonical:BLOG_ARCHIVE},openGraph:{title:'All posts on the Entrello blog',description,type:'website'}};
 
 type Search=Promise<Record<string,string|string[]|undefined>>;
 const one=(value:string|string[]|undefined)=>Array.isArray(value)?value[0]:value;

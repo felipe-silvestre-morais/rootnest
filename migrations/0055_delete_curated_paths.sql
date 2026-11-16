@@ -1,4 +1,4 @@
--- Deleting a Rootnest path (Spec 12, 6 November 2026): a path that was published stays for the families using it but is
+-- Deleting a Entrello path (Spec 12, 6 November 2026): a path that was published stays for the families using it but is
 -- marked removed. The path workshop leaves removed paths out for moderators too. Otherwise as 0047.
 CREATE OR REPLACE FUNCTION workshop_paths(search text,state text,subject_id text,age integer,size text,needs text,made text,sort text,page_size integer,page_offset integer)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp SET pg_trgm.word_similarity_threshold=0.5 AS $$
@@ -29,7 +29,7 @@ BEGIN
     WHEN 'planned' THEN ' AND EXISTS(SELECT FROM path_planned_lesson pl WHERE pl.path_id=p.id)'
     WHEN 'broken' THEN ' AND EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id AND (l.status<>''approved'' OR l.visibility<>''public''))'
     ELSE '' END;
-  filters=filters||CASE made WHEN 'rootnest' THEN ' AND p.kind=''curated''' WHEN 'parent' THEN ' AND p.kind=''parent''' ELSE '' END;
+  filters=filters||CASE made WHEN 'entrello' THEN ' AND p.kind=''curated''' WHEN 'parent' THEN ' AND p.kind=''parent''' ELSE '' END;
   ordering=CASE sort WHEN 'oldest' THEN 'm.updated_at,m.id' WHEN 'title' THEN 'lower(m.title),m.id' ELSE CASE WHEN q<>'' THEN 'm.rank DESC,' ELSE '' END||'m.updated_at DESC,m.id' END;
   EXECUTE format($sql$
     WITH matched AS MATERIALIZED (
@@ -61,11 +61,11 @@ BEGIN
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,text,integer,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,text,integer,integer) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION workshop_paths(text,text,text,integer,text,text,text,text,integer,integer) TO entrello_content;
 
 -- How many families saved or planned a path, for the delete dialog. Their rows are private, so only an administrator gets a number.
 CREATE FUNCTION path_family_count(target uuid) RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT CASE WHEN app_is_admin() THEN ((SELECT count(*) FROM saved_path WHERE path_id=target)+(SELECT count(*) FROM curriculum_entry WHERE path_id=target))::integer END
 $$;
 REVOKE ALL ON FUNCTION path_family_count(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION path_family_count(uuid) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION path_family_count(uuid) TO entrello_content;

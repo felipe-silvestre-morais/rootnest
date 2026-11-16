@@ -1,9 +1,9 @@
 {
-  "uid": "rootnest-overview",
-  "title": "Rootnest overview",
-  "description": "Is Rootnest up, fast and error-free? Start here; every other dashboard is linked above.",
+  "uid": "entrello-overview",
+  "title": "Entrello overview",
+  "description": "Is Entrello up, fast and error-free? Start here; every other dashboard is linked above.",
   "tags": [
-    "rootnest",
+    "entrello",
     "overview"
   ],
   "timezone": "browser",
@@ -46,7 +46,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(count(rootnest_process_start_time_seconds{service_name=\"rootnest-web\"}) > bool 0) or vector(0)",
+          "expr": "(count(entrello_process_start_time_seconds{service_name=\"entrello-web\"}) > bool 0) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -89,7 +89,7 @@
         "graphMode": "none",
         "textMode": "auto"
       },
-      "description": "Whether the web app is reporting telemetry (RootnestDown alert)."
+      "description": "Whether the web app is reporting telemetry (EntrelloDown alert)."
     },
     {
       "type": "stat",
@@ -170,7 +170,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rootnest_http_server_calls_total{service_name=\"rootnest-web\"}[5m]))",
+          "expr": "sum(rate(entrello_http_server_calls_total{service_name=\"entrello-web\"}[5m]))",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -227,7 +227,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rootnest_http_server_calls_total{service_name=\"rootnest-web\", http_status_code=~\"5..\"}[5m])) / sum(rate(rootnest_http_server_calls_total{service_name=\"rootnest-web\"}[5m])) or vector(0)",
+          "expr": "sum(rate(entrello_http_server_calls_total{service_name=\"entrello-web\", http_status_code=~\"5..\"}[5m])) / sum(rate(entrello_http_server_calls_total{service_name=\"entrello-web\"}[5m])) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -292,7 +292,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(rootnest_http_server_duration_seconds_bucket{service_name=\"rootnest-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(entrello_http_server_duration_seconds_bucket{service_name=\"entrello-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -398,7 +398,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (http_method, http_route) (rate(rootnest_http_server_calls_total{service_name=\"rootnest-web\"}[5m]))",
+          "expr": "sum by (http_method, http_route) (rate(entrello_http_server_calls_total{service_name=\"entrello-web\"}[5m]))",
           "legendFormat": "{{http_method}} {{http_route}}",
           "datasource": {
             "type": "prometheus",
@@ -450,7 +450,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (http_status_code) (rate(rootnest_http_server_calls_total{service_name=\"rootnest-web\"}[5m]))",
+          "expr": "sum by (http_status_code) (rate(entrello_http_server_calls_total{service_name=\"entrello-web\"}[5m]))",
           "legendFormat": "{{http_status_code}}",
           "datasource": {
             "type": "prometheus",
@@ -502,7 +502,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(rootnest_http_server_duration_seconds_bucket{service_name=\"rootnest-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(entrello_http_server_duration_seconds_bucket{service_name=\"entrello-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
           "legendFormat": "p50",
           "datasource": {
             "type": "prometheus",
@@ -511,7 +511,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(rootnest_http_server_duration_seconds_bucket{service_name=\"rootnest-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(entrello_http_server_duration_seconds_bucket{service_name=\"entrello-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
           "legendFormat": "p95",
           "datasource": {
             "type": "prometheus",
@@ -520,7 +520,7 @@
         },
         {
           "refId": "C",
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(rootnest_http_server_duration_seconds_bucket{service_name=\"rootnest-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(entrello_http_server_duration_seconds_bucket{service_name=\"entrello-web\", http_route!~\"/api/lessons/.*|/api/media/.*|.*read-aloud.*|unmatched\"}[5m])))",
           "legendFormat": "p99",
           "datasource": {
             "type": "prometheus",
@@ -568,7 +568,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(8, histogram_quantile(0.95, sum by (le, http_route) (rate(rootnest_http_server_duration_seconds_bucket{service_name=\"rootnest-web\"}[10m]))))",
+          "expr": "topk(8, histogram_quantile(0.95, sum by (le, http_route) (rate(entrello_http_server_duration_seconds_bucket{service_name=\"entrello-web\"}[10m]))))",
           "legendFormat": "{{http_route}}",
           "datasource": {
             "type": "prometheus",
@@ -616,7 +616,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(rootnest_http_unhandled_errors_total[5m]))",
+          "expr": "sum(increase(entrello_http_unhandled_errors_total[5m]))",
           "legendFormat": "unhandled (pages)",
           "datasource": {
             "type": "prometheus",
@@ -625,7 +625,7 @@
         },
         {
           "refId": "B",
-          "expr": "sum by (kind) (increase(rootnest_api_errors_total[5m]))",
+          "expr": "sum by (kind) (increase(entrello_api_errors_total[5m]))",
           "legendFormat": "api: {{kind}}",
           "datasource": {
             "type": "prometheus",
@@ -673,7 +673,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service_name, event) (increase(rootnest_log_records_total[5m]))",
+          "expr": "sum by (service_name, event) (increase(entrello_log_records_total[5m]))",
           "legendFormat": "{{service_name}} {{event}}",
           "datasource": {
             "type": "prometheus",
@@ -733,7 +733,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - max(rootnest_worker_loop_last_run_seconds{worker=\"ai\"})",
+          "expr": "time() - max(entrello_worker_loop_last_run_seconds{worker=\"ai\"})",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -798,7 +798,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - max(rootnest_worker_loop_last_run_seconds{worker=\"email\"})",
+          "expr": "time() - max(entrello_worker_loop_last_run_seconds{worker=\"email\"})",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -863,7 +863,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rootnest_ai_queue_requests{status=\"queued\"})",
+          "expr": "sum(entrello_ai_queue_requests{status=\"queued\"})",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -922,7 +922,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rootnest_email_outbox_messages{status=\"pending\"})",
+          "expr": "sum(entrello_email_outbox_messages{status=\"pending\"})",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -985,7 +985,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_db_pool_connections{state=\"used\"} / ignoring (state) rootnest_db_pool_max)",
+          "expr": "max(entrello_db_pool_connections{state=\"used\"} / ignoring (state) entrello_db_pool_max)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -1049,7 +1049,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(rootnest_storage_operation_duration_seconds_count{outcome=\"error\"}[1h])) or vector(0)",
+          "expr": "sum(increase(entrello_storage_operation_duration_seconds_count{outcome=\"error\"}[1h])) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -1126,7 +1126,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=~\"rootnest-.+\"} | detected_level=~\"warn|error\"",
+          "expr": "{service_name=~\"entrello-.+\"} | detected_level=~\"warn|error\"",
           "datasource": {
             "type": "loki",
             "uid": "loki"
@@ -1151,10 +1151,10 @@
     {
       "type": "dashboards",
       "tags": [
-        "rootnest"
+        "entrello"
       ],
       "asDropdown": true,
-      "title": "Rootnest dashboards",
+      "title": "Entrello dashboards",
       "includeVars": false,
       "keepTime": true
     }

@@ -124,7 +124,7 @@ export async function saveLesson(pool:Pool,actor:string,id:string,input:unknown,
       if(!doc.objectives.length) throw new ContentError('A published lesson needs at least one learning goal.');
       const paths=(await client.query(`SELECT DISTINCT p.title FROM path_item i JOIN path_revision p ON p.id=i.path_revision_id WHERE i.lesson_id=$1 AND p.status='approved' AND (p.age_min<$2 OR p.age_max>$3) ORDER BY p.title`,[row.lesson_id,doc.ageMin,doc.ageMax])).rows;
       if(paths.length) throw new ContentError(`These learning paths need this lesson to cover their ages: ${paths.map(path=>`“${path.title}”`).join(', ')}. Keep the ages wide enough, or change the paths first.`,409);
-      await client.query("SELECT set_config('rootnest.live_edit','on',true)");
+      await client.query("SELECT set_config('entrello.live_edit','on',true)");
     }else if(revision.status!=='draft') throw new ContentError(revision.status==='pending'?'This lesson is waiting for review. Return it to draft to edit it.':'This lesson can no longer be edited. Duplicate it as a new lesson to rework it.',409);
     if(revision.edit_version!==editVersion) throw new ContentError('Someone saved a newer version. Your changes are still here; copy them before reloading.',409);
     const before=live?(await readLesson(client,id)).document:null;
@@ -146,7 +146,7 @@ export async function duplicateLesson(pool:Pool,actor:string,id:string){return w
   await client.query('INSERT INTO revision_source(revision_id,title,url,note,added_by) SELECT $1,title,url,note,added_by FROM revision_source WHERE revision_id=$2 ORDER BY created_at',[created.revisionId,id]);
   return created;
 });}
-// An administrator deletes a Rootnest lesson that was never published: a draft, or one a reviewer rejected. Parents'
+// An administrator deletes a Entrello lesson that was never published: a draft, or one a reviewer rejected. Parents'
 // lessons stay theirs to delete (Spec 20). Returns the stored read-aloud files so the caller can remove them.
 export async function deleteDraftLesson(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{
   await assertAdmin(client);

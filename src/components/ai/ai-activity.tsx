@@ -9,7 +9,7 @@ import type {AiActivityItem} from '@/server/ai/service';
 // On every page, for administrators: a small chip while their AI requests run, and a notice when one finishes, so
 // they can leave the "Creating your lesson" page and carry on elsewhere. Requests seen running are remembered for the
 // tab (sessionStorage), so a notice also appears after a reload or on a page opened later in the same tab.
-const WATCH='rootnest-ai-watch',FAST=4000,SLOW=20000;
+const WATCH='entrello-ai-watch',FAST=4000,SLOW=20000;
 const verbs:Record<string,string>={lesson:'Creating',upload:'Creating',path:'Planning',page_edit:'Redrawing',details_refresh:'Refreshing'};
 const capital=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 function readWatch():string[]{try{const value=JSON.parse(sessionStorage.getItem(WATCH)??'[]');return Array.isArray(value)?value.filter(item=>typeof item==='string'):[];}catch{return [];}}

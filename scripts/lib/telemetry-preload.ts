@@ -7,7 +7,7 @@ import { readObservabilityConfig } from "../../src/config/observability";
 import type { ServiceName } from "../../src/server/observability/names";
 
 const script = basename(process.argv[1] ?? "job", ".ts");
-const service: ServiceName = script === "ai-worker" ? "rootnest-ai-worker" : script === "deliver-email" ? "rootnest-email-worker" : `rootnest-job-${script}`;
+const service: ServiceName = script === "ai-worker" ? "entrello-ai-worker" : script === "deliver-email" ? "entrello-email-worker" : `entrello-job-${script}`;
 process.env.OTEL_SERVICE_NAME ??= service;
 // ESM imports of CommonJS packages (pg, the AWS SDK) are only visible to instrumentation through this hook.
 if (readObservabilityConfig().telemetryEnabled) register("@opentelemetry/instrumentation/hook.mjs", import.meta.url);

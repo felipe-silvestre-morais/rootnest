@@ -2,8 +2,8 @@ import {getPool} from '@/server/db/client';
 import {getObjectStore} from '@/server/media/store';
 import {counter,histogram,log} from '@/server/observability';
 
-const checks=counter('rootnest.health.checks','{check}','Readiness checks by component and outcome.');
-const checkTime=histogram('rootnest.health.check.duration','s',undefined,'How long each readiness check took.');
+const checks=counter('entrello.health.checks','{check}','Readiness checks by component and outcome.');
+const checkTime=histogram('entrello.health.check.duration','s',undefined,'How long each readiness check took.');
 export const dynamic = "force-dynamic";
 const within=<T,>(work:Promise<T>,ms:number)=>Promise.race([work,new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error('timeout')),ms))]);
 // Each component is timed and counted separately, so a failure says whether the database or storage is down.

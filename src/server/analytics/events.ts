@@ -1,4 +1,4 @@
-// Product events Rootnest records to understand how families use it. Each event lists the only dimensions it may
+// Product events Entrello records to understand how families use it. Each event lists the only dimensions it may
 // carry, as closed sets or tight patterns: content attributes (a subject, a format), never free text, ids,
 // search words, names or anything about a child. track() drops anything outside this list.
 type Rule = readonly string[] | RegExp;

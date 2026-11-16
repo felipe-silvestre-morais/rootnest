@@ -4,7 +4,7 @@ import {splitAnswer} from '@/features/catalogue/answers';
 import {watermark,slimWatermark,shapesToSvg,BRAND,FOOTER_HEIGHT,SLIM_HEIGHT,type Address,type Shape} from './watermark';
 
 // Bump when output changes so stored renders are regenerated.
-export const RENDER_VERSION=2;
+export const RENDER_VERSION=3;
 // A 5 mm margin keeps artwork as large as home printers can reliably print; most cannot reach the paper's edge.
 export const A4={width:595.28,height:841.89,margin:14.17,gap:3,footer:SLIM_HEIGHT} as const;
 // The parent guide is reading text, so it keeps wider margins.
@@ -63,7 +63,7 @@ function drawWatermark(doc:PDFDocument,page:PDFPage,site:Address,label:string){
   }
 }
 function describe(doc:PDFDocument,title:string,subject:string){
-  doc.setTitle(title,{showInWindowTitleBar:true});doc.setSubject(subject);doc.setCreator('Rootnest');doc.setProducer('Rootnest');doc.setKeywords(['Rootnest','printable lesson']);
+  doc.setTitle(title,{showInWindowTitleBar:true});doc.setSubject(subject);doc.setCreator('Entrello');doc.setProducer('Entrello');doc.setKeywords(['Entrello','printable lesson']);
   doc.catalog.set(PDFName.of('Lang'),PDFString.of('en'));
 }
 
@@ -72,7 +72,7 @@ function describe(doc:PDFDocument,title:string,subject:string){
 export function ownBytes(bytes:Buffer){return new Uint8Array(bytes);}
 // Lesson PDF: one A4 page per lesson page, artwork embedded at up to 300 DPI.
 export async function renderLessonPdf(pages:SourcePage[],meta:{title:string},site:Address){
-  const doc=await PDFDocument.create();describe(doc,meta.title,`A printable Rootnest lesson · ${site.address}`);
+  const doc=await PDFDocument.create();describe(doc,meta.title,`A printable Entrello lesson · ${site.address}`);
   for(const [index,source] of pages.entries()){
     const sheet=layoutSheet(source.width,source.height),target=300/72;
     const w=Math.min(source.width,Math.round(sheet.placed.width*target)),h=Math.min(source.height,Math.round(sheet.placed.height*target));

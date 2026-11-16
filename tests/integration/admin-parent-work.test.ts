@@ -15,7 +15,7 @@ const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL
 const tag=randomUUID().slice(0,8),admin=`apw-admin-${randomUUID()}`,parent=`apw-parent-${randomUUID()}`,moderator=`apw-mod-${randomUUID()}`,subject=`apw-${tag}`;
 const users=[admin,parent,moderator],lessonIds:string[]=[],published:string[]=[];let topic:string;
 const doc=(revisionIds:string[],extra={})=>({title:`Garden walk ${tag}`,description:'',subjectId:subject,ageMin:4,ageMax:8,goal:'',prerequisites:[],tags:['garden'],revisionIds,...extra});
-// A parent's own lesson: draft, sent to review, or published by Rootnest.
+// A parent's own lesson: draft, sent to review, or published by Entrello.
 async function parentLesson(title:string,state:'draft'|'pending'|'published'){
   const lesson=(await withContentActor(pool,parent,async client=>(await client.query('INSERT INTO lesson(owner_id,primary_topic_id,contributed) VALUES($1,$2,true) RETURNING id',[parent,topic])).rows[0].id)) as string;lessonIds.push(lesson);
   const revision=(await withContentActor(pool,parent,async client=>(await client.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,description,tags,age_min,age_max,objectives,parent_guidance) VALUES($1,1,$2,'Look closely at seeds',$4,3,13,$3,'Explore together') RETURNING id",[lesson,title,JSON.stringify(['Notice plants']),JSON.stringify(['seeds'])])).rows[0].id)) as string;
@@ -47,7 +47,7 @@ describe('admins and what parents make',()=>{
     const draft=await parentLesson(`Seed draft ${tag}`,'draft'),pending=await parentLesson(`Seed review ${tag}`,'pending'),live=await parentLesson(`Seed live ${tag}`,'published');
     const found=await searchStudio(pool,admin,studioQuery({made:'parent',q:tag}));
     expect(found.items.map(item=>[item.title,item.state]).sort()).toEqual([[`Seed draft ${tag}`,'draft'],[`Seed live ${tag}`,'published'],[`Seed review ${tag}`,'review']]);
-    // A lesson in review is edited after it goes back to draft, as for Rootnest's own lessons.
+    // A lesson in review is edited after it goes back to draft, as for Entrello's own lessons.
     const inReview=await getLesson(pool,admin,pending);await expect(saveLesson(pool,admin,pending,inReview.document,inReview.editVersion)).rejects.toThrow(/waiting for review/);
     for(const id of [draft,live]){const lesson=await getLesson(pool,admin,id);await saveLesson(pool,admin,id,{...lesson.document,title:`${lesson.document.title} (edited)`},lesson.editVersion);
       expect((await getLesson(pool,admin,id)).document.title).toMatch(/\(edited\)$/);}
@@ -62,7 +62,7 @@ describe('admins and what parents make',()=>{
 
     const found=await searchWorkshop(pool,admin,workshopQuery({q:tag,made:'parent'}));
     expect(found.items.map(item=>[item.title,item.state,item.byParent,item.parentName]).sort()).toEqual([[`Private walk ${tag}`,'draft',true,'Sam Parent'],[`Shared walk ${tag}`,'published',true,'Sam Parent']]);
-    expect((await searchWorkshop(pool,admin,workshopQuery({q:tag,made:'rootnest'}))).items).toEqual([]);
+    expect((await searchWorkshop(pool,admin,workshopQuery({q:tag,made:'entrello'}))).items).toEqual([]);
     expect((await searchWorkshop(pool,moderator,workshopQuery({q:tag}))).items).toEqual([]);
 
     // A private path: the admin's edit shows in the parent's My paths and plan.

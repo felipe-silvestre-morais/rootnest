@@ -39,7 +39,7 @@ export async function getAuthorisedAsset(pool:Pool,actor:string|null,id:string,v
     const row=(await client.query("SELECT *,app_can_review() AS editorial,asset_is_public(id) AS public FROM media_asset WHERE id=$1 AND state='ready'",[id])).rows[0];
     if(!row||(!(actor&&row.owner_id===actor)&&!row.editorial&&(variant!=='preview'||!row.public))) throw new ContentError('This image is not available.',404);
     // Public readers only ever receive the promotional, watermarked derivative.
-    return {key:variant==='preview'?row.preview_key as string:row.original_key as string,mimeType:row.mime_type as string,filename:'rootnest-page.webp',watermark:!(actor&&row.owner_id===actor)&&!row.editorial};
+    return {key:variant==='preview'?row.preview_key as string:row.original_key as string,mimeType:row.mime_type as string,filename:'entrello-page.webp',watermark:!(actor&&row.owner_id===actor)&&!row.editorial};
   });
 }
 export async function deleteAsset(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{

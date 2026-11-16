@@ -3,10 +3,10 @@ import AxeBuilder from "@axe-core/playwright";
 
 test("the copyright page explains ownership, allowed use and what is not allowed", async ({ page }) => {
   await page.goto("/copyright");
-  await expect(page).toHaveTitle("Copyright and use | Rootnest");
+  await expect(page).toHaveTitle("Copyright and use | Entrello");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/copyright$/);
   const content = page.getByRole("main");
-  for (const heading of ["1. What belongs to Rootnest", "2. What parents own", "3. How you may use Rootnest lessons", "4. What is not allowed"])
+  for (const heading of ["1. What belongs to Entrello", "2. What parents own", "3. How you may use Entrello lessons", "4. What is not allowed"])
     await expect(content.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await expect(content.getByText(/All rights reserved/)).toBeVisible();
   await expect(content.getByText(/Article 4\(3\) of EU Directive 2019\/790/)).toBeVisible();

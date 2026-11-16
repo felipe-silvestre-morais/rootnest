@@ -1,9 +1,9 @@
 {
-  "uid": "rootnest-workers",
-  "title": "Rootnest workers and queues",
+  "uid": "entrello-workers",
+  "title": "Entrello workers and queues",
   "description": "The AI worker, the email worker, scheduled jobs, storage, rendering and read-aloud.",
   "tags": [
-    "rootnest",
+    "entrello",
     "workers"
   ],
   "timezone": "browser",
@@ -46,7 +46,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_ai_enabled)",
+          "expr": "max(entrello_ai_enabled)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -107,7 +107,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_ai_spend_month)",
+          "expr": "max(entrello_ai_spend_month)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -164,7 +164,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_ai_spend_month) / max(max_over_time(rootnest_ai_budget[1d]))",
+          "expr": "max(entrello_ai_spend_month) / max(max_over_time(entrello_ai_budget[1d]))",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -228,7 +228,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_ai_spend_uncertain_last_day)",
+          "expr": "max(entrello_ai_spend_uncertain_last_day)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -288,7 +288,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_ai_queue_oldest_age_seconds{status=\"queued\"})",
+          "expr": "max(entrello_ai_queue_oldest_age_seconds{status=\"queued\"})",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -353,7 +353,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rootnest_ai_queue_expired_locks)",
+          "expr": "sum(entrello_ai_queue_expired_locks)",
           "legendFormat": "",
           "instant": true,
           "datasource": {
@@ -413,7 +413,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (kind, status) (rootnest_ai_queue_requests)",
+          "expr": "sum by (kind, status) (entrello_ai_queue_requests)",
           "legendFormat": "{{kind}} {{status}}",
           "datasource": {
             "type": "prometheus",
@@ -464,7 +464,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (increase(rootnest_ai_requests_total[15m]))",
+          "expr": "sum by (outcome) (increase(entrello_ai_requests_total[15m]))",
           "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -515,7 +515,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(rootnest_ai_request_duration_seconds_bucket[30m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(entrello_ai_request_duration_seconds_bucket[30m])))",
           "legendFormat": "{{kind}}",
           "datasource": {
             "type": "prometheus",
@@ -563,7 +563,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, stage, model) (rate(rootnest_ai_provider_call_duration_seconds_bucket[30m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, stage, model) (rate(entrello_ai_provider_call_duration_seconds_bucket[30m])))",
           "legendFormat": "{{stage}} {{model}}",
           "datasource": {
             "type": "prometheus",
@@ -611,7 +611,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (model) (increase(rootnest_ai_provider_cost_total[1h]))",
+          "expr": "sum by (model) (increase(entrello_ai_provider_cost_total[1h]))",
           "legendFormat": "{{model}}",
           "datasource": {
             "type": "prometheus",
@@ -659,7 +659,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (type) (increase(rootnest_ai_tokens_total[1h]))",
+          "expr": "sum by (type) (increase(entrello_ai_tokens_total[1h]))",
           "legendFormat": "{{type}}",
           "datasource": {
             "type": "prometheus",
@@ -719,7 +719,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status) (rootnest_email_outbox_messages)",
+          "expr": "sum by (status) (entrello_email_outbox_messages)",
           "legendFormat": "{{status}}",
           "datasource": {
             "type": "prometheus",
@@ -766,7 +766,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (increase(rootnest_email_deliveries_total[15m]))",
+          "expr": "sum by (outcome) (increase(entrello_email_deliveries_total[15m]))",
           "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -817,7 +817,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_email_outbox_oldest_age_seconds{status=\"pending\"})",
+          "expr": "max(entrello_email_outbox_oldest_age_seconds{status=\"pending\"})",
           "legendFormat": "age",
           "datasource": {
             "type": "prometheus",
@@ -878,7 +878,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - max by (worker) (rootnest_worker_loop_last_run_seconds)",
+          "expr": "time() - max by (worker) (entrello_worker_loop_last_run_seconds)",
           "legendFormat": "{{worker}}",
           "datasource": {
             "type": "prometheus",
@@ -926,7 +926,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (worker) (increase(rootnest_worker_loop_failures_total[1h]))",
+          "expr": "sum by (worker) (increase(entrello_worker_loop_failures_total[1h]))",
           "legendFormat": "{{worker}}",
           "datasource": {
             "type": "prometheus",
@@ -973,7 +973,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(time() - max by (job_name) (max_over_time(rootnest_job_last_success_seconds[4d]))) / 3600",
+          "expr": "(time() - max by (job_name) (max_over_time(entrello_job_last_success_seconds[4d]))) / 3600",
           "legendFormat": "{{job_name}}",
           "datasource": {
             "type": "prometheus",
@@ -1034,7 +1034,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, op) (rate(rootnest_storage_operation_duration_seconds_bucket[10m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, op) (rate(entrello_storage_operation_duration_seconds_bucket[10m])))",
           "legendFormat": "{{op}}",
           "datasource": {
             "type": "prometheus",
@@ -1082,7 +1082,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (op, outcome) (rate(rootnest_storage_operation_duration_seconds_count[10m]))",
+          "expr": "sum by (op, outcome) (rate(entrello_storage_operation_duration_seconds_count[10m]))",
           "legendFormat": "{{op}} {{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -1130,7 +1130,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rootnest_storage_deletion_pending)",
+          "expr": "max(entrello_storage_deletion_pending)",
           "legendFormat": "pending",
           "datasource": {
             "type": "prometheus",
@@ -1139,7 +1139,7 @@
         },
         {
           "refId": "B",
-          "expr": "max(rootnest_storage_deletion_max_attempts)",
+          "expr": "max(entrello_storage_deletion_max_attempts)",
           "legendFormat": "most attempts",
           "datasource": {
             "type": "prometheus",
@@ -1186,7 +1186,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, kind, cache) (rate(rootnest_render_duration_seconds_bucket[15m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, kind, cache) (rate(entrello_render_duration_seconds_bucket[15m])))",
           "legendFormat": "{{kind}} {{cache}}",
           "datasource": {
             "type": "prometheus",
@@ -1234,7 +1234,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(rootnest_render_limited_total[15m]))",
+          "expr": "sum(increase(entrello_render_limited_total[15m]))",
           "legendFormat": "limited",
           "datasource": {
             "type": "prometheus",
@@ -1281,7 +1281,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, provider, outcome) (rate(rootnest_voice_request_duration_seconds_bucket[15m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, provider, outcome) (rate(entrello_voice_request_duration_seconds_bucket[15m])))",
           "legendFormat": "{{provider}} {{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -1342,7 +1342,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (operation, outcome) (increase(rootnest_auth_requests_total[15m]))",
+          "expr": "sum by (operation, outcome) (increase(entrello_auth_requests_total[15m]))",
           "legendFormat": "{{operation}} {{outcome}}",
           "datasource": {
             "type": "prometheus",
@@ -1389,7 +1389,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (bucket) (increase(rootnest_rate_limit_hits_total[15m]))",
+          "expr": "sum by (bucket) (increase(entrello_rate_limit_hits_total[15m]))",
           "legendFormat": "{{bucket}}",
           "datasource": {
             "type": "prometheus",
@@ -1436,7 +1436,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (cache) (rate(rootnest_cache_requests_total{result=\"hit\"}[15m])) / sum by (cache) (rate(rootnest_cache_requests_total[15m]))",
+          "expr": "sum by (cache) (rate(entrello_cache_requests_total{result=\"hit\"}[15m])) / sum by (cache) (rate(entrello_cache_requests_total[15m]))",
           "legendFormat": "{{cache}}",
           "datasource": {
             "type": "prometheus",
@@ -1472,10 +1472,10 @@
     {
       "type": "dashboards",
       "tags": [
-        "rootnest"
+        "entrello"
       ],
       "asDropdown": true,
-      "title": "Rootnest dashboards",
+      "title": "Entrello dashboards",
       "includeVars": false,
       "keepTime": true
     }

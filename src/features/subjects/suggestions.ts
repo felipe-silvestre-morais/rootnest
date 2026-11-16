@@ -13,4 +13,4 @@ export function shortNote(value:unknown,max=500){
   return note;
 }
 export type SuggestionStatus='open'|'added'|'declined';
-export const suggestionLabels:Record<SuggestionStatus,string>={open:'Waiting for a decision',added:'Added to Rootnest',declined:'Not added for now'};
+export const suggestionLabels:Record<SuggestionStatus,string>={open:'Waiting for a decision',added:'Added to Entrello',declined:'Not added for now'};

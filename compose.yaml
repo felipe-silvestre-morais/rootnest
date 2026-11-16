@@ -1,12 +1,12 @@
 # One project name for every checkout, so worktrees share the same local services.
-name: rootnest
+name: entrello
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: rootnest
-      POSTGRES_PASSWORD: rootnest_local_only
-      POSTGRES_DB: rootnest
+      POSTGRES_USER: entrello
+      POSTGRES_PASSWORD: entrello_local_only
+      POSTGRES_DB: entrello
     # Query statistics for monitoring: pg_stat_statements keeps normalised statements (no values), slow statements
     # are logged without their parameters, and lock waits are logged.
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top",
@@ -17,7 +17,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rootnest -d rootnest"]
+      test: ["CMD-SHELL", "pg_isready -U entrello -d entrello"]
       interval: 3s
       timeout: 3s
       retries: 15
@@ -30,9 +30,9 @@ services:
     image: chrislusf/seaweedfs:4.51
     command: ["mini", "-dir=/data"]
     environment:
-      AWS_ACCESS_KEY_ID: rootnest_local
-      AWS_SECRET_ACCESS_KEY: rootnest_local_storage_only
-      S3_BUCKET: rootnest-local,rootnest-test
+      AWS_ACCESS_KEY_ID: entrello_local
+      AWS_SECRET_ACCESS_KEY: entrello_local_storage_only
+      S3_BUCKET: entrello-local,entrello-test
     ports:
       - "127.0.0.1:8333:8333"
     volumes:
@@ -47,12 +47,12 @@ services:
     # Root inside the container only to read the Docker socket (container CPU and memory) and the log files.
     user: "0"
     environment:
-      ROOTNEST_MONITOR_PASSWORD: rootnest_local_monitor_only
-      # The app as seen from Docker; set ROOTNEST_APP_URL when it runs on another port.
-      ROOTNEST_APP_URL: ${ROOTNEST_APP_URL:-http://host.docker.internal:3000}
+      ENTRELLO_MONITOR_PASSWORD: entrello_local_monitor_only
+      # The app as seen from Docker; set ENTRELLO_APP_URL when it runs on another port.
+      ENTRELLO_APP_URL: ${ENTRELLO_APP_URL:-http://host.docker.internal:3000}
     volumes:
       - ./observability/collector/collector.local.yaml:/etc/otelcol/collector.yaml:ro
-      - ./logs:/var/log/rootnest:ro
+      - ./logs:/var/log/entrello:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "127.0.0.1:4318:4318"
@@ -120,8 +120,8 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/rootnest-overview.json
-      ROOTNEST_MONITOR_PASSWORD: rootnest_local_monitor_only
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/entrello-overview.json
+      ENTRELLO_MONITOR_PASSWORD: entrello_local_monitor_only
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro

@@ -15,7 +15,7 @@ import {approveForTest} from './editorial-helpers';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test')) throw new Error('Use isolated test DB.');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL});
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
-const store=createObjectStore({...process.env,S3_BUCKET:'rootnest-test'});
+const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`explore-admin-${randomUUID()}`,parents=[1,2,3].map(i=>`explore-parent-${i}-${randomUUID()}`),subject=`exp-${randomUUID().slice(0,8)}`;
 const ids:Record<string,{lessonId:string;revisionId:string}>={},lessons:string[]=[];
 const browse=async(taste:Awaited<ReturnType<typeof libraryTaste>>|null=null)=>(await searchCatalogue(pool,{...noFilters,subject},taste)).lessons.map(l=>`${l.title}${l.tag?`:${l.tag}`:''}`);
@@ -63,7 +63,7 @@ afterAll(async()=>{
 });
 
 describe('Explore order',()=>{
-  it('shows new Rootnest lessons, then popular ones, then new parents’ favourites, then the rest by rating and date',async()=>{
+  it('shows new Entrello lessons, then popular ones, then new parents’ favourites, then the rest by rating and date',async()=>{
     expect(await browse()).toEqual(['Fresh:new','Popular:hot','Parents pick','Well rated','Old','Like your saves','Saved']);
   });
   it('lifts lessons like the ones a parent saved, but not the saved ones themselves',async()=>{

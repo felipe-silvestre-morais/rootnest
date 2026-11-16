@@ -131,7 +131,7 @@ describe('one calendar per account',()=>{
     expect((await myPlan(pool,alice)).entries.map(entry=>entry.revisionId)).toEqual([revisions[0],curated.revisionId,own.revisionId]);
     await expect(removeEntry(pool,bob,before[1].id)).rejects.toMatchObject({status:404});
 
-    await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify({action:'unpublish',reason:'Retired for test'})]);await client.query("UPDATE lesson_revision SET visibility='private' WHERE id=$1",[revisions[0]]);});
+    await withContentActor(pool,admin,async client=>{await client.query("SELECT set_config('entrello.editorial',$1,true)",[JSON.stringify({action:'unpublish',reason:'Retired for test'})]);await client.query("UPDATE lesson_revision SET visibility='private' WHERE id=$1",[revisions[0]]);});
     const entry=(await myPlan(pool,alice)).entries.find(item=>item.revisionId===revisions[0]);expect(entry?.state).toBe('retired');
     expect(await rows(alice,'SELECT id FROM lesson_revision WHERE id=$1',[revisions[0]])).toHaveLength(1);
     expect(await rows(bob,'SELECT id FROM lesson_revision WHERE id=$1',[revisions[0]])).toEqual([]);
@@ -173,7 +173,7 @@ describe('sharing parent paths with the community',()=>{
     await shareParentPath(pool,alice,shared.pathId,(await myPath(pool,alice,shared.pathId))!.editVersion);
     const view=await publicPath(pool,shared.pathId);expect(view?.byParent).toBe(true);expect(view?.items.map(item=>item.revisionId)).toEqual([revisions[2]]);
     expect((await browsePaths(pool,{from:'parents'})).some(path=>path.pathId===shared.pathId)).toBe(true);
-    expect((await browsePaths(pool,{from:'rootnest'})).some(path=>path.pathId===shared.pathId)).toBe(false);
+    expect((await browsePaths(pool,{from:'entrello'})).some(path=>path.pathId===shared.pathId)).toBe(false);
     const copy=await adaptPath(pool,bob,shared.revisionId);expect((await myPath(pool,bob,copy.pathId))?.adaptedFromParent).toBe(true);
     await addToPlan(pool,bob,{kind:'path',revisionId:shared.revisionId});
     await saveResource(pool,bob,'path',shared.revisionId);

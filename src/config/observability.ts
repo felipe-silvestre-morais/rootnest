@@ -1,6 +1,6 @@
 // Telemetry settings shared by the web server, the workers and the scheduled jobs.
 // OpenTelemetry exporters read the standard OTEL_* variables themselves (endpoint, headers);
-// this file decides whether to start telemetry at all and keeps Rootnest's own switches in one place.
+// this file decides whether to start telemetry at all and keeps Entrello's own switches in one place.
 export type AnalyticsSinkName = "postgres" | "otel" | "console";
 export type LogLevel = "debug" | "info" | "warn" | "error";
 

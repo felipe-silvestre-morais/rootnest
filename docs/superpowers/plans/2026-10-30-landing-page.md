@@ -1,6 +1,6 @@
-# Rootnest welcome page implementation plan
+# Entrello welcome page implementation plan
 
-**Goal:** Give parents and teachers an emotionally engaging introduction to Rootnest and a clear route into its existing lessons.
+**Goal:** Give parents and teachers an emotionally engaging introduction to Entrello and a clear route into its existing lessons.
 
 **Architecture:** A server-rendered landing component with scoped styles and local image assets. Visitors and parents without active learning cards see the landing page at `/`; parents with cards retain Continue learning. Keep the existing catalogue and authentication flows.
 

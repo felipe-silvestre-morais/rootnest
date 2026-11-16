@@ -10,7 +10,7 @@ export async function assertReviewer(client:PoolClient){
   if(!(await client.query('SELECT app_can_review() AS allowed')).rows[0].allowed) throw new ContentError('Editorial review needs a moderator or administrator account.',403);
 }
 // Decision details travel with the transaction; migration 0013 validates and records them.
-async function note(client:PoolClient,value:object){await client.query("SELECT set_config('rootnest.editorial',$1,true)",[JSON.stringify(value)]);}
+async function note(client:PoolClient,value:object){await client.query("SELECT set_config('entrello.editorial',$1,true)",[JSON.stringify(value)]);}
 async function lockRevision(client:PoolClient,id:string){
   const row=(await client.query(`SELECT r.id,r.lesson_id,r.status,r.visibility,r.edit_version,r.title,r.description,r.objectives,r.parent_guidance,l.origin,l.owner_id=app_actor() AS is_author
     FROM lesson_revision r JOIN lesson l ON l.id=r.lesson_id WHERE r.id=$1 FOR UPDATE OF r`,[id])).rows[0];

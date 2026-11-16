@@ -5,7 +5,7 @@ import {Heart} from 'lucide-react';
 import styles from './blog.module.css';
 
 type HeartState={hearts:number;hearted:boolean};
-const EVENT='rootnest:blog-heart';
+const EVENT='entrello:blog-heart';
 const countText=(hearts:number)=>`${hearts} ${hearts===1?'heart':'hearts'}`;
 // A heart for a blog post. Every heart button for the same post on the page stays in step.
 export function HeartButton({postId,initial,signedIn,returnTo,label}:{postId:string;initial:HeartState;signedIn:boolean;returnTo:string;label?:string}){

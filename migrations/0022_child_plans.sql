@@ -49,8 +49,8 @@ $$;
 CREATE FUNCTION guard_child_profile() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
  IF TG_OP='INSERT' THEN
-  PERFORM pg_advisory_xact_lock(hashtext('rootnest:children:'||NEW.parent_id));
-  IF (SELECT count(*) FROM child_profile WHERE parent_id=NEW.parent_id)>=8 THEN RAISE EXCEPTION 'rootnest:child-limit' USING ERRCODE='23514'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('entrello:children:'||NEW.parent_id));
+  IF (SELECT count(*) FROM child_profile WHERE parent_id=NEW.parent_id)>=8 THEN RAISE EXCEPTION 'entrello:child-limit' USING ERRCODE='23514'; END IF;
  ELSIF NEW.parent_id IS DISTINCT FROM OLD.parent_id OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN RAISE EXCEPTION 'A child profile stays with its parent account' USING ERRCODE='42501';
  END IF;
  NEW.updated_at=CASE WHEN TG_OP='INSERT' THEN now() ELSE greatest(now(),OLD.updated_at) END;
@@ -61,7 +61,7 @@ CREATE FUNCTION guard_curriculum() RETURNS trigger LANGUAGE plpgsql SECURITY DEF
 BEGIN
  IF TG_OP='INSERT' THEN
   PERFORM 1 FROM child_profile WHERE id=NEW.child_id FOR UPDATE;
-  IF (SELECT count(*) FROM curriculum WHERE child_id=NEW.child_id)>=10 THEN RAISE EXCEPTION 'rootnest:plan-limit' USING ERRCODE='23514'; END IF;
+  IF (SELECT count(*) FROM curriculum WHERE child_id=NEW.child_id)>=10 THEN RAISE EXCEPTION 'entrello:plan-limit' USING ERRCODE='23514'; END IF;
  ELSIF NEW.child_id IS DISTINCT FROM OLD.child_id OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN RAISE EXCEPTION 'A plan stays with its child' USING ERRCODE='42501';
  END IF;
  RETURN NEW;
@@ -78,15 +78,15 @@ BEGIN
  END IF;
  SELECT k.parent_id INTO parent FROM curriculum c JOIN child_profile k ON k.id=c.child_id WHERE c.id=NEW.curriculum_id FOR UPDATE OF c;
  IF parent IS NULL OR parent IS DISTINCT FROM app_actor() THEN RAISE EXCEPTION 'Plan only for your own children' USING ERRCODE='42501'; END IF;
- IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'rootnest:entry-limit' USING ERRCODE='23514'; END IF;
+ IF (SELECT count(*) FROM curriculum_entry WHERE curriculum_id=NEW.curriculum_id)>=100 THEN RAISE EXCEPTION 'entrello:entry-limit' USING ERRCODE='23514'; END IF;
  IF NEW.lesson_revision_id IS NOT NULL THEN
   IF NOT EXISTS(SELECT FROM lesson_revision WHERE id=NEW.lesson_revision_id AND lesson_id=NEW.lesson_id AND status='approved' AND visibility='public') THEN
-   RAISE EXCEPTION 'rootnest:unavailable' USING ERRCODE='23514';
+   RAISE EXCEPTION 'entrello:unavailable' USING ERRCODE='23514';
   END IF;
  ELSIF NOT EXISTS(SELECT FROM path_revision r JOIN learning_path p ON p.id=r.path_id WHERE r.id=NEW.path_revision_id AND r.path_id=NEW.path_id AND (
    (p.kind='parent' AND p.owner_id=parent AND r.sealed_at IS NOT NULL)
    OR (p.kind='curated' AND r.status='approved' AND r.visibility='public' AND NOT EXISTS(SELECT FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id AND (l.status<>'approved' OR l.visibility<>'public'))))) THEN
-  RAISE EXCEPTION 'rootnest:unavailable' USING ERRCODE='23514';
+  RAISE EXCEPTION 'entrello:unavailable' USING ERRCODE='23514';
  END IF;
  NEW.added_at=now();
  RETURN NEW;
@@ -96,10 +96,10 @@ CREATE TRIGGER guard_curriculum_entry BEFORE INSERT OR UPDATE ON curriculum_entr
 ALTER TABLE child_profile ENABLE ROW LEVEL SECURITY;
 ALTER TABLE curriculum ENABLE ROW LEVEL SECURITY;
 ALTER TABLE curriculum_entry ENABLE ROW LEVEL SECURITY;
-CREATE POLICY child_profile_own ON child_profile FOR ALL TO rootnest_content USING(parent_id=app_actor()) WITH CHECK(parent_id=app_actor());
-CREATE POLICY curriculum_own ON curriculum FOR ALL TO rootnest_content USING(owns_child(child_id)) WITH CHECK(owns_child(child_id));
-CREATE POLICY curriculum_entry_own ON curriculum_entry FOR ALL TO rootnest_content USING(owns_curriculum(curriculum_id)) WITH CHECK(owns_curriculum(curriculum_id));
-GRANT SELECT,INSERT,UPDATE,DELETE ON child_profile,curriculum,curriculum_entry TO rootnest_content;
+CREATE POLICY child_profile_own ON child_profile FOR ALL TO entrello_content USING(parent_id=app_actor()) WITH CHECK(parent_id=app_actor());
+CREATE POLICY curriculum_own ON curriculum FOR ALL TO entrello_content USING(owns_child(child_id)) WITH CHECK(owns_child(child_id));
+CREATE POLICY curriculum_entry_own ON curriculum_entry FOR ALL TO entrello_content USING(owns_curriculum(curriculum_id)) WITH CHECK(owns_curriculum(curriculum_id));
+GRANT SELECT,INSERT,UPDATE,DELETE ON child_profile,curriculum,curriculum_entry TO entrello_content;
 
 -- Approved lessons stay usable from the parent's saves, own paths and plans, even
 -- after retirement from Explore. Withdrawn content never is.
@@ -124,7 +124,7 @@ $$;
 -- Revisions someone else's plan still uses are kept, like saved ones.
 CREATE OR REPLACE FUNCTION erase_parent_private_content() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
- PERFORM set_config('rootnest.erasing_user',OLD.id,true);
+ PERFORM set_config('entrello.erasing_user',OLD.id,true);
  DELETE FROM child_profile WHERE parent_id=OLD.id;
  DELETE FROM path_revision r WHERE path_id IN (SELECT id FROM learning_path WHERE owner_id=OLD.id) AND visibility='private'
  AND NOT EXISTS(SELECT FROM saved_path b WHERE b.revision_id=r.id) AND NOT EXISTS(SELECT FROM curriculum_entry e WHERE e.path_revision_id=r.id);
@@ -134,7 +134,7 @@ BEGIN
  AND NOT EXISTS(SELECT FROM curriculum_entry e WHERE e.lesson_revision_id=r.id);
  DELETE FROM lesson WHERE owner_id=OLD.id AND NOT EXISTS(SELECT FROM lesson_revision WHERE lesson_id=lesson.id);
  DELETE FROM auth_verification WHERE value=OLD.id OR identifier=OLD.email;
- PERFORM set_config('rootnest.erasing_user','',true);RETURN OLD;
+ PERFORM set_config('entrello.erasing_user','',true);RETURN OLD;
 END $$;
 
 ALTER TABLE funnel_daily DROP CONSTRAINT funnel_daily_event_check;

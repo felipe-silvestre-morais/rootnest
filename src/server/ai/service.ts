@@ -10,7 +10,7 @@ import {ensureTopic} from '../subjects/service';
 import {PROMPT_VERSION} from './prompts';
 import {applyChoice,ended,optionsFor,type ModelChoice} from '@/config/ai-models';
 
-// Every prompt an admin can edit on the AI pilot page: its column, validator and Rootnest's default. A null column uses the default.
+// Every prompt an admin can edit on the AI pilot page: its column, validator and Entrello's default. A null column uses the default.
 export const promptSettings={
   safety:{column:'safety_rules',validate:validateSafetyRules,fallback:defaultSafetyRules},
   image:{column:'prompt_template',validate:validatePromptTemplate,fallback:defaultPromptTemplate},
@@ -123,7 +123,7 @@ async function createUploadRequest(pool:Pool,actor:string,config:AiConfig,body:u
   });
 }
 
-// A new cover for a Rootnest path, drawn from the path as it is now. The cover replaces the old one when it is ready.
+// A new cover for a Entrello path, drawn from the path as it is now. The cover replaces the old one when it is ready.
 export async function createCoverRequest(pool:Pool,actor:string,config:AiConfig,pathRevisionId:string,body:unknown){
   if(!uuidPattern.test(pathRevisionId)) throw new ContentError('This path could not be found.',404);
   const v=(body&&typeof body==='object'&&!Array.isArray(body)?body:{}) as Record<string,unknown>;
@@ -139,7 +139,7 @@ export async function createCoverRequest(pool:Pool,actor:string,config:AiConfig,
       array(SELECT title FROM (SELECT l.title,i.position FROM path_item i JOIN lesson_revision l ON l.id=i.lesson_revision_id WHERE i.path_revision_id=r.id UNION ALL SELECT pl.title,1000+pl.position FROM path_planned_lesson pl WHERE pl.path_id=p.id) t ORDER BY position) AS lessons
       FROM path_revision r JOIN learning_path p ON p.id=r.path_id JOIN subject s ON s.id=p.subject_id WHERE r.id=$1`,[pathRevisionId])).rows[0];
     if(!path) throw new ContentError('This path could not be found.',404);
-    if(path.kind!=='curated') throw new ContentError('Only Rootnest paths have a cover image.',409);
+    if(path.kind!=='curated') throw new ContentError('Only Entrello paths have a cover image.',409);
     if(path.status==='withdrawn') throw new ContentError('This path was withdrawn. Duplicate it as a new path to rework it.',409);
     if((await client.query("SELECT FROM generation_request WHERE kind='path_cover' AND input->>'pathRevisionId'=$1 AND status IN ('queued','running')",[pathRevisionId])).rowCount) throw new ContentError('A new cover is already being drawn.',409);
     const limit=await consumeLimit(pool,`ai-request:${actor}`,30,3600);
@@ -171,7 +171,7 @@ export async function aiActivity(pool:Pool,actor:string):Promise<AiActivityItem[
 }
 
 export async function pilotSettings(pool:Pool,actor:string){return withContentActor(pool,actor,async client=>{await assertAdmin(client);const paused=!!(await client.query('SELECT paused FROM ai_pilot_control')).rows[0]?.paused,prompts=await currentPrompts(client);return {paused,promptTemplate:prompts.image,pathTemplate:prompts.path,pageTwoTemplate:prompts.pageTwo};});}
-// A null value returns to Rootnest's default.
+// A null value returns to Entrello's default.
 export async function setPromptTemplate(pool:Pool,actor:string,value:unknown,kind:PromptKind='image'){const setting=promptSettings[kind],template=value===null?null:setting.validate(value);return withContentActor(pool,actor,async client=>{await assertAdmin(client);await client.query(`UPDATE ai_pilot_control SET ${setting.column}=$1,updated_by=$2,updated_at=now()`,[template,actor]);});}
 
 export async function pilotOverview(pool:Pool,actor:string,config:AiConfig){

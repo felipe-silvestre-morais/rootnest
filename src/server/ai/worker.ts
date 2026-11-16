@@ -7,8 +7,8 @@ import {createOpenAiProvider} from './openai';
 import {processRequest,type PipelineContext} from './pipeline';
 import type {AiProvider} from './provider';
 
-const requests=counter('rootnest.ai.requests','{request}','AI pilot requests finished, by kind and outcome.');
-const requestTime=histogram('rootnest.ai.request.duration','s',slowSecondsBuckets,'Time the worker spent on one AI pilot request.');
+const requests=counter('entrello.ai.requests','{request}','AI pilot requests finished, by kind and outcome.');
+const requestTime=histogram('entrello.ai.request.duration','s',slowSecondsBuckets,'Time the worker spent on one AI pilot request.');
 const kinds=new Set(['lesson','path','upload','page_edit','details_refresh','path_cover']);
 
 export function createProvider(config:AiConfig):AiProvider{

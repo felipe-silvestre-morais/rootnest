@@ -23,7 +23,7 @@ export function ReviewFilters({query,subjects}:{query:ReviewQuery;subjects:{id:s
       </>:<>
         <Select id="review-subject" label="Subject" value={query.subject??''} onChange={value=>go({subject:value})}><option value="">All subjects</option>{subjects.map(subject=><option key={subject.id} value={subject.id}>{subject.name}</option>)}</Select>
         <Select id="review-age" label="For age" value={query.age?String(query.age):''} onChange={value=>go({age:value})}><option value="">Any age</option>{Array.from({length:11},(_,i)=><option key={i} value={i+3}>{i+3} years</option>)}</Select>
-        <Select id="review-made" label="Made by" value={query.made??''} onChange={value=>go({made:value})}><option value="">Anyone</option><option value="team">The Rootnest team</option><option value="ai">AI</option><option value="parent">A parent</option></Select>
+        <Select id="review-made" label="Made by" value={query.made??''} onChange={value=>go({made:value})}><option value="">Anyone</option><option value="team">The Entrello team</option><option value="ai">AI</option><option value="parent">A parent</option></Select>
         <Select id="review-sort" label="Sort" value={query.sort} onChange={value=>go({sort:value})}><option value="oldest">{query.view==='waiting'?'Waiting longest':'Oldest first'}</option><option value="newest">Newest first</option></Select>
       </>}
     </div>

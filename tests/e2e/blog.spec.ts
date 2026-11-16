@@ -27,7 +27,7 @@ test.afterAll(async()=>{const owner=await ownerPool();try{
 
 test('the blog page welcomes visitors and is in the header and footer',async({page})=>{
   await page.goto('/blog');
-  await expect(page).toHaveTitle('Blog | Rootnest');
+  await expect(page).toHaveTitle('Blog | Entrello');
   await expect(page.getByRole('heading',{level:1})).toHaveText('News from the nest');
   await axe(page);
   await page.getByRole('link',{name:'All posts'}).first().click();

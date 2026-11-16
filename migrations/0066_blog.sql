@@ -1,4 +1,4 @@
--- The Rootnest blog (15 November 2026): moderators and administrators write posts for families, such as new lessons
+-- The Entrello blog (15 November 2026): moderators and administrators write posts for families, such as new lessons
 -- and new features. A post has a title, a short summary, a cover picture, a body in simple formatting (headings,
 -- lists, quotes, bold, italic, links and pictures) and, optionally, lessons and learning paths shown as cards.
 -- Drafts are seen only by staff; everyone reads published posts. Addresses are /blog/<title>-<id>, as for lessons.
@@ -48,19 +48,19 @@ ALTER TABLE blog_post_item ENABLE ROW LEVEL SECURITY;
 CREATE FUNCTION can_read_blog_post(target uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT EXISTS(SELECT FROM blog_post WHERE id=target AND (status='published' OR app_can_review()))
 $$;
-GRANT EXECUTE ON FUNCTION can_read_blog_post(uuid) TO rootnest_content;
-CREATE POLICY blog_read ON blog_post FOR SELECT TO rootnest_content USING(status='published' OR (SELECT app_can_review()));
-CREATE POLICY blog_add ON blog_post FOR INSERT TO rootnest_content WITH CHECK((SELECT app_can_review()) AND author_id=app_actor());
-CREATE POLICY blog_change ON blog_post FOR UPDATE TO rootnest_content USING((SELECT app_can_review())) WITH CHECK((SELECT app_can_review()));
-CREATE POLICY blog_remove ON blog_post FOR DELETE TO rootnest_content USING((SELECT app_can_review()));
-CREATE POLICY blog_asset_read ON blog_post_asset FOR SELECT TO rootnest_content USING(can_read_blog_post(post_id));
-CREATE POLICY blog_asset_add ON blog_post_asset FOR INSERT TO rootnest_content WITH CHECK((SELECT app_can_review()));
-CREATE POLICY blog_asset_remove ON blog_post_asset FOR DELETE TO rootnest_content USING((SELECT app_can_review()));
-CREATE POLICY blog_item_read ON blog_post_item FOR SELECT TO rootnest_content USING(can_read_blog_post(post_id));
-CREATE POLICY blog_item_add ON blog_post_item FOR INSERT TO rootnest_content WITH CHECK((SELECT app_can_review()));
-CREATE POLICY blog_item_remove ON blog_post_item FOR DELETE TO rootnest_content USING((SELECT app_can_review()));
-GRANT SELECT,INSERT,UPDATE,DELETE ON blog_post TO rootnest_content;
-GRANT SELECT,INSERT,DELETE ON blog_post_asset,blog_post_item TO rootnest_content;
+GRANT EXECUTE ON FUNCTION can_read_blog_post(uuid) TO entrello_content;
+CREATE POLICY blog_read ON blog_post FOR SELECT TO entrello_content USING(status='published' OR (SELECT app_can_review()));
+CREATE POLICY blog_add ON blog_post FOR INSERT TO entrello_content WITH CHECK((SELECT app_can_review()) AND author_id=app_actor());
+CREATE POLICY blog_change ON blog_post FOR UPDATE TO entrello_content USING((SELECT app_can_review())) WITH CHECK((SELECT app_can_review()));
+CREATE POLICY blog_remove ON blog_post FOR DELETE TO entrello_content USING((SELECT app_can_review()));
+CREATE POLICY blog_asset_read ON blog_post_asset FOR SELECT TO entrello_content USING(can_read_blog_post(post_id));
+CREATE POLICY blog_asset_add ON blog_post_asset FOR INSERT TO entrello_content WITH CHECK((SELECT app_can_review()));
+CREATE POLICY blog_asset_remove ON blog_post_asset FOR DELETE TO entrello_content USING((SELECT app_can_review()));
+CREATE POLICY blog_item_read ON blog_post_item FOR SELECT TO entrello_content USING(can_read_blog_post(post_id));
+CREATE POLICY blog_item_add ON blog_post_item FOR INSERT TO entrello_content WITH CHECK((SELECT app_can_review()));
+CREATE POLICY blog_item_remove ON blog_post_item FOR DELETE TO entrello_content USING((SELECT app_can_review()));
+GRANT SELECT,INSERT,UPDATE,DELETE ON blog_post TO entrello_content;
+GRANT SELECT,INSERT,DELETE ON blog_post_asset,blog_post_item TO entrello_content;
 
 -- The author and timestamps come from the database, never from a form.
 CREATE FUNCTION guard_blog_post() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -79,13 +79,13 @@ END $$;
 CREATE TRIGGER blog_post_guard BEFORE INSERT OR UPDATE ON blog_post FOR EACH ROW EXECUTE FUNCTION guard_blog_post();
 
 -- A picture's storage key, for anyone who may read the post that uses it. Public posts show the unwatermarked
--- picture, as path covers do: these are Rootnest's own pictures, chosen for the blog.
+-- picture, as path covers do: these are Entrello's own pictures, chosen for the blog.
 CREATE FUNCTION blog_image_key(post uuid,asset uuid,variant text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT CASE WHEN variant='original' THEN m.original_key ELSE m.preview_key END
   FROM blog_post_asset a JOIN media_asset m ON m.id=a.asset_id
   WHERE a.post_id=post AND a.asset_id=asset AND m.state='ready' AND can_read_blog_post(post)
 $$;
-GRANT EXECUTE ON FUNCTION blog_image_key(uuid,uuid,text) TO rootnest_content;
+GRANT EXECUTE ON FUNCTION blog_image_key(uuid,uuid,text) TO entrello_content;
 
 -- Pictures used by a blog post are kept like lesson pages and path covers: cleanup and account erasure leave them alone.
 CREATE OR REPLACE FUNCTION reclaim_abandoned_media() RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$

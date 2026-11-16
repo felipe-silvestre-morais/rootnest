@@ -1,6 +1,6 @@
 # 4. AWS hosting and deployment plan
 
-**Status:** proposal. [ADR 001](../decisions/001-portable-postgres-and-deferred-hosting.md) deferred hosting and listed AWS candidates. This page turns those candidates into a concrete plan that the owner can accept, change or reject. Nothing here has been created yet, and no AWS account, credentials or paid resources exist for Rootnest.
+**Status:** proposal. [ADR 001](../decisions/001-portable-postgres-and-deferred-hosting.md) deferred hosting and listed AWS candidates. This page turns those candidates into a concrete plan that the owner can accept, change or reject. Nothing here has been created yet, and no AWS account, credentials or paid resources exist for Entrello.
 
 Check current AWS prices and regional availability with the [AWS Pricing Calculator](https://calculator.aws/) before you commit. This plan names services and sizes, not costs.
 
@@ -25,7 +25,7 @@ From [1. System architecture](01-system-architecture.md):
 
 ```mermaid
 flowchart TB
-  U[Parents and staff] --> R53[Route 53<br/>rootnest domain]
+  U[Parents and staff] --> R53[Route 53<br/>entrello domain]
   R53 --> CF[CloudFront<br/>+ AWS WAF<br/>caches /_next/static only]
   CF -- "HTTPS, secret origin header" --> ALB[Application Load Balancer<br/>public subnets, ACM cert]
 
@@ -60,10 +60,10 @@ Steps 1–4 are small, but deployment depends on them. Do them as one PR before 
 
 1. **A tools image.** The current `Dockerfile` ships only `.next/standalone`, so the workers, migrations and jobs (`scripts/*.ts`, run with `tsx`) aren't in it. Add a second build target, for example `FROM node:24-alpine AS tools`, with the dependencies, `src/`, `scripts/`, `migrations/`, `assets/`, `tsconfig.json` and `package.json`. Its command is `node --import tsx scripts/<name>.ts`. Build both images from the same commit and tag both with the git SHA.
 2. **RDS certificate authority.** Deployed databases need `DATABASE_SSL_MODE=verify-full`. Download the [RDS global CA bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html) into both images (for example `/app/certs/rds-global-bundle.pem`) and set `DATABASE_CA_FILE` to it.
-3. **A runtime database role.** `npm run db:setup` creates `rootnest_runtime` locally only. Add a one-off bootstrap script (or a documented SQL step) for RDS:
+3. **A runtime database role.** `npm run db:setup` creates `entrello_runtime` locally only. Add a one-off bootstrap script (or a documented SQL step) for RDS:
    - create the owner role that runs migrations;
-   - create a `rootnest_runtime` login with `NOSUPERUSER NOBYPASSRLS NOINHERIT`;
-   - `GRANT rootnest_content TO rootnest_runtime`;
+   - create a `entrello_runtime` login with `NOSUPERUSER NOBYPASSRLS NOINHERIT`;
+   - `GRANT entrello_content TO entrello_runtime`;
    - store both passwords in Secrets Manager.
 4. **A trusted client IP.** In deployed environments the app refuses to start without `AUTH_TRUSTED_IP_HEADER`, which rate limits for sign-in and renders depend on. Behind CloudFront:
    - add a **CloudFront Function** (viewer request) that overwrites a header such as `x-real-ip` with `event.viewer.ip`, so a client cannot fake it;
@@ -121,11 +121,11 @@ Each job's logs go to CloudWatch. Alarm on a failed task (an EventBridge rule on
   - Automated backups with point-in-time recovery: 14–35 days in production.
   - **AWS Backup** plan with a copy to a second region.
   - `npm run backup` is still useful as a portable, provider-independent export, run monthly by a scheduled task.
-- **Roles:** the RDS master user is used only to bootstrap (§4.3, step 3). The app uses `rootnest_runtime`, and migrations use the owner role. These are two different secrets.
+- **Roles:** the RDS master user is used only to bootstrap (§4.3, step 3). The app uses `entrello_runtime`, and migrations use the owner role. These are two different secrets.
 
 ### Storage (S3)
 
-- **Bucket:** one bucket per environment, such as `rootnest-prod-media`.
+- **Bucket:** one bucket per environment, such as `entrello-prod-media`.
   - Block Public Access on, Object Ownership "bucket owner enforced", and default encryption (SSE-S3, or SSE-KMS with a customer key).
   - Versioning on.
 - **Lifecycle:**
@@ -151,7 +151,7 @@ Each job's logs go to CloudWatch. Alarm on a failed task (an EventBridge rule on
 |---|---|
 | `APP_ENV` | `production` (staging: `staging`) |
 | `APP_URL`, `SITE_ADDRESS` | `https://<domain>`, `<domain>` |
-| `DATABASE_URL` | Secret: `rootnest_runtime` connection to the RDS endpoint |
+| `DATABASE_URL` | Secret: `entrello_runtime` connection to the RDS endpoint |
 | `MIGRATION_DATABASE_URL` | Secret, given **only** to the migration task |
 | `DATABASE_SSL_MODE`, `DATABASE_CA_FILE` | `verify-full`, `/app/certs/rds-global-bundle.pem` |
 | `BETTER_AUTH_SECRET` | Secret, 32+ random bytes. It also signs media links |

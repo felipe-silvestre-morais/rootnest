@@ -7,5 +7,5 @@ import {fileResponse} from '@/server/render/http';
 export async function GET(request:Request,{params}:{params:Promise<{assetId:string}>}){try{
   const actor=await memberRequest(request),id=validId((await params).assetId),query=new URL(request.url).searchParams;
   const count=query.get('count')==='2'?2:1,index=count===2&&query.get('page')==='2'?1:0;
-  return fileResponse(await renderAssetPreview(getPool(),getObjectStore(),actor.id,id,index,count),'image/webp','rootnest-preview.webp','inline');
+  return fileResponse(await renderAssetPreview(getPool(),getObjectStore(),actor.id,id,index,count),'image/webp','entrello-preview.webp','inline');
 }catch(error){return apiError(error);}}

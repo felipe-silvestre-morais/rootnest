@@ -22,7 +22,7 @@ async function signUp(page:Page,request:APIRequestContext){
   await page.getByLabel('Email address',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/account/);
 }
 test.beforeAll(async()=>{const owner=await ownerPool();try{await owner.query('INSERT INTO auth_user(id,name,email,"emailVerified") VALUES($1,$1,$2,true)',[moderator,`${moderator}@example.test`]);await owner.query("UPDATE app_profile SET role='moderator' WHERE user_id=$1",[moderator]);}finally{await owner.end();}});
-// Published lessons stay after account deletion (rights pass to Rootnest), so the test removes its own.
+// Published lessons stay after account deletion (rights pass to Entrello), so the test removes its own.
 test.afterAll(async()=>{const owner=await ownerPool();try{
   await owner.query('DELETE FROM auth_user WHERE email=ANY($1)',[emails]);
   const lessons=(await owner.query('SELECT DISTINCT lesson_id FROM lesson_revision WHERE title LIKE $1',[`%${tag}%`])).rows.map(row=>row.lesson_id);
@@ -43,13 +43,13 @@ test('a parent makes and submits a lesson, an editor publishes it, and it is cre
   await main.getByRole('button',{name:'Upload page 1',exact:true}).click();await expect(main.getByRole('status')).toContainText('Page 1 uploaded');
   await main.getByLabel('Page 1 description',{exact:true}).fill('A page with five leaf outlines to rub with crayons');
   await main.getByRole('button',{name:'Save draft'}).click();await expect(page).toHaveURL(/\/my-lessons\/[0-9a-f-]{36}\?saved=1/);
-  await expect(main.getByText('Draft saved. Only you and Rootnest admins can see it until you submit it.')).toBeVisible();
+  await expect(main.getByText('Draft saved. Only you and Entrello admins can see it until you submit it.')).toBeVisible();
   await main.locator('.studio-toolbar').getByRole('button',{name:'Submit for review'}).click();
   const terms=main.locator('.contribution-terms');await expect(terms).toContainText('You keep the copyright in your lesson');
   await expect(terms.getByRole('button',{name:'Submit for review'})).toBeDisabled();
-  await terms.getByLabel(/I made these pages/).check();await terms.getByLabel(/I give Rootnest a licence/).check();
+  await terms.getByLabel(/I made these pages/).check();await terms.getByLabel(/I give Entrello a licence/).check();
   await axe(page);await terms.getByRole('button',{name:'Submit for review'}).click();
-  await expect(main.getByText(/Submitted\. A Rootnest editor will review it/)).toBeVisible();
+  await expect(main.getByText(/Submitted\. A Entrello editor will review it/)).toBeVisible();
   const revisionId=new URL(page.url()).pathname.split('/').at(-1)!;
 
   await page.goto('/my-lessons');const item=main.locator('.library-shelf-item').filter({hasText:title});await expect(item).toContainText('Waiting for review');
@@ -61,7 +61,7 @@ test('a parent makes and submits a lesson, an editor publishes it, and it is cre
   await card.getByLabel('Name shown to families').fill(creator);await card.getByLabel(/Show this name/).check();await card.getByRole('button',{name:'Save creator name'}).click();
   await expect(card.getByRole('status')).toHaveText('Saved. Your creator name is public.');await axe(page);
   await page.goto('/my-lessons');await item.getByRole('link',{name:'See it in Explore'}).click();
-  await expect(main.locator('.trust-note')).toContainText(`Made by ${creator} and checked by a Rootnest editor`);
+  await expect(main.locator('.trust-note')).toContainText(`Made by ${creator} and checked by a Entrello editor`);
   await main.locator('.trust-note').getByRole('link',{name:creator}).click();await expect(page).toHaveURL(/\/creators\/leafy-/);
   await expect(main.getByRole('heading',{name:creator,level:1})).toBeVisible();await expect(main.getByRole('link',{name:title})).toBeVisible();
   await axe(page);await fits(page);await page.screenshot({path:`artifacts/spec-20/creator-${info.project.name}.png`,fullPage:true});

@@ -66,9 +66,9 @@ $$;
 CREATE INDEX lesson_revision_admin_search ON lesson_revision USING gin(lesson_admin_text(title,description,tags) gin_trgm_ops);
 
 -- An administrator may change an approved lesson's content in place when the change is
--- marked as a live edit (set_config('rootnest.live_edit','on',true)).
+-- marked as a live edit (set_config('entrello.live_edit','on',true)).
 CREATE FUNCTION live_lesson_edit() RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT app_is_admin() AND coalesce(current_setting('rootnest.live_edit',true),'')='on'
+  SELECT app_is_admin() AND coalesce(current_setting('entrello.live_edit',true),'')='on'
 $$;
 CREATE OR REPLACE FUNCTION guard_revision() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE total integer; first_position integer; last_position integer; parent_owner text; sharing boolean;
@@ -78,7 +78,7 @@ BEGIN
     IF OLD.approved_at IS NOT NULL THEN
       IF TG_TABLE_NAME='lesson_revision' THEN SELECT owner_id INTO parent_owner FROM lesson WHERE id=OLD.lesson_id;
       ELSE SELECT owner_id INTO parent_owner FROM learning_path WHERE id=OLD.path_id; END IF;
-      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('rootnest.erasing_user',true),'')) THEN
+      IF NOT (OLD.visibility='private' AND pg_trigger_depth()>1 AND parent_owner=nullif(current_setting('entrello.erasing_user',true),'')) THEN
         RAISE EXCEPTION 'Approved revisions cannot be deleted' USING ERRCODE='23514';
       END IF;
     END IF;
@@ -168,6 +168,6 @@ CREATE TABLE lesson_change (
 );
 CREATE INDEX lesson_change_lesson ON lesson_change(lesson_id,created_at DESC);
 ALTER TABLE lesson_change ENABLE ROW LEVEL SECURITY;
-CREATE POLICY lesson_change_read ON lesson_change FOR SELECT TO rootnest_content USING(app_can_review());
-CREATE POLICY lesson_change_add ON lesson_change FOR INSERT TO rootnest_content WITH CHECK(app_is_admin() AND actor_id=app_actor());
-GRANT SELECT,INSERT ON lesson_change TO rootnest_content;
+CREATE POLICY lesson_change_read ON lesson_change FOR SELECT TO entrello_content USING(app_can_review());
+CREATE POLICY lesson_change_add ON lesson_change FOR INSERT TO entrello_content WITH CHECK(app_is_admin() AND actor_id=app_actor());
+GRANT SELECT,INSERT ON lesson_change TO entrello_content;

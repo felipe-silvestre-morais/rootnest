@@ -1,6 +1,6 @@
 // How Explore orders lessons and paths when nobody is searching (4 November 2026). Each step takes at
 // most `perStep` items, so one busy day cannot push everything else down:
-// 1. new from Rootnest, 2. popular this week, 3. new parents' favourites, 4. like what you saved, 5. the rest.
+// 1. new from Entrello, 2. popular this week, 3. new parents' favourites, 4. like what you saved, 5. the rest.
 export const exploreOrder={newDays:7,hotDays:3,hotMin:3,communityDays:30,perStep:4};
 export type CardTag='new'|'hot';
 

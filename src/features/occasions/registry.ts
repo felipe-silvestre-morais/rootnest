@@ -1,5 +1,5 @@
 // Occasion themes: seasonal decorations an administrator switches on for the whole site, such as Christmas.
-// A theme never changes Rootnest's colours or layout. It only adds small pictures and gentle motion on top
+// A theme never changes Entrello's colours or layout. It only adds small pictures and gentle motion on top
 // (src/components/occasions). To add one, list it here, draw its pieces and map them in occasion-decor.tsx.
 export const occasions = {
   christmas: { label: "Christmas", description: "Twinkling lights under the menu, a Santa hat on the logo, falling snow on the welcome pictures, holly and a snowy footer." }
@@ -19,8 +19,8 @@ export function occasionFrom(value: unknown): Occasion { return isOccasionId(val
 export const showsOccasion = (pathname: string) => pathname !== "/admin" && !pathname.startsWith("/admin/");
 
 // Visitors can hide the decorations in their own browser; staff can preview with ?occasion=christmas or ?occasion=none.
-export const hiddenKey = "rootnest-occasion-hidden";
-export const previewKey = "rootnest-occasion-preview";
+export const hiddenKey = "entrello-occasion-hidden";
+export const previewKey = "entrello-occasion-preview";
 export function previewFrom(search: string): Occasion | null {
   const value = new URLSearchParams(search).get("occasion");
   return value === null ? null : occasionFrom(value);

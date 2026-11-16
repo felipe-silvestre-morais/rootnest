@@ -1,4 +1,4 @@
-/* The Rootnest blog: a warm, editorial page in the site's own colours. Each kind of post has its own accent. */
+/* The Entrello blog: a warm, editorial page in the site's own colours. Each kind of post has its own accent. */
 .page { padding-block: 44px 80px; }
 .pill[data-category="news"], .cover[data-category="news"] { --accent: #4057d6; --accent-soft: #e9ecff; --accent-mid: #c9d1fb; }
 .pill[data-category="new-lessons"], .cover[data-category="new-lessons"] { --accent: #b4552f; --accent-soft: #ffeee6; --accent-mid: #ffd1bd; }
