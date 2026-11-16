@@ -17,7 +17,7 @@ const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL
 const owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'});
 const admin=`voice-admin-${randomUUID()}`,parent=`voice-parent-${randomUUID()}`;
-const config=readVoiceConfig({APP_ENV:'development',VOICE_PROVIDER:'fake'}),voice=createFakeVoiceProvider();
+const config=readVoiceConfig({APP_ENV:'development',VOICE_PROVIDER:'fake'}),voice=createFakeVoiceProvider(),budget=25;
 let topicId:string,assetId:string;
 const script='[warmly] Hello there! Today we look at circles. [curious] Can you find one?';
 const lesson=(origin:'ai'|'platform',narration?:string)=>createLesson(pool,admin,{...emptyLesson(topicId),title:'Circles everywhere',ageMin:4,ageMax:6,objectives:['Find a circle'],pages:[{assetId,alt:'A page of circles.'}],...(narration===undefined?{}:{narration})},origin);
@@ -45,7 +45,7 @@ describe('read-aloud',()=>{
     const loaded=await getLesson(pool,admin,revisionId);
     expect(loaded.document.narration).toBe(script);expect(loaded.audio).toBeNull();
     await expect(readAloudAudio(pool,admin,revisionId)).rejects.toMatchObject({status:404});
-    const made=await makeReadAloud(pool,store,admin,revisionId,config,voice);
+    const made=await makeReadAloud(pool,store,admin,revisionId,config,voice,budget);
     expect(made.fresh).toBe(true);
     const audio=await readAloudAudio(pool,admin,revisionId);
     expect(audio.type).toBe('audio/wav');expect((await store.get(audio.key)).subarray(0,4).toString()).toBe('RIFF');
@@ -56,7 +56,7 @@ describe('read-aloud',()=>{
     const edited=await getLesson(pool,admin,revisionId);
     expect(edited.document.narration).toContain('Goodbye');expect(edited.audio).toMatchObject({fresh:false});
     // Regenerating replaces the file and is fresh again.
-    await makeReadAloud(pool,store,admin,revisionId,config,voice);
+    await makeReadAloud(pool,store,admin,revisionId,config,voice,budget);
     const again=await readAloudAudio(pool,admin,revisionId);
     expect(again.key).not.toBe(audio.key);await expect(store.get(audio.key)).rejects.toBeTruthy();
     expect((await getLesson(pool,admin,revisionId)).audio).toMatchObject({fresh:true});
@@ -64,21 +64,49 @@ describe('read-aloud',()=>{
   it('is only for AI lessons with a saved script, and only for administrators',async()=>{
     const platform=await lesson('platform');
     expect((await getLesson(pool,admin,platform.revisionId)).document.narration).toBeUndefined();
-    await expect(makeReadAloud(pool,store,admin,platform.revisionId,config,voice)).rejects.toMatchObject({status:409});
+    await expect(makeReadAloud(pool,store,admin,platform.revisionId,config,voice,budget)).rejects.toMatchObject({status:409});
     const empty=await lesson('ai');
     expect((await getLesson(pool,admin,empty.revisionId)).document.narration).toBe('');
-    await expect(makeReadAloud(pool,store,admin,empty.revisionId,config,voice)).rejects.toMatchObject({status:400});
+    await expect(makeReadAloud(pool,store,admin,empty.revisionId,config,voice,budget)).rejects.toMatchObject({status:400});
     const ai=await lesson('ai',script);
-    await expect(makeReadAloud(pool,store,parent,ai.revisionId,config,voice)).rejects.toMatchObject({status:403});
-    await expect(makeReadAloud(pool,store,admin,ai.revisionId,{...config,problem:'Set ELEVENLABS_API_KEY to make read-aloud audio.'},voice)).rejects.toMatchObject({status:503});
-    await expect(makeReadAloud(pool,store,admin,ai.revisionId,config,{name:'broken',speak:async()=>{throw new Error('down');}})).rejects.toMatchObject({status:502});
+    await expect(makeReadAloud(pool,store,parent,ai.revisionId,config,voice,budget)).rejects.toMatchObject({status:403});
+    await expect(makeReadAloud(pool,store,admin,ai.revisionId,{...config,problem:'Set OPENAI_API_KEY to make read-aloud audio.'},voice,budget)).rejects.toMatchObject({status:503});
+    await expect(makeReadAloud(pool,store,admin,ai.revisionId,config,{name:'broken',speak:async()=>{throw new Error('down');}},budget)).rejects.toMatchObject({status:502});
+  });
+});
+
+describe('read-aloud with OpenAI',()=>{
+  it('sends the script without audio tags, records what it cost, and flags a reading that strays',async()=>{
+    const {revisionId}=await lesson('ai',script);
+    const heard:string[]=[];
+    const paid=readVoiceConfig({APP_ENV:'development',OPENAI_API_KEY:'sk-test'});
+    const stray={name:'openai',speak:async(text:string,style:string)=>{heard.push(text);expect(style).toMatch(/playful/);return {...await voice.speak(text,style),transcript:'Hello there! Something else entirely.',usage:{textIn:200,audioOut:1000}};}};
+    const made=await makeReadAloud(pool,store,admin,revisionId,paid,stray,budget);
+    expect(heard).toEqual(['Hello there! Today we look at circles. Can you find one?']);
+    expect(made.mismatch).toBe(true);expect((await getLesson(pool,admin,revisionId)).audio).toMatchObject({fresh:true,mismatch:true});
+    const charges=(await owner.query('SELECT provider,model,voice,cost_usd::float AS cost FROM read_aloud_charge WHERE revision_id=$1',[revisionId])).rows;
+    expect(charges).toEqual([{provider:'openai',model:'gpt-realtime-2.1-mini',voice:'cedar',cost:0.02012}]);
+    // A faithful reading clears the flag, and the replaced audio still counts toward the budget.
+    await makeReadAloud(pool,store,admin,revisionId,config,voice,budget);
+    expect((await getLesson(pool,admin,revisionId)).audio).toMatchObject({mismatch:false});
+    expect((await owner.query('SELECT FROM read_aloud_charge WHERE revision_id=$1',[revisionId])).rowCount).toBe(2);
+  });
+  it('makes no call when the month budget is used up or the script is only tags',async()=>{
+    let calls=0;const counted={name:'openai',speak:async(text:string,style:string)=>{calls++;return voice.speak(text,style);}};
+    const paid=readVoiceConfig({APP_ENV:'development',OPENAI_API_KEY:'sk-test'});
+    const ai=await lesson('ai',script);
+    await expect(makeReadAloud(pool,store,admin,ai.revisionId,paid,counted,0)).rejects.toMatchObject({status:429,message:expect.stringMatching(/budget/)});
+    const tags=await lesson('ai','[warmly] [pause] [giggles]');
+    await expect(makeReadAloud(pool,store,admin,tags.revisionId,paid,counted,budget)).rejects.toMatchObject({status:400});
+    expect(calls).toBe(0);
+    expect((await owner.query('SELECT FROM read_aloud_charge WHERE revision_id=ANY($1)',[[ai.revisionId,tags.revisionId]])).rowCount).toBe(0);
   });
 });
 
 describe('deleting a draft lesson',()=>{
   it('lets an administrator delete a never-published lesson with its read-aloud audio, and nothing else',async()=>{
     const {revisionId,lessonId}=await lesson('ai',script);
-    await makeReadAloud(pool,store,admin,revisionId,config,voice);
+    await makeReadAloud(pool,store,admin,revisionId,config,voice,budget);
     const key=(await readAloudAudio(pool,admin,revisionId)).key;
     await expect(deleteDraftLesson(pool,parent,revisionId)).rejects.toMatchObject({status:403});
     const result=await deleteDraftLesson(pool,admin,revisionId);
