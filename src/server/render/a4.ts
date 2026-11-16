@@ -4,7 +4,7 @@ import {splitAnswer} from '@/features/catalogue/answers';
 import {watermark,slimWatermark,shapesToSvg,BRAND,FOOTER_HEIGHT,SLIM_HEIGHT,type Address,type Shape} from './watermark';
 
 // Bump when output changes so stored renders are regenerated.
-export const RENDER_VERSION=2;
+export const RENDER_VERSION=3;
 // A 5 mm margin keeps artwork as large as home printers can reliably print; most cannot reach the paper's edge.
 export const A4={width:595.28,height:841.89,margin:14.17,gap:3,footer:SLIM_HEIGHT} as const;
 // The parent guide is reading text, so it keeps wider margins.

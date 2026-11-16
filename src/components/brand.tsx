@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { OccasionDecor } from "./occasions/occasion-decor";
+import { ICON_COLOURS, ICON_GRID, ICON_PATHS } from "@/config/brand-icon";
 
 export function BrandMark({ size }: { size: number }) {
-  return <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M5 12c6-3 11-2 15 1 4-3 9-4 15-1v20c-6-2-11-2-15 1-4-3-9-3-15-1Z" fill="#ffe596" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" /><path d="M20 14v18" stroke="currentColor" strokeWidth="2" /><path d="m20 2 1 4m8-2-3 3m-15-3 3 3" stroke="#e99c68" strokeWidth="2" strokeLinecap="round" /></svg>;
+  return <svg width={size} height={size} viewBox={`0 0 ${ICON_GRID} ${ICON_GRID}`} aria-hidden="true"><path d={ICON_PATHS.parent} fill={ICON_COLOURS.parent} /><path d={ICON_PATHS.child} fill={ICON_COLOURS.child} /></svg>;
 }
 
 export function Brand() {

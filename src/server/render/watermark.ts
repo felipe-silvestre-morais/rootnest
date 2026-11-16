@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import fontkit from '@pdf-lib/fontkit';
+import {ICON_COLOURS,ICON_GRID,ICON_PATHS} from '../../config/brand-icon';
 
 // Shapes use points in a local box whose origin is the top-left corner, y pointing down.
 // The same shapes become SVG for raster sheets and vector paths in PDFs, so both match.
@@ -31,14 +32,11 @@ function text(value:string,name:'body'|'brand',size:number,x:number,baseline:num
   return {d:parts.join(''),fill};
 }
 
-// public/icon.svg on its 64-unit grid.
 const icon:Shape[]=[
-  {d:'M18 0H46A18 18 0 0 1 64 18V46A18 18 0 0 1 46 64H18A18 18 0 0 1 0 46V18A18 18 0 0 1 18 0Z',fill:BRAND.blue},
-  {d:'M10 20C18 16 25 17 32 22C39 17 46 16 54 20V51C46 48 39 48 32 52C25 48 18 48 10 51Z',fill:BRAND.sun,stroke:'#ffffff',width:2},
-  {d:'M32 23V52',stroke:BRAND.blue,width:3},
-  {d:'M32 6L33 11M46 8L42 12M19 8L23 12',stroke:BRAND.sun,width:3,cap:'round'}
+  {d:ICON_PATHS.parent,fill:ICON_COLOURS.parent},
+  {d:ICON_PATHS.child,fill:ICON_COLOURS.child}
 ];
-export function iconAt(x:number,y:number,size:number):Shape[]{return icon.map(shape=>({...shape,at:{x,y,scale:size/64}}));}
+export function iconAt(x:number,y:number,size:number):Shape[]{return icon.map(shape=>({...shape,at:{x,y,scale:size/ICON_GRID}}));}
 
 // One slim line for A4 sheets, in the page's bottom margin: the artwork gets the room, and
 // the branding sits beside it rather than over it. Same layout as the footer band below.

@@ -15,8 +15,10 @@ param([switch]$Build,[switch]$Stop,[switch]$Observability,[ValidateSet('','serve
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 Set-Location $repo
-# Don't trust the settings this window inherited; some windows arrive without them. Add PATH folders saved in Windows.
-$env:Path=(@([Environment]::GetEnvironmentVariable('Path','Machine'),[Environment]::GetEnvironmentVariable('Path','User'),$env:Path)|Where-Object{$_}) -join ';'
+# Don't trust the settings this window inherited; some windows arrive without them. Add PATH folders saved in Windows,
+# once each: every script and tab in the chain does this, and cmd.exe stops finding npm once PATH passes ~8,191 characters.
+$seen=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$env:Path=((@([Environment]::GetEnvironmentVariable('Path','Machine'),[Environment]::GetEnvironmentVariable('Path','User'),$env:Path) -join ';') -split ';'|Where-Object{$_ -and $seen.Add($_.TrimEnd('\'))}) -join ';'
 if(($env:PATHEXT -split ';') -notcontains '.EXE'){
   # Without .EXE in PATHEXT, PowerShell cannot run programs such as cmd, npm or docker, and it reads PATHEXT only when it
   # starts. So set it and run this script again in a fresh PowerShell, in the same window.

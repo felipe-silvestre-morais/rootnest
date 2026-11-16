@@ -30,7 +30,7 @@ h3 { letter-spacing: -.02em; } svg { flex-shrink: 0; }
 .site-header { background: #fff; border-bottom: 1px solid #eeedf5; }
 .header-inner { min-height: 86px; display: flex; align-items: center; gap: 70px; position: relative; }
 .brand { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; color: var(--blue); font-family: var(--display); font-size: 31px; font-weight: 750; letter-spacing: -1.5px; line-height: 1; }
-.brand-symbol { display: grid; place-items: center; width: 40px; height: 40px; transform: rotate(-6deg); }
+.brand-symbol { display: grid; place-items: center; width: 40px; height: 40px; }
 .brand-dot { color: #df8a70; }
 .main-nav { display: flex; align-items: center; gap: 10px; margin-block: 16px; }
 .nav-link { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--muted); min-height: 46px; padding: 10px 16px; border-radius: 14px; }

@@ -129,6 +129,42 @@ It opens a Windows Terminal window with three tabs: **entrello server**, **entre
 
 To do it by hand instead, run `npm run db:up` and `npm run build`, then run each of these in its own terminal: `npm start`, `npm run ai:worker -- --watch` and `npm run auth:worker`.
 
+### Share it on the internet with a Cloudflare tunnel (Windows)
+
+To use your local Entrello from another laptop, or let a friend test it, share it through a free Cloudflare **quick tunnel**. You need no Cloudflare account or domain. Your computer keeps running everything, and Cloudflare gives it a public `https://…trycloudflare.com` address.
+
+Install `cloudflared` once:
+
+```powershell
+winget install --id Cloudflare.cloudflared --exact
+```
+
+Then start sharing:
+
+```powershell
+pwsh -File scripts/start-tunnel.ps1
+```
+
+The script starts the tunnel and saves its address as `APP_URL` in `.env.local`. It also sets `AUTH_TRUSTED_IP_HEADER=cf-connecting-ip`, so sign-in limits count each visitor separately. Then it restarts the website and workers with `scripts/start-local.ps1` so they use the new address. It finishes by printing the link once it answers from the internet. The tunnel runs hidden in the background and writes to `logs\tunnel.log`.
+
+| To | Run |
+|---|---|
+| Start sharing (or get a new link) | `pwsh -File scripts/start-tunnel.ps1` |
+| Rebuild first, after changing code or switching branches | `pwsh -File scripts/start-tunnel.ps1 -Build` |
+| Stop sharing and go back to http://127.0.0.1:3000 | `pwsh -File scripts/start-tunnel.ps1 -Stop` |
+
+Good to know:
+
+- **The link changes every time the tunnel starts.** After a restart or reboot, run the script again and send the new link.
+- **Use the link on this computer too.** While the tunnel runs, sign-in and saving only work through the tunnel address, not http://127.0.0.1:3000.
+- **Anyone with the link can open the site and sign up.** Share it only with people you trust, and stop the tunnel when you are done. Quick tunnels are for testing, and Cloudflare gives them no uptime guarantee.
+- **Your computer must stay on and awake**, with the Entrello window open.
+- **Sign-up emails do not leave your computer.** They arrive in the local inbox at http://127.0.0.1:8025. To let a tester in, open their confirmation email there and send them the link. Or, after they sign up, confirm their account directly (it prints `UPDATE 1` when it finds the account):
+
+  ```powershell
+  docker exec entrello-postgres-1 psql -U entrello -d entrello -c 'UPDATE auth_user SET "emailVerified"=true WHERE email=''friend@example.com'''
+  ```
+
 ## Admin control centre
 
 Staff (moderators and administrators) see an **Admin** link in the site header that opens the [control centre](http://127.0.0.1:3000/admin). It gathers every staff tool, with live counts: editorial review, moderation, Lesson Studio and the AI pilot (administrators only), the path workshop and beta readiness. Every admin page carries a dark "Admin area" bar with links back to the control centre and to the family site. My account now holds only parent settings, plus a single link to the control centre for staff.
