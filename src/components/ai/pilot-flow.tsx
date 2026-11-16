@@ -1,4 +1,4 @@
-import {ChevronRight,FileText,Gauge,Image as ImageIcon,ListOrdered,PauseCircle,RotateCcw,Route,ScrollText,ShieldCheck,UserRound} from 'lucide-react';
+import {AudioLines,ChevronRight,FileText,Gauge,Image as ImageIcon,ListOrdered,PauseCircle,RotateCcw,Route,ScrollText,ShieldCheck,UserRound} from 'lucide-react';
 import type {AiConfig} from '@/config/ai';
 import {money} from './status';
 
@@ -37,6 +37,26 @@ export function PilotFlow({config}:{config:AiConfig}){
       <li><ScrollText size={17} aria-hidden="true"/><span><strong>Everything is traced.</strong> Each prompt, answer, cost and time is kept on the request’s page and in the CSV.</span></li>
       <li><RotateCcw size={17} aria-hidden="true"/><span><strong>Resume without paying twice.</strong> A failed or paused request continues from the last finished step.</span></li>
     </ul>
+  </section>;
+}
+
+// How a lesson's read-aloud audio is made. Mirrors src/server/voice/service.ts.
+export function ReadAloudFlow({config,voice}:{config:AiConfig;voice:{model:string;voice:string;fake:boolean}}){
+  const who=voice.fake?'Test voice (a short chime)':`${voice.model}, ${voice.voice}`;
+  const phases:Phase[]=[
+    {title:'The script',icon:ScrollText,steps:[
+      {title:'Write the script',who:config.models.text,text:'Written with the lesson details, as plain spoken words: a friendly teacher talking to the child, following the read-aloud rules on the Prompts tab.'},
+      {title:'Generate audio',who:'Admin, in Lesson Studio',text:'After saving the lesson, an admin generates the audio. The cost is checked against this month’s budget first.',stop:'If the budget is used up, no audio is made.'}]},
+    {title:'The voice',icon:AudioLines,steps:[
+      {title:'Clean the script',who:'Entrello',text:'Words in [brackets] from older scripts are removed, and [pause] becomes a pause. The saved script is not changed.'},
+      {title:'Read it aloud',who,text:'Reads the script word for word in a lively, playful voice. The audio is saved as an MP3.'},
+      {title:'Check the reading',who:'Entrello',text:'Compares what the voice said with the script.',stop:'A big difference shows a warning in the studio, so an admin listens before publishing.'}]},
+    {title:'Families listen',icon:UserRound,steps:[
+      {title:'Listen to this lesson',who:'Lesson page',text:'Once the lesson is published, families can play the audio, as long as it matches the saved script. Editing the script hides it until it is generated again.'}]}
+  ];
+  return <section className="studio-section ai-flow" aria-labelledby="ai-voice-flow-title"><h2 id="ai-voice-flow-title">How the read-aloud audio is made</h2>
+    <p className="studio-help">AI lessons come with a read-aloud script. The audio is made one lesson at a time, when an admin asks for it, and its cost counts toward this month’s {money(config.monthlyBudgetUsd)} budget.</p>
+    <Phases phases={phases}/>
   </section>;
 }
 

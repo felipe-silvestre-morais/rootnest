@@ -3,6 +3,8 @@ import {readVoiceConfig,VOICES} from '@/config/voice';
 import {createFakeVoiceProvider} from '@/server/voice/provider';
 import {scriptMismatch,spokenText} from '@/server/voice/spoken';
 import {readAloudEstimate} from '@/server/voice/cost';
+import {applyVoice,setVoiceChoice} from '@/server/voice/service';
+import type {Pool} from 'pg';
 import {DETAILS_SCHEMA,UPLOAD_SCHEMA,detailsSystem,uploadSystem} from '@/server/ai/prompts';
 import {validateLesson,emptyLesson} from '@/features/authoring/document';
 
@@ -29,6 +31,12 @@ describe('read-aloud voice',()=>{
     expect(readVoiceConfig({APP_ENV:'production',OPENAI_API_KEY:'key',VOICE_PRICING_JSON:'{'}).problem).toMatch(/VOICE_PRICING_JSON/);
     expect(readVoiceConfig({APP_ENV:'production',OPENAI_API_KEY:'key',VOICE_STYLE:'Calm and slow.'}).style).toBe('Calm and slow.');
     expect(VOICES).toContain('cedar');expect(VOICES).not.toContain('onyx');
+  });
+  it('accepts only listed voices on the Models tab, and ignores a saved voice that is no longer offered',async()=>{
+    await expect(setVoiceChoice(null as unknown as Pool,'admin','onyx')).rejects.toMatchObject({status:400,message:/listed voices/});
+    await expect(setVoiceChoice(null as unknown as Pool,'admin',42)).rejects.toMatchObject({status:400});
+    const config=readVoiceConfig({APP_ENV:'development',OPENAI_API_KEY:'key'});
+    expect(applyVoice(config,{voice:'marin'}).voice).toBe('marin');expect(applyVoice(config,{voice:'onyx'}).voice).toBe('cedar');expect(applyVoice(config,{voice:null}).voice).toBe('cedar');
   });
   it('makes a playable WAV offline, and estimates OpenAI audio from the spoken words',async()=>{
     const speech=await createFakeVoiceProvider().speak('Hello!','Be cheerful.');
