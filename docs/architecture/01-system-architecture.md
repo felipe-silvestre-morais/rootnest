@@ -31,7 +31,6 @@ flowchart LR
   DB[(PostgreSQL 17<br/>row-level security)]
   S3[(Private object storage<br/>S3 API)]
   OAI[OpenAI API]
-  EL[ElevenLabs API]
   SMTP[SMTP server]
 
   P & S --> UI
@@ -42,7 +41,7 @@ flowchart LR
   SVC --> DB
   SVC --> S3
   R --> S3
-  API -- read-aloud audio --> EL
+  API -- read-aloud audio<br/>Realtime WebSocket --> OAI
   AIW --> DB
   AIW --> S3
   AIW --> OAI
@@ -54,7 +53,7 @@ flowchart LR
 
 | Part | What it is | Started by | Talks to |
 |---|---|---|---|
-| Web app | Next.js App Router, standalone output (`.next/standalone/server.js`) | `npm start` locally, `node server.js` in the container | PostgreSQL, storage, ElevenLabs |
+| Web app | Next.js App Router, standalone output (`.next/standalone/server.js`) | `npm start` locally, `node server.js` in the container | PostgreSQL, storage, OpenAI (read-aloud only) |
 | AI worker | Polls the AI request queue every 3 s and runs one request at a time | `npm run ai:worker -- --watch` | PostgreSQL, storage, OpenAI |
 | Email worker | Sends queued account emails (verification, reset) every second | `npm run auth:worker` | PostgreSQL, SMTP |
 | Media cleanup | Deletes abandoned uploads and processes deletion jobs. Run hourly | `npm run storage:cleanup` | PostgreSQL, storage |
@@ -198,7 +197,7 @@ The web app shows queue progress by polling (for example, the path editor checks
 
 ## 1.8 AI and voice
 
-The AI pilot is admin-only and off by default. The web app only **queues** requests; the AI worker does every OpenAI call. Read-aloud audio is the exception: an admin's click calls ElevenLabs directly from the web process. See [3. AI generation](03-ai-generation.md).
+The AI pilot is admin-only and off by default. The web app only **queues** requests; the AI worker does every OpenAI call. Read-aloud audio is the exception: an admin's click opens an OpenAI Realtime session (`gpt-realtime-2.1-mini`) directly from the web process. Audio tags in older scripts are removed first, the MP3 goes to storage, and each generation is recorded in `read_aloud_charge` so it counts toward the monthly AI budget. See [3. AI generation](03-ai-generation.md).
 
 ## 1.9 Main user journeys
 
@@ -233,7 +232,7 @@ All settings come from environment variables, read and validated in `src/config/
 - **Accounts and email:** `BETTER_AUTH_SECRET`, `SMTP_*`, `AUTH_PUBLIC_REGISTRATION`, `AUTH_TRUSTED_IP_HEADER`
 - **Storage:** `S3_ENDPOINT` (omit on AWS), `S3_REGION`, `S3_BUCKET`, and static keys only for local use
 - **AI:** `AI_PILOT_ENABLED`, `AI_PROVIDER`, `OPENAI_API_KEY`, the model defaults, budgets and `AI_PRICING_JSON`
-- **Voice:** `VOICE_PROVIDER`, `ELEVENLABS_*`
+- **Voice:** `VOICE_PROVIDER`, `VOICE_MODEL`, `VOICE_NAME`, `VOICE_STYLE`, `VOICE_PRICING_JSON` (uses `OPENAI_API_KEY`)
 
 The npm scripts start Node with `--use-system-ca`, so HTTPS calls trust the operating system's certificates. This matters on machines where antivirus or a proxy inspects HTTPS.
 

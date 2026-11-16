@@ -19,7 +19,7 @@ From [1. System architecture](01-system-architecture.md):
 | Object storage | One private bucket, reached only by the app | **Amazon S3**, Block Public Access, reached through the task's IAM role |
 | Account email | SMTP with TLS | **Amazon SES** SMTP interface |
 | Secrets | Database URLs, auth secret, API keys, SMTP credentials | **AWS Secrets Manager** |
-| Outbound APIs | OpenAI (worker), ElevenLabs (web) | Through a **NAT gateway** |
+| Outbound APIs | OpenAI (worker; web for read-aloud over a Realtime WebSocket) | Through a **NAT gateway** |
 
 ## 4.2 Target architecture
 
@@ -43,7 +43,7 @@ flowchart TB
 
   WEB & AIW & JOB --> VPCE --> S3[(S3 bucket<br/>private, versioned, SSE)]
   AIW --> NAT --> OAI[OpenAI API]
-  WEB --> NAT --> EL[ElevenLabs API]
+  WEB --> NAT --> OAIV[OpenAI Realtime API]
   EMW --> SES[Amazon SES SMTP]
   WEB & AIW & EMW --> SM[Secrets Manager]
   WEB & AIW & EMW & JOB --> CW[CloudWatch Logs<br/>and alarms]
@@ -161,7 +161,7 @@ Each job's logs go to CloudWatch. Alarm on a failed task (an EventBridge rule on
 | `S3_REGION`, `S3_BUCKET` | Region and bucket name, with no endpoint or keys |
 | `SMTP_*` | SES endpoint, port 587, credentials secret |
 | `AI_*`, `OPENAI_API_KEY` | Environment variables, plus the key secret (AI worker only) |
-| `VOICE_PROVIDER`, `ELEVENLABS_*` | Environment variables, plus the key secret (web only) |
+| `VOICE_PROVIDER`, `VOICE_MODEL`, `VOICE_NAME`, `VOICE_STYLE` | Environment variables; the web task also needs the `OPENAI_API_KEY` secret |
 
 Give each service only the secrets it uses. The web app doesn't need `OPENAI_API_KEY`, and only the migration task gets `MIGRATION_DATABASE_URL`.
 

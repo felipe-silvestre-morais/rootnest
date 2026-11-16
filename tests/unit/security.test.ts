@@ -48,8 +48,8 @@ describe("trusted client address", () => {
 
 describe("voice provider address", () => {
   it("requires HTTPS outside development", () => {
-    const live = { APP_ENV: "production", ELEVENLABS_API_KEY: "key", ELEVENLABS_VOICE_ID: "AbCdEf0123456789" };
-    expect(readVoiceConfig({ ...live, ELEVENLABS_BASE_URL: "http://voice.example.com" }).problem).toMatch(/HTTPS/);
-    expect(readVoiceConfig({ ...live, ELEVENLABS_BASE_URL: "https://voice.example.com" }).problem).toBeNull();
+    const live = { APP_ENV: "production", OPENAI_API_KEY: "key" };
+    expect(readVoiceConfig({ ...live, OPENAI_BASE_URL: "http://voice.example.com" }).problem).toMatch(/HTTPS/);
+    expect(readVoiceConfig({ ...live, OPENAI_BASE_URL: "https://voice.example.com" }).problem).toBeNull();
   });
 });

@@ -4,9 +4,9 @@ import {ProviderError,type AiProvider} from './provider';
 import type {DetailsOutput,PathOutput,UploadOutput} from './prompts';
 
 // About 300 spoken words, inside the read-aloud length guide. It teaches the topic and never describes the pages.
-const fakeNarration=(about:string)=>[`[warmly] Hello there! Today we are going to find out all about ${about}.`,
-  ...Array.from({length:6},(_,i)=>`[curious] Here is idea number ${i+1}. ${about[0].toUpperCase()}${about.slice(1)} are all around us, at home, at school and outside. Can you think of one you saw today? [pause] Well done, that is a great example. Every time you spot one, say its name out loud and tell your grown-up why it fits.`),
-  `[excited] Now let's go on a hunt for one more example of ${about} around you. [softly] Take your time, there is no rush at all. [cheerfully] You did a WONDERFUL job today. Goodbye for now!`].join(' ');
+const fakeNarration=(about:string)=>[`Hello there! Today we are going to find out all about ${about}.`,
+  ...Array.from({length:6},(_,i)=>`Here is idea number ${i+1}. ${about[0].toUpperCase()}${about.slice(1)} are all around us, at home, at school and outside. Can you think of one you saw today? … Well done, that is a great example. Every time you spot one, say its name out loud and tell your grown-up why it fits.`),
+  `Now let's go on a hunt for one more example of ${about} around you. Take your time, there is no rush at all. You did a WONDERFUL job today. Goodbye for now!`].join(' ');
 // Deterministic offline provider for development and tests. Markers in request notes drive
 // each pipeline path: fake:unsafe, fake:refuse, fake:error, fake:edit-error, fake:cover-error.
 export function createFakeProvider():AiProvider{

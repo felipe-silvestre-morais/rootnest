@@ -18,7 +18,7 @@ export function createOpenAiVoiceProvider(config:VoiceConfig,Socket:SocketClass=
   return {name:'openai',speak(text,instructions){return new Promise<Speech>((resolve,reject)=>{
     const url=`${config.baseUrl.replace(/^http/,'ws')}/realtime?model=${encodeURIComponent(config.model)}`;
     const audio:Buffer[]=[];let transcript='',settled=false,socket:SocketLike;
-    const finish=(error:VoiceError|null,speech?:Speech)=>{if(settled)return;settled=true;clearTimeout(timer);try{socket.close();}catch{}error?reject(error):resolve(speech!);};
+    const finish=(error:VoiceError|null,speech?:Speech)=>{if(settled)return;settled=true;clearTimeout(timer);try{socket.close();}catch{}if(error)reject(error);else resolve(speech!);};
     const timer=setTimeout(()=>finish(new VoiceError('OpenAI took too long to make the audio. Please try again.')),config.timeoutMs);
     try{socket=new Socket(url,{headers:{Authorization:`Bearer ${config.apiKey}`}});}catch{clearTimeout(timer);reject(new VoiceError('OpenAI could not be reached. Please try again.'));return;}
     socket.onopen=()=>{
