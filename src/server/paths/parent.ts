@@ -3,7 +3,7 @@ import type {Pool,PoolClient} from 'pg';
 import {ContentError} from '@/features/authoring/document';
 import {validatePath,type PathDocument} from '@/features/paths/document';
 import {withContentActor} from '../db/content-context';
-import {checkLivePath,liveEdit} from './service';
+import {checkLivePath,liveEdit,parentPathsFree} from './service';
 
 // Spec 16: paths a parent makes, adapts and may share. A path has one version: the first
 // save seals it (migration 0021) and later saves change it in place (migration 0045). Sharing
@@ -60,7 +60,7 @@ async function reserve(client:PoolClient,actor:string){
   await client.query("SELECT pg_advisory_xact_lock(hashtext('entrello:paths:'||$1))",[actor]);
   if((await client.query("SELECT count(*)::int AS n FROM learning_path WHERE owner_id=$1 AND kind='parent' AND removed_at IS NULL",[actor])).rows[0].n>=parentPathLimit)throw new ContentError(`You can keep up to ${parentPathLimit} paths. Delete one you no longer use first.`,409);
 }
-const parse=(input:unknown)=>validatePath(input,false,false);
+const parse=(input:unknown)=>{const doc=validatePath(input,false,false);if(doc.premium)throw new ContentError(parentPathsFree);return doc;};
 const noTags='Add at least one tag so parents can find this path.';
 const shareMessages:Record<string,string>={'entrello:share-blocked':'A Entrello moderator stopped sharing this path, so it cannot be shared again.','entrello:share-text':'Remove links, contact details or unkind words from the name and notes before sharing.','entrello:share-lessons':'Every lesson must still be published in Explore before you can share this path.'};
 async function shareProblems(client:PoolClient,revisionId:string,items:ParentStep[]){

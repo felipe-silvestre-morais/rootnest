@@ -5,7 +5,7 @@ export type LessonType=keyof typeof lessonTypes;
 // The age choices offered first; lessons can still use any range between 3 and 13.
 export const agePresets=[{label:'All ages (3–13)',min:3,max:13},{label:'Ages 3–5',min:3,max:5},{label:'Ages 6–9',min:6,max:9},{label:'Ages 10–13',min:10,max:13}] as const;
 export const lessonMinutes=[5,10,15,20,25,30,40,45,60,90,120] as const;
-export type LessonDocument={title:string;description:string;topicId:string;ageMin:number;ageMax:number;difficulty:'introductory'|'developing'|'challenging';minutes:number;activityType:LessonType;objectives:string[];prerequisites:string[];parentGuidance:string;answers:string[];tags:string[];pages:LessonPage[];narration?:string};
+export type LessonDocument={title:string;description:string;topicId:string;ageMin:number;ageMax:number;difficulty:'introductory'|'developing'|'challenging';minutes:number;activityType:LessonType;objectives:string[];prerequisites:string[];parentGuidance:string;answers:string[];tags:string[];pages:LessonPage[];narration?:string;premium?:boolean};
 export const narrationLimit=5000;
 // Tags help parents find lessons: 1–10 are required when a lesson is submitted for review.
 export const tagLimit=10;
@@ -29,7 +29,8 @@ function list(value:unknown,maxItems:number,label:string,min=0,allowBlank=false)
   return value.map(item=>text(item,allowBlank?7200:600,label,allowBlank?0:1));
 }
 export function validateLesson(input:unknown,allowIncomplete=false):LessonDocument{
-  const v=object(input,['title','description','topicId','ageMin','ageMax','difficulty','minutes','activityType','objectives','prerequisites','parentGuidance','answers','tags','pages','narration'],'Lesson');
+  const v=object(input,['title','description','topicId','ageMin','ageMax','difficulty','minutes','activityType','objectives','prerequisites','parentGuidance','answers','tags','pages','narration','premium'],'Lesson');
+  if(v.premium!==undefined&&typeof v.premium!=='boolean') throw new ContentError('Choose free or premium.');
   if(typeof v.topicId!=='string'||!(allowIncomplete&&v.topicId===''||uuidPattern.test(v.topicId))) throw new ContentError('Choose a topic.');
   if(!Number.isInteger(v.ageMin)||!Number.isInteger(v.ageMax)||Number(v.ageMin)<3||Number(v.ageMin)>13||Number(v.ageMax)<3||Number(v.ageMax)>13||!allowIncomplete&&Number(v.ageMin)>Number(v.ageMax)) throw new ContentError('Choose an age range between 3 and 13, youngest first.');
   if(!['introductory','developing','challenging'].includes(String(v.difficulty))) throw new ContentError('Choose a difficulty.');
@@ -48,6 +49,6 @@ export function validateLesson(input:unknown,allowIncomplete=false):LessonDocume
     if(typeof page.assetId!=='string'||!(allowIncomplete&&page.assetId===''||uuidPattern.test(page.assetId))) throw new ContentError(`Page ${index+1}: upload or choose a complete page image.`);
     return {assetId:page.assetId,alt:text(page.alt,600,`Page ${index+1} description`)};
   });
-  return {tags,title:text(v.title,180,'Lesson title',allowIncomplete?0:1),description:text(v.description,1200,'Summary'),topicId:v.topicId,ageMin:Number(v.ageMin),ageMax:Number(v.ageMax),difficulty:v.difficulty as LessonDocument['difficulty'],minutes,activityType:activityType as LessonType,objectives:list(v.objectives,8,'Learning goals',0,allowIncomplete),prerequisites:list(v.prerequisites,8,'Prerequisites',0,allowIncomplete),parentGuidance:text(v.parentGuidance,4000,'Parent guidance'),answers:list(v.answers,12,'Answers',0,allowIncomplete),pages,...(v.narration===undefined?{}:{narration:text(v.narration,narrationLimit,'Read-aloud script')})};
+  return {tags,title:text(v.title,180,'Lesson title',allowIncomplete?0:1),description:text(v.description,1200,'Summary'),topicId:v.topicId,ageMin:Number(v.ageMin),ageMax:Number(v.ageMax),difficulty:v.difficulty as LessonDocument['difficulty'],minutes,activityType:activityType as LessonType,objectives:list(v.objectives,8,'Learning goals',0,allowIncomplete),prerequisites:list(v.prerequisites,8,'Prerequisites',0,allowIncomplete),parentGuidance:text(v.parentGuidance,4000,'Parent guidance'),answers:list(v.answers,12,'Answers',0,allowIncomplete),pages,...(v.narration===undefined?{}:{narration:text(v.narration,narrationLimit,'Read-aloud script')}),...(v.premium===undefined?{}:{premium:v.premium as boolean})};
 }
 export function assetIds(doc:LessonDocument){return [...new Set(doc.pages.map(page=>page.assetId).filter(Boolean))];}

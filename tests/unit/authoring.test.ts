@@ -18,3 +18,12 @@ describe('complete image lesson pages',()=>{
     const doc=document();expect(()=>validateLesson(doc,true)).not.toThrow();expect(()=>validateLesson(doc)).toThrow();
   });
 });
+describe('free or premium',()=>{
+  it('accepts a premium flag only as true or false',()=>{
+    const doc={...document(),pages:[{assetId:image,alt:'Complete worksheet'}]};
+    expect(validateLesson({...doc,premium:true}).premium).toBe(true);
+    expect(validateLesson({...doc,premium:false}).premium).toBe(false);
+    expect(validateLesson(doc).premium).toBeUndefined();
+    expect(()=>validateLesson({...doc,premium:'yes'})).toThrow(/free or premium/);
+  });
+});

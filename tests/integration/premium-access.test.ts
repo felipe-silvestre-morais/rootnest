@@ -13,6 +13,9 @@ import {saveResource} from '@/server/library/service';
 import {createPath,decidePath} from '@/server/paths/service';
 import {subscribe} from '@/server/subscriptions/service';
 import {approveForTest} from './editorial-helpers';
+import {emptyLesson} from '@/features/authoring/document';
+import {createLesson,getLesson,saveLesson} from '@/server/authoring/service';
+import {getAdminPath,savePath} from '@/server/paths/service';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Isolated test database required');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'}),run=randomUUID();
@@ -119,5 +122,43 @@ describe('premium access on the server',()=>{
     const loaded=(await myPath(pool,alice,made.pathId))!;
     await expect(saveParentPath(pool,alice,made.pathId,{...pathDoc([later.revisionId],'Kept again')},loaded.editVersion)).resolves.toMatchObject({pathId:made.pathId});
     await owner.query('UPDATE lesson SET premium=false WHERE id=$1',[later.lessonId]);
+  });
+});
+
+describe('admins choose free or premium',()=>{
+  const page=async(by=admin)=>(await ingestImage(pool,store,by,await sharp({create:{width:620,height:877,channels:3,background:'#ffffff'}}).png().toBuffer(),{contentType:'image/png',name:'page.png',origin:'human',rights:'Created for this test',licence:'Original work'})).id;
+  const draft=async(actor:string,premiumFlag?:boolean)=>{const doc={...emptyLesson(topic),title:'Circles',objectives:['Find a circle'],pages:[{assetId:await page(),alt:'A circle worksheet'}]};return premiumFlag===undefined?doc:{...doc,premium:premiumFlag};};
+  it('admin saves premium and it is logged in lesson_change',async()=>{
+    const made=await createLesson(pool,admin,await draft(admin,true));lessonIds.push(made.lessonId);
+    expect((await owner.query('SELECT premium FROM lesson WHERE id=$1',[made.lessonId])).rows[0].premium).toBe(true);
+    await withContentActor(pool,admin,client=>approveForTest(client,made.revisionId));
+    const loaded=await getLesson(pool,admin,made.revisionId);expect(loaded.document.premium).toBe(true);
+    await saveLesson(pool,admin,made.revisionId,{...loaded.document,premium:false},loaded.editVersion);
+    expect((await owner.query('SELECT premium FROM lesson WHERE id=$1',[made.lessonId])).rows[0].premium).toBe(false);
+    expect((await owner.query('SELECT fields FROM lesson_change WHERE lesson_id=$1',[made.lessonId])).rows.map(row=>row.fields).flat()).toContain('access');
+  });
+  it('new lessons are free unless the admin chooses premium',async()=>{
+    const made=await createLesson(pool,admin,await draft(admin));lessonIds.push(made.lessonId);
+    expect((await getLesson(pool,admin,made.revisionId)).document.premium).toBe(false);
+  });
+  it('contributed lesson cannot be made premium',async()=>{
+    const lessonId=(await owner.query('INSERT INTO lesson(owner_id,primary_topic_id,contributed) VALUES($1,$2,true) RETURNING id',[alice,topic])).rows[0].id;lessonIds.push(lessonId);
+    const revisionId=(await owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max,objectives,parent_guidance) VALUES($1,1,'Mine',3,5,'[]','') RETURNING id",[lessonId])).rows[0].id;
+    const got=await getLesson(pool,alice,revisionId);expect(got.document.premium).toBe(false);
+    const loaded={...got,document:{...got.document,objectives:['Find a circle'],pages:[{assetId:await page(alice),alt:'My circle worksheet'}]}};
+    await expect(saveLesson(pool,alice,revisionId,{...loaded.document,premium:true},loaded.editVersion)).rejects.toThrow(/Lessons made by parents are always free/);
+    await saveLesson(pool,alice,revisionId,{...loaded.document,title:'Mine again'},loaded.editVersion);
+  });
+  it('admin path premium round-trips and is logged',async()=>{
+    const made=await createPath(pool,admin,{...pathDoc([free.revisionId],'Flagged path'),premium:true});pathIds.push(made.pathId);
+    const loaded=await getAdminPath(pool,admin,made.revisionId);expect(loaded.document.premium).toBe(true);
+    await decidePath(pool,admin,made.revisionId,{action:'publish',checklist:{sequence:true,ageFit:true,goal:true}});
+    const live=await getAdminPath(pool,admin,made.revisionId);
+    await savePath(pool,admin,made.revisionId,{...live.document,premium:false},live.editVersion);
+    expect((await owner.query('SELECT premium FROM learning_path WHERE id=$1',[made.pathId])).rows[0].premium).toBe(false);
+    expect((await owner.query('SELECT fields FROM path_change WHERE path_id=$1',[made.pathId])).rows.map(row=>row.fields).flat()).toContain('access');
+  });
+  it('parent paths cannot be premium',async()=>{
+    await expect(createParentPath(pool,alice,{...pathDoc([free.revisionId],'Mine premium'),premium:true})).rejects.toThrow(/Paths made by parents are always free/);
   });
 });

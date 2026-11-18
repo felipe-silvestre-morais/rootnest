@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Page images are served by the signed media route. */
 import Link from 'next/link';
+import {PremiumBadge} from '@/components/premium/premium-badge';
 import {AlertTriangle,BookOpen,ClipboardCheck,Plus,Route,Sparkles,Users} from 'lucide-react';
 import {requireAdmin} from '@/server/authoring/http';
 import {listTopics,searchStudio,studioPageSize,studioQuery,studioStates,type StudioLesson,type StudioQuery,type StudioState} from '@/server/authoring/service';
@@ -50,7 +51,7 @@ function StudioCard({lesson}:{lesson:StudioLesson}){
     <span className="studio-card-state">{badgeLabels[lesson.state]}</span>
     <div className="studio-card-body">
       <p className="studio-card-subject">{lesson.subject} · {lesson.topic}</p>
-      <h3><Link href={open}>{lesson.title}</Link></h3>
+      <h3><Link href={open}>{lesson.title}</Link>{lesson.premium&&<> <PremiumBadge/></>}</h3>
       <p className="studio-card-meta">Ages {lesson.ageMin}–{lesson.ageMax} · {lessonTypes[lesson.activityType as LessonType]??lesson.activityType} · {lesson.pages} {lesson.pages===1?'page':'pages'}</p>
       <p className="studio-card-tags"><span className={`studio-maker ${lesson.contributed?'is-parent':lesson.origin==='ai'?'is-ai':''}`}>{lesson.contributed?<Users size={13} aria-hidden="true"/>:lesson.origin==='ai'?<Sparkles size={13} aria-hidden="true"/>:null}{maker}</span>
         {lesson.paths>0&&<span><Route size={13} aria-hidden="true"/>In {lesson.paths} {lesson.paths===1?'path':'paths'}</span>}

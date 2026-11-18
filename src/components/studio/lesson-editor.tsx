@@ -1,4 +1,5 @@
 'use client';
+import {AccessField} from '@/components/premium/access-field';
 import Link from 'next/link';
 import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
@@ -15,7 +16,7 @@ import {DeleteContribution} from './delete-contribution';
 import {ReadAloudPanel,type ReadAloudVoice} from './read-aloud-panel';
 import {DetailsRefresh,PageRedraw,useLessonTools,type LessonTool,type LessonToolCosts} from './ai-tools';
 // live: an administrator editing an approved lesson in place; changes lists who changed it since.
-type Snapshot={actorId:string;revisionId?:string;editVersion:number;status:string;visibility?:string;frozen:boolean;live?:boolean;origin?:string;aiRequestId?:string|null;decision?:{action:string;reason:string}|null;document:LessonDocument;audio?:{fresh:boolean;createdAt:string}|null;changes?:{fields:string[];created_at:string;by_me:boolean}[];legacyPages?:unknown[]};
+type Snapshot={actorId:string;revisionId?:string;contributed?:boolean;editVersion:number;status:string;visibility?:string;frozen:boolean;live?:boolean;origin?:string;aiRequestId?:string|null;decision?:{action:string;reason:string}|null;document:LessonDocument;audio?:{fresh:boolean;createdAt:string}|null;changes?:{fields:string[];created_at:string;by_me:boolean}[];legacyPages?:unknown[]};
 const statusLabels:Record<string,string>={draft:'Draft',pending:'In review',approved:'Approved',rejected:'Rejected',withdrawn:'Withdrawn'};
 // mode="parent" (Spec 20): a parent's own lesson, without editorial tools, submitted with the contribution terms.
 // aiTools: an administrator's draft offers AI page redraws and a details refresh.
@@ -103,6 +104,7 @@ export function LessonEditor({initial,topics,initialAssets,initialNotice='',mode
       <Field id="age-max" label="Oldest age"><select id="age-max" value={doc.ageMax} onChange={event=>patch('ageMax',Number(event.target.value))}>{Array.from({length:11},(_,i)=><option key={i+3} value={i+3}>{i+3} years</option>)}</select></Field></>}
       <Field id="lesson-minutes" label="About how long?" required><select id="lesson-minutes" required value={doc.minutes} onChange={event=>patch('minutes',Number(event.target.value))}>{lessonMinutes.map(value=><option key={value} value={value}>{value} minutes</option>)}</select></Field>
       <Field id="lesson-type" label="Lesson type" required><select id="lesson-type" required value={doc.activityType} onChange={event=>patch('activityType',event.target.value as LessonType)}>{Object.entries(lessonTypes).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
+      {!parent&&<AccessField id="lesson-access" kind="lesson" value={doc.premium??false} lockedFree={!!initial.contributed} onChange={premium=>patch('premium',premium)}/>}
       <Field id="lesson-objectives" label="Learning goals" wide help="Optional. One goal per line, up to eight."><textarea id="lesson-objectives" value={doc.objectives.join('\n')} rows={3} maxLength={4800} onChange={event=>patch('objectives',event.target.value?event.target.value.split('\n'):[])}/></Field>
       <TagField id="lesson-tags" tags={doc.tags??[]} onChange={tags=>patch('tags',tags)} help="Press Enter after each tag, such as volcanoes or times tables. At least one is needed to submit."/>
       <Field id="lesson-prerequisites" label="What to know first" wide help="Optional. One prerequisite per line, up to eight."><textarea id="lesson-prerequisites" value={doc.prerequisites.join('\n')} rows={2} maxLength={4800} onChange={event=>patch('prerequisites',event.target.value?event.target.value.split('\n'):[])}/></Field>
