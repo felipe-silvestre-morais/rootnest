@@ -2,7 +2,7 @@
 
 This page explains Entrello's main records (subjects, lessons, paths, plans and the rest), how they relate, and the rules the database enforces on them. Table and column names are exactly as in PostgreSQL. The schema is built by the SQL files in `migrations/`, and `src/server/db/schema.ts` mirrors part of it for Drizzle.
 
-The tables fall into seven areas:
+The tables fall into eight areas:
 
 | Area | Main tables | Section |
 |---|---|---|
@@ -13,6 +13,7 @@ The tables fall into seven areas:
 | Paths | `learning_path`, `path_revision`, `path_item`, `path_planned_lesson` | [2.5](#25-learning-paths) |
 | Library and plan | `saved_lesson`, `saved_path`, `curriculum`, `curriculum_entry`, `assigned_lesson`, `lesson_completion` | [2.6](#26-library-and-my-plan) |
 | Community | `resource_review`, `content_report`, `creator_profile` | [2.7](#27-community) |
+| Premium | `subscription`, `subscription_event` | [2.75](#275-premium-access-and-subscriptions) |
 | AI | `generation_request`, `generation_attempt`, `ai_pilot_control` | [3. AI generation](03-ai-generation.md) |
 
 ## 2.0 The big picture
@@ -325,6 +326,33 @@ erDiagram
   The database refuses self-ratings, duplicates, and ratings on content the parent can't open.
 - **`content_report`** is a problem report about a lesson, a path or a review. It is `open` until a moderator marks it `resolved` or `dismissed`.
 - **`creator_profile`** is an optional public name, at `/creators/<slug>`, credited on published lessons and shared paths. Moderators can hide it with a reason.
+
+## 2.75 Premium access and subscriptions
+
+Added by migration 0071 (November 2026).
+
+- **`lesson.premium`** and **`learning_path.premium`** are stored on the identity rows and default to `false`.
+  - Only an admin can change them; the trigger `guard_premium_flag` enforces this.
+  - Lessons made by parents (`contributed`) and parents' own paths (`kind='parent'`) can never be premium. CHECK constraints enforce this.
+- **`subscription`** holds one row per subscription. A user has at most one `active` row (partial unique index). Columns:
+  - `plan`: `premium`
+  - `billing_interval`: `month` | `year`
+  - `status`: `active` | `canceled`
+  - `provider`: `mock` today, `stripe` later; `provider_ref`
+  - `started_at`, `current_period_end`, `canceled_at`
+- **`subscription_event`** is an append-only log of `subscribed` and `canceled` events. `detail` records the price and currency at that moment.
+- Parents read only their own rows. Writes go through `subscribe_premium(interval)` and `cancel_premium()`, both SECURITY DEFINER. While payment is mocked, subscribing always succeeds, and repeating it changes nothing.
+- **`app_has_premium()`** is true for a user with an active subscription, and for every moderator and admin.
+  - Access depends on `status` only.
+  - `current_period_end` is only shown as the renewal date.
+- **`lesson_open(revision)`** and **`path_open(revision)`** are true when the item is free, the actor owns it, or the actor has premium. Services call them before every locked action.
+- Migration 0071 also made premium, once, every lesson at position 3 or later of a curated path, except lessons made by parents.
+
+| A free parent on premium content | Can | Can't |
+|---|---|---|
+| Premium lesson | See the card, details, page 1 preview and ratings; save it to the library | Page 2, PDF, parent guide, page images, answers; add it to the plan or their own path |
+| Audio (any lesson) | | Play it (Premium only) |
+| Premium path | Open it and its free lessons | Save it; add it to the plan |
 
 ## 2.8 Operational tables
 
