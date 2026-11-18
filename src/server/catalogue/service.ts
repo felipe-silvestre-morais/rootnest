@@ -4,7 +4,7 @@ import {catalogueHref,PAGE_SIZE,timeBands,type CatalogueFilters} from '@/feature
 import {exploreOrder,stepTag,type CardTag} from '@/features/catalogue/explore-order';
 import {favouriteRating} from '@/features/community/reviews';
 
-export type CatalogueLesson={lessonId:string;revisionId:string;title:string;description:string;ageMin:number;ageMax:number;minutes:number;activityType:string;difficulty:string;subject:string;subjectIcon:string|null;contributed:boolean;subjectId:string;topic:string;topicSlug:string;pages:number;origin:string;publishedAt:string;ratingAverage:number|null;ratings:number;tag?:CardTag|null;step?:number|null};
+export type CatalogueLesson={lessonId:string;revisionId:string;title:string;description:string;ageMin:number;ageMax:number;minutes:number;activityType:string;difficulty:string;subject:string;subjectIcon:string|null;contributed:boolean;premium:boolean;subjectId:string;topic:string;topicSlug:string;pages:number;origin:string;publishedAt:string;ratingAverage:number|null;ratings:number;tag?:CardTag|null;step?:number|null};
 
 // The current published revision of each lesson. Callers run as the anonymous actor, so RLS
 // alone limits rows to approved public revisions.
@@ -35,9 +35,9 @@ function where(filters:CatalogueFilters){
 const FROM=`FROM (${CURRENT}) c JOIN lesson l ON l.id=c.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id`;
 
 const CARD=`c.lesson_id,c.id AS revision_id,c.title,c.description,c.age_min,c.age_max,c.minutes,c.activity_type,c.difficulty,c.approved_at,
-      s.name AS subject,s.icon AS subject_icon,s.id AS subject_id,t.title AS topic,t.slug AS topic_slug,l.origin,l.contributed,(SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=c.id) AS pages,
+      s.name AS subject,s.icon AS subject_icon,s.id AS subject_id,t.title AS topic,t.slug AS topic_slug,l.origin,l.contributed,l.premium,(SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=c.id) AS pages,
       rs.average AS rating_average,rs.total AS ratings`;
-const cardFrom=(row:QueryResultRow):CatalogueLesson=>({subjectIcon:row.subject_icon??null,contributed:row.contributed===true,lessonId:row.lesson_id,revisionId:row.revision_id,title:row.title,description:row.description,ageMin:row.age_min,ageMax:row.age_max,minutes:row.minutes,activityType:row.activity_type,difficulty:row.difficulty,subject:row.subject,subjectId:row.subject_id,topic:row.topic,topicSlug:row.topic_slug,pages:row.pages,origin:row.origin,publishedAt:row.approved_at,ratingAverage:row.rating_average==null?null:Number(row.rating_average),ratings:row.ratings??0,tag:stepTag(row.step),step:row.step??null});
+const cardFrom=(row:QueryResultRow):CatalogueLesson=>({subjectIcon:row.subject_icon??null,contributed:row.contributed===true,premium:row.premium===true,lessonId:row.lesson_id,revisionId:row.revision_id,title:row.title,description:row.description,ageMin:row.age_min,ageMax:row.age_max,minutes:row.minutes,activityType:row.activity_type,difficulty:row.difficulty,subject:row.subject,subjectId:row.subject_id,topic:row.topic,topicSlug:row.topic_slug,pages:row.pages,origin:row.origin,publishedAt:row.approved_at,ratingAverage:row.rating_average==null?null:Number(row.rating_average),ratings:row.ratings??0,tag:stepTag(row.step),step:row.step??null});
 
 async function count(client:PoolClient,filters:CatalogueFilters){const w=where(filters);return (await client.query(`SELECT count(*)::int AS n ${FROM} ${w.sql}`,w.values)).rows[0].n as number;}
 
@@ -108,7 +108,7 @@ export type LessonCounts={downloads:number;prints:number;saves:number};
 async function countsFor(client:PoolClient,lessonId:string):Promise<LessonCounts>{const row=(await client.query('SELECT downloads,prints,saves FROM lesson_counts($1)',[lessonId])).rows[0];return {downloads:Number(row?.downloads??0),prints:Number(row?.prints??0),saves:Number(row?.saves??0)};}
 export async function publishedLesson(pool:Pool,lessonId:string){
   return anonymous(pool,async client=>{
-    const lesson=(await client.query(`SELECT c.*,l.origin,l.contributed,(SELECT n.audio_created_at FROM lesson_narration n WHERE n.revision_id=c.id AND n.audio_key IS NOT NULL AND n.audio_script=n.script) AS read_aloud_at,cp.name AS creator_name,cp.slug AS creator_slug,s.name AS subject,s.icon AS subject_icon,s.id AS subject_id,t.title AS topic,t.slug AS topic_slug,
+    const lesson=(await client.query(`SELECT c.*,l.origin,l.contributed,l.premium,(SELECT n.audio_created_at FROM lesson_narration n WHERE n.revision_id=c.id AND n.audio_key IS NOT NULL AND n.audio_script=n.script) AS read_aloud_at,cp.name AS creator_name,cp.slug AS creator_slug,s.name AS subject,s.icon AS subject_icon,s.id AS subject_id,t.title AS topic,t.slug AS topic_slug,
       (SELECT min(r.approved_at) FROM lesson_revision r WHERE r.lesson_id=c.lesson_id AND r.status='approved' AND r.visibility='public') AS first_published
       FROM (${CURRENT}) c JOIN lesson l ON l.id=c.lesson_id LEFT JOIN creator_profile cp ON cp.user_id=l.owner_id AND l.contributed AND cp.public AND cp.hidden_at IS NULL JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id WHERE c.lesson_id=$1`,[lessonId])).rows[0];
     if(!lesson) return null;
@@ -140,7 +140,7 @@ export async function relatedLessons(pool:Pool,lesson:{lesson_id:string;tags:str
 // Exact-revision pages preserve curated-path/library pins. RLS permits approved
 // public content or an existing saved grant; never serve drafts or withdrawal.
 export async function readableLesson(pool:Pool,actor:string|null,revisionId:string){return withContentActor(pool,actor,async client=>{
-  const lesson=(await client.query(`SELECT c.*,l.origin,l.contributed,(SELECT n.audio_created_at FROM lesson_narration n WHERE n.revision_id=c.id AND n.audio_key IS NOT NULL AND n.audio_script=n.script) AS read_aloud_at,cp.name AS creator_name,cp.slug AS creator_slug,s.name AS subject,s.icon AS subject_icon,s.id AS subject_id,t.title AS topic,t.slug AS topic_slug,c.approved_at AS first_published FROM lesson_revision c JOIN lesson l ON l.id=c.lesson_id LEFT JOIN creator_profile cp ON cp.user_id=l.owner_id AND l.contributed AND cp.public AND cp.hidden_at IS NULL JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id WHERE c.id=$1 AND c.status='approved'`,[revisionId])).rows[0];if(!lesson)return null;
+  const lesson=(await client.query(`SELECT c.*,l.origin,l.contributed,l.premium,(SELECT n.audio_created_at FROM lesson_narration n WHERE n.revision_id=c.id AND n.audio_key IS NOT NULL AND n.audio_script=n.script) AS read_aloud_at,cp.name AS creator_name,cp.slug AS creator_slug,s.name AS subject,s.icon AS subject_icon,s.id AS subject_id,t.title AS topic,t.slug AS topic_slug,c.approved_at AS first_published FROM lesson_revision c JOIN lesson l ON l.id=c.lesson_id LEFT JOIN creator_profile cp ON cp.user_id=l.owner_id AND l.contributed AND cp.public AND cp.hidden_at IS NULL JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id WHERE c.id=$1 AND c.status='approved'`,[revisionId])).rows[0];if(!lesson)return null;
   const pages=(await client.query('SELECT page_number,alt_text,orientation FROM lesson_page WHERE revision_id=$1 ORDER BY page_number',[revisionId])).rows as {page_number:number;alt_text:string;orientation:string}[];return {lesson,pages,counts:await countsFor(client,lesson.lesson_id)};
 });}
 // Every public lesson and path, for sitemap.xml. Paths with a withdrawn dependency are left out.

@@ -1330,3 +1330,24 @@ html[data-occasion="christmas"] .explore-banner-copy::after { content: ""; posit
 @media (max-width: 800px) { .main-nav .nav-badge { position: static; margin-left: 2px; box-shadow: none; } }
 @keyframes nav-badge-pop { from { transform: scale(0); } 70% { transform: scale(1.3); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .nav-badge { animation: none; } }
+
+/* Premium access (free and premium lessons, paths and audio) */
+.premium-badge { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; font-weight: 700; color: #6b4a00; background: var(--color-sunshine); border: 1px solid #f0c94a; border-radius: 30px; white-space: nowrap; }
+.premium-badge-sm { font-size: 11px; padding: 2px 8px; }
+.premium-badge-md { font-size: 13px; padding: 4px 11px; margin: 4px 0 10px; }
+h3 > .premium-badge, h2 > .premium-badge, h3 .premium-badge { margin-left: 6px; }
+.card-label-row .premium-badge, .journey-card-kind .premium-badge { margin-left: auto; }
+.go-premium { display: flex; gap: 16px; align-items: flex-start; padding: 20px 22px; margin: 18px 0; border-radius: 18px; background: #fff8dc; border: 1px solid #f0d78a; }
+.go-premium h2 { font-size: 19px; margin: 0 0 6px; }
+.go-premium p { margin: 0 0 12px; }
+.go-premium .field-help { margin: 10px 0 0; }
+.go-premium-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--color-sunshine); color: #6b4a00; }
+.go-premium.is-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; margin: 8px 0; border-radius: 12px; font-weight: 600; }
+.go-premium.is-compact p, .go-premium.is-compact span { margin: 0; }
+.locked-sheet { aspect-ratio: 210 / 297; display: grid; place-items: center; padding: 18px; border-radius: 10px; background: repeating-linear-gradient(135deg, #f6f3ec 0 14px, #efeae0 14px 28px); border: 1px dashed #d8cfbd; }
+.locked-sheet .go-premium { background: #fffffff2; }
+.access-field { border: 0; padding: 0; margin: 0; }
+.access-field legend { font-weight: 650; margin-bottom: 8px; }
+.access-options { display: flex; gap: 18px; flex-wrap: wrap; }
+.access-options label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+@media (max-width: 600px) { .go-premium { flex-direction: column; } }

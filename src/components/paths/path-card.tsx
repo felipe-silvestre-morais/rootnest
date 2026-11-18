@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Watermarked previews and covers are served by authorised routes. */
 import type {ReactNode} from 'react';
 import Link from 'next/link';
+import {PremiumBadge} from '../premium/premium-badge';
 import {ArrowRight,Flag,Route} from 'lucide-react';
 import type {PathView} from '@/server/paths/service';
 import {slugify} from '@/features/catalogue/filters';
@@ -28,7 +29,7 @@ export function PathCard({path,href,ribbon,children}:{path:PathView;href?:string
         <div className={`path-stack-pages has-${pages.length}`}>{pages.map((item,index)=><img key={item.revisionId} className={`path-stack-page page-${index+1}`} src={`/api/lessons/${item.revisionId}/preview?page=1&size=card`} alt="" loading="lazy" decoding="async" width={794} height={1123}/>)}</div>}
       <JourneyRoute count={path.items.length}/></div>
     <div className="journey-card-body">
-      <p className="journey-card-kind"><Route size={16} aria-hidden="true"/>Learning path<span>{count}</span></p>
+      <p className="journey-card-kind"><Route size={16} aria-hidden="true"/>Learning path<span>{count}</span>{path.premium&&<PremiumBadge/>}</p>
       <h2><Link href={href??pathHref(path.title,path.pathId)}><span><span className="sr-only">Learning path: </span>{path.title}</span><ArrowRight size={20} aria-hidden="true"/></Link></h2>
       <p className="journey-card-summary">{path.description||path.goal}</p>
       <div className="journey-card-foot"><SubjectChip name={path.subject} icon={path.subjectIcon}/><span>Ages {path.ageMin}–{path.ageMax}</span></div>

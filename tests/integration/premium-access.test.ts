@@ -15,7 +15,9 @@ import {subscribe} from '@/server/subscriptions/service';
 import {approveForTest} from './editorial-helpers';
 import {emptyLesson} from '@/features/authoring/document';
 import {createLesson,getLesson,saveLesson} from '@/server/authoring/service';
-import {getAdminPath,savePath} from '@/server/paths/service';
+import {getAdminPath,publicPath,savePath} from '@/server/paths/service';
+import {currentLessonCards,publishedLesson,readableLesson} from '@/server/catalogue/service';
+import {lessonForViewer,pathForViewer} from '@/server/access/viewer';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Isolated test database required');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'}),run=randomUUID();
@@ -160,5 +162,41 @@ describe('admins choose free or premium',()=>{
   });
   it('parent paths cannot be premium',async()=>{
     await expect(createParentPath(pool,alice,{...pathDoc([free.revisionId],'Mine premium'),premium:true})).rejects.toThrow(/Paths made by parents are always free/);
+  });
+});
+
+describe('premium in what parents see',()=>{
+  it('publishedLesson returns premium',async()=>{
+    expect((await publishedLesson(pool,premium.lessonId))?.lesson.premium).toBe(true);
+    expect((await publishedLesson(pool,free.lessonId))?.lesson.premium).toBe(false);
+  });
+  it('lesson cards carry premium',async()=>{
+    const cards=await withContentActor(pool,null,client=>currentLessonCards(client,[premium.lessonId,free.lessonId]));
+    expect(Object.fromEntries(cards.map(card=>[card.lessonId,card.premium]))).toEqual({[premium.lessonId]:true,[free.lessonId]:false});
+  });
+  it('PathView and its items carry premium',async()=>{
+    const open=(await publicPath(pool,freePath.pathId))!;expect(open.premium).toBe(false);
+    expect(open.items.map(item=>item.premium)).toEqual([false,true]);
+    expect((await publicPath(pool,premiumPath.pathId))!.premium).toBe(true);
+  });
+});
+
+describe('what each viewer is sent',()=>{
+  it('a free viewer gets no answers for a premium lesson, and audio is locked',async()=>{
+    const data=(await publishedLesson(pool,premium.lessonId))!;expect(data.lesson.answers.length).toBeGreaterThan(0);
+    const locked=await lessonForViewer(pool,alice,data);
+    expect(locked.access).toEqual({locked:true,audioLocked:true,signedIn:true});expect(locked.lesson.answers).toEqual([]);
+    expect(data.lesson.answers.length).toBeGreaterThan(0);
+    expect((await lessonForViewer(pool,null,data)).access).toEqual({locked:true,audioLocked:true,signedIn:false});
+    const open=await lessonForViewer(pool,bob,data);expect(open.access).toEqual({locked:false,audioLocked:false,signedIn:true});expect(open.lesson.answers).toEqual(data.lesson.answers);
+  });
+  it('a free lesson keeps its answers for everyone, but audio needs Premium',async()=>{
+    const data=(await readableLesson(pool,alice,free.revisionId))!;expect(data.lesson.premium).toBe(false);
+    const view=await lessonForViewer(pool,alice,data);expect(view.access).toEqual({locked:false,audioLocked:true,signedIn:true});expect(view.lesson.answers).toEqual(data.lesson.answers);
+  });
+  it('a premium path is locked for free viewers',async()=>{
+    const path=(await publicPath(pool,premiumPath.pathId))!;
+    expect((await pathForViewer(pool,alice,path)).locked).toBe(true);expect((await pathForViewer(pool,bob,path)).locked).toBe(false);
+    expect((await pathForViewer(pool,null,(await publicPath(pool,freePath.pathId))!)).locked).toBe(false);
   });
 });
