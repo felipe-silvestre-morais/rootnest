@@ -14,9 +14,9 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
   const format=query.get('format')??'pdf',page=query.get('page');
   const kind=(format==='page'&&(page==='1'||page==='2')?`page-${page}`:format) as RenderKind;
   if(!['pdf','guide','page-1','page-2'].includes(kind)) throw new ContentError('Choose a PDF, parent guide or page image.');
-  const render=await renderLesson(getPool(),getObjectStore(),actor,id,kind,renderLimitKey(request,actor));
   // intent=view: the on-screen page viewer, not a download. intent=print: the Print lesson button.
   const intent=query.get('intent');
+  const render=await renderLesson(getPool(),getObjectStore(),actor,id,kind,renderLimitKey(request,actor),intent==='view');
   if(intent==='view')return fileResponse(render.bytes,render.mimeType,render.filename,'inline');
   track(getPool(),'download',{headers:request.headers,actor,dims:{format:kind as 'pdf'|'guide'|'page-1'|'page-2',intent:intent==='print'?'print':'download'}});after(async()=>{await recordLessonStat(getPool(),id,intent==='print'?'print':'download',request.headers);});
   return fileResponse(render.bytes,render.mimeType,render.filename,intent==='print'?'inline':'attachment');

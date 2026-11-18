@@ -1,3 +1,4 @@
+import {assertPathOpen} from '@/server/access/premium';
 import type {Pool} from 'pg';
 import {ContentError} from '@/features/authoring/document';
 import {withContentActor} from '../db/content-context';
@@ -6,6 +7,8 @@ export type LibraryItem={kind:ResourceKind;id:string;revisionId:string;title:str
 function tables(kind:ResourceKind){if(!['lesson','path'].includes(kind))throw new ContentError('Choose a lesson or learning path.');return kind==='lesson'?{saved:'saved_lesson',revision:'lesson_revision',identity:'lesson_id'}:{saved:'saved_path',revision:'path_revision',identity:'path_id'};}
 export async function saveResource(pool:Pool,actor:string,kind:ResourceKind,id:string){const t=tables(kind);return withContentActor(pool,actor,async client=>{
   const row=(await client.query(`SELECT id,${t.identity} AS identity,title FROM ${t.revision} WHERE id=$1 AND status='approved' AND visibility='public'`,[id])).rows[0];if(!row)throw new ContentError('This resource is not available to save.',404);
+  // Any lesson may be bookmarked; saving a premium path needs Premium.
+  if(kind==='path')await assertPathOpen(client,id);
   await client.query(`INSERT INTO ${t.saved}(user_id,${t.identity},revision_id,title) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,${t.identity}) DO UPDATE SET revision_id=EXCLUDED.revision_id,title=EXCLUDED.title`,[actor,row.identity,id,row.title]);return {saved:true,id:row.identity as string};
 });}
 export async function removeResource(pool:Pool,actor:string,kind:ResourceKind,id:string){const t=tables(kind);return withContentActor(pool,actor,client=>client.query(`DELETE FROM ${t.saved} WHERE user_id=$1 AND ${t.identity}=$2`,[actor,id]));}

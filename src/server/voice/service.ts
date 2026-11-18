@@ -1,3 +1,4 @@
+import {assertPremium,premiumMessages} from '@/server/access/premium';
 import {createHash} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
 import {isVoice,type VoiceConfig} from '@/config/voice';
@@ -105,11 +106,13 @@ export async function makeReadAloud(pool:Pool,store:ObjectStore,actor:string,id:
   return {createdAt:saved.createdAt,fresh:true,mismatch,cost,requestId};
 }
 
-// The audio anyone who can see the lesson may play. Administrators also hear audio made from an earlier script.
+// The audio Premium parents (and staff) who can see the lesson may play. Administrators also hear audio made from an earlier script.
 export async function readAloudAudio(pool:Pool,actor:string|null,id:string){
   return withContentActor(pool,actor,async client=>{
     const row=(await client.query('SELECT audio_key,audio_type,audio_script IS NOT DISTINCT FROM script AS fresh,app_is_admin() AS admin FROM lesson_narration WHERE revision_id=$1 AND audio_key IS NOT NULL',[id])).rows[0];
     if(!row||!row.fresh&&!row.admin) throw new ContentError('This lesson has no read-aloud audio.',404);
+    // Read-aloud is a Premium perk on every lesson, free ones included.
+    await assertPremium(client,premiumMessages.audio);
     return {key:row.audio_key as string,type:row.audio_type as string};
   });
 }

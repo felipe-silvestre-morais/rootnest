@@ -1,3 +1,4 @@
+import {assertLessonOpen,assertPathOpen} from '@/server/access/premium';
 import type {Pool,PoolClient} from 'pg';
 import {ContentError} from '@/features/authoring/document';
 import {entryLimit,pathDates,type PathSchedule,type PlanKind} from '@/features/plans/calendar';
@@ -46,6 +47,8 @@ export async function addToPlan(pool:Pool,actor:string,input:{kind:PlanKind;revi
   const planId=await ensurePlan(client,actor);
   const target=(await client.query(input.kind==='lesson'?'SELECT lesson_id AS identity FROM lesson_revision WHERE id=$1':'SELECT path_id AS identity FROM path_revision WHERE id=$1',[input.revisionId])).rows[0];
   if(!target)throw new ContentError('This is no longer available to add to My Plan.',404);
+  // A free path may hold premium lessons: they join the plan and show locked. Premium items need Premium.
+  await (input.kind==='lesson'?assertLessonOpen:assertPathOpen)(client,input.revisionId);
   const ids=await entryIds(client,planId),position=Number.isInteger(input.position)&&Number(input.position)>=1?Math.min(Number(input.position),ids.length+1):ids.length+1;
   await client.query('UPDATE curriculum_entry SET position=position+1 WHERE curriculum_id=$1 AND position>=$2',[planId,position]);
   const id=(await client.query(input.kind==='lesson'?'INSERT INTO curriculum_entry(curriculum_id,position,lesson_id,lesson_revision_id) VALUES($1,$2,$3,$4) RETURNING id':'INSERT INTO curriculum_entry(curriculum_id,position,path_id,path_revision_id) VALUES($1,$2,$3,$4) RETURNING id',[planId,position,target.identity,input.revisionId])).rows[0].id as string;

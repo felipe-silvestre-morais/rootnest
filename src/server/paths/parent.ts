@@ -1,3 +1,4 @@
+import {assertLessonOpen} from '@/server/access/premium';
 import type {Pool,PoolClient} from 'pg';
 import {ContentError} from '@/features/authoring/document';
 import {validatePath,type PathDocument} from '@/features/paths/document';
@@ -38,10 +39,12 @@ async function lockOwn(client:PoolClient,actor:string,pathId:string){
 }
 // New picks come from the parent's library or own lessons; lessons already in this path may stay.
 async function checkLessons(client:PoolClient,actor:string,pathId:string|null,doc:PathDocument){
-  const allowed=new Map((await libraryLessons(client,actor)).map(row=>[row.id,row.lessonId]));
-  if(pathId)for(const row of (await client.query("SELECT i.lesson_revision_id,i.lesson_id FROM path_item i JOIN path_revision p ON p.id=i.path_revision_id JOIN lesson_revision r ON r.id=i.lesson_revision_id AND r.status='approved' WHERE p.path_id=$1",[pathId])).rows)allowed.set(row.lesson_revision_id,row.lesson_id);
+  const allowed=new Map((await libraryLessons(client,actor)).map(row=>[row.id,row.lessonId])),kept=new Set<string>();
+  if(pathId)for(const row of (await client.query("SELECT i.lesson_revision_id,i.lesson_id FROM path_item i JOIN path_revision p ON p.id=i.path_revision_id JOIN lesson_revision r ON r.id=i.lesson_revision_id AND r.status='approved' WHERE p.path_id=$1",[pathId])).rows){allowed.set(row.lesson_revision_id,row.lesson_id);kept.add(row.lesson_revision_id);}
   if(doc.revisionIds.some(id=>!allowed.has(id)))throw new ContentError('Choose lessons from your library. One of these lessons is not saved there or is no longer available.',409);
   if(new Set(doc.revisionIds.map(id=>allowed.get(id))).size!==doc.revisionIds.length)throw new ContentError('Use each lesson only once.');
+  // Newly added premium lessons need Premium; ones already in the path stay, shown locked.
+  for(const id of doc.revisionIds)if(!kept.has(id))await assertLessonOpen(client,id);
   return allowed;
 }
 async function writeItems(client:PoolClient,revision:string,doc:PathDocument,lessons:Map<string,string>){
