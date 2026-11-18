@@ -21,7 +21,7 @@ Geography and Maths are a provisional initial subject choice, not an age restric
 ## Provisional commercial and editorial assumptions
 
 - English/A4 first. Market and currency remain undecided; do not claim national-curriculum alignment or accept payments until those decisions are made.
-- Free discovery, printable resources and simple organisation; paid generation and advanced adaptation are hypotheses for testing. No pricing is approved.
+- Free discovery, printable resources and simple organisation. Admins mark each Entrello lesson and path Free or Premium (lessons and paths made by parents are always free). Free parents see every card, the description and page 1 of a Premium lesson; Premium opens printing, downloads, answers, every page, read-aloud audio on every lesson, and adding Premium lessons and paths to My Plan or their own paths. Parents cannot copy lessons or paths. Provisional prices (18 November 2026, in EUR): Premium €6.99 a month or €59 a year; a Creator plan with monthly AI credits (€19.99 a month, 15 credits) is shown as coming soon. Payment is mocked until billing (Spec 25) arrives.
 - Platform-owned or explicitly licensed original assets only in the seed catalogue. Record source, attribution and permitted use. Contributor publication requires a licence decision before community launch; do not assume ownership of parent contributions.
 - Every public revision receives human educational, factual, rights, accessibility and print review. Model-generated references require independent verification.
 - A parent's completion tick records participation, not proven mastery. Avoid promises of learning outcomes and manipulative streaks.

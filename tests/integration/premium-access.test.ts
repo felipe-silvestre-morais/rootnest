@@ -14,7 +14,7 @@ import {createPath,decidePath} from '@/server/paths/service';
 import {subscribe} from '@/server/subscriptions/service';
 import {approveForTest} from './editorial-helpers';
 import {emptyLesson} from '@/features/authoring/document';
-import {createLesson,getLesson,saveLesson} from '@/server/authoring/service';
+import {createLesson,duplicateLesson,getLesson,saveLesson} from '@/server/authoring/service';
 import {getAdminPath,publicPath,savePath} from '@/server/paths/service';
 import {currentLessonCards,publishedLesson,readableLesson} from '@/server/catalogue/service';
 import {lessonForViewer,pathForViewer} from '@/server/access/viewer';
@@ -159,6 +159,11 @@ describe('admins choose free or premium',()=>{
     await savePath(pool,admin,made.revisionId,{...live.document,premium:false},live.editVersion);
     expect((await owner.query('SELECT premium FROM learning_path WHERE id=$1',[made.pathId])).rows[0].premium).toBe(false);
     expect((await owner.query('SELECT fields FROM path_change WHERE path_id=$1',[made.pathId])).rows.map(row=>row.fields).flat()).toContain('access');
+  });
+  it('parent duplicateLesson rejects with 403',async()=>{
+    const lessonId=(await owner.query('INSERT INTO lesson(owner_id,primary_topic_id,contributed) VALUES($1,$2,true) RETURNING id',[alice,topic])).rows[0].id;lessonIds.push(lessonId);
+    const revisionId=(await owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max,objectives,parent_guidance) VALUES($1,1,'My own',3,5,'[]','') RETURNING id",[lessonId])).rows[0].id;
+    await expect(duplicateLesson(pool,alice,revisionId)).rejects.toMatchObject({status:403});
   });
   it('parent paths cannot be premium',async()=>{
     await expect(createParentPath(pool,alice,{...pathDoc([free.revisionId],'Mine premium'),premium:true})).rejects.toThrow(/Paths made by parents are always free/);

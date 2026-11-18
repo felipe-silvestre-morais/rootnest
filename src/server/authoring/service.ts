@@ -144,11 +144,11 @@ export async function saveLesson(pool:Pool,actor:string,id:string,input:unknown,
     return {revisionId:id,editVersion:editVersion+1};
   });
 }
-// A new draft lesson made from any lesson the actor can edit; the original stays as it is.
-export async function duplicateLesson(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{await assertEditor(client,id);
-  const source=await readLesson(client,id),admin=(await client.query('SELECT app_is_admin() AS admin')).rows[0].admin as boolean;
-  const origin=admin?(source.origin==='human'?'platform':source.origin):'human';
-  const lesson=(await client.query('INSERT INTO lesson(owner_id,primary_topic_id,origin,premium) VALUES($1,$2,$3,$4) RETURNING id',[actor,source.document.topicId,origin,admin&&!!source.document.premium])).rows[0];
+// A new draft lesson made from an existing one; the original stays as it is. Admins only: parents can't copy lessons.
+export async function duplicateLesson(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{await assertAdmin(client);await assertEditor(client,id);
+  const source=await readLesson(client,id);
+  const origin=source.origin==='human'?'platform':source.origin;
+  const lesson=(await client.query('INSERT INTO lesson(owner_id,primary_topic_id,origin,premium) VALUES($1,$2,$3,$4) RETURNING id',[actor,source.document.topicId,origin,!!source.document.premium])).rows[0];
   const created=await insertRevision(client,lesson.id,1,source.document,source.legacyPages,source.legacyAssetIds);
   // Verification sources carry forward; the new lesson is reviewed again before approval.
   await client.query('INSERT INTO revision_source(revision_id,title,url,note,added_by) SELECT $1,title,url,note,added_by FROM revision_source WHERE revision_id=$2 ORDER BY created_at',[created.revisionId,id]);

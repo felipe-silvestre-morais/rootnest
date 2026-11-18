@@ -4,7 +4,7 @@ import {createPool} from '@/server/db/connection';
 import {withContentActor} from '@/server/db/content-context';
 import {imagePageForTest,approveForTest} from './editorial-helpers';
 import {createPath,decidePath,publicPath,searchWorkshop,workshopQuery} from '@/server/paths/service';
-import {adaptPath,createParentPath,deleteParentPath,myPath,myPaths,saveParentPath,shareParentPath,stopSharingParentPath} from '@/server/paths/parent';
+import {createParentPath,deleteParentPath,myPath,myPaths,saveParentPath,shareParentPath,stopSharingParentPath} from '@/server/paths/parent';
 import {browsePaths} from '@/server/paths/service';
 import {saveResource} from '@/server/library/service';
 import {deleteContribution} from '@/server/contributions/service';
@@ -43,12 +43,18 @@ afterAll(async()=>{
   await owner.query('DELETE FROM auth_user WHERE id=ANY($1)',[users]);await owner.query('DELETE FROM topic WHERE id=$1',[topic]);await owner.query('DELETE FROM subject WHERE id=$1',[subject]);await pool.end();await owner.end();
 });
 
-describe('parent-created and adapted paths',()=>{
-  it('creates, adapts and edits private paths in place without touching the original',async()=>{
+describe('parent-created paths',()=>{
+  it('creates and edits private paths in place, and keeps the note on paths adapted before copying was removed',async()=>{
     await expect(createParentPath(pool,alice,doc([revisions[3]]))).rejects.toMatchObject({status:409});
     await expect(createParentPath(pool,bob,doc([revisions[0]]))).rejects.toMatchObject({status:409});
     own=await createParentPath(pool,alice,doc([revisions[0],revisions[2]]));
-    const adapted=await adaptPath(pool,alice,curated.revisionId),copy=await myPath(pool,alice,adapted.pathId);
+    // Parents can no longer adapt paths (18 November 2026); one adapted earlier keeps its provenance.
+    const adapted=await createParentPath(pool,alice,doc(revisions.slice(0,2),{title:'Curated shapes'}));
+    // Provenance is fixed by a trigger, so write the old data the way adaptPath once did, with triggers off for this statement.
+    const legacy=await owner.connect();try{await legacy.query('BEGIN');await legacy.query("SET LOCAL session_replication_role='replica'");
+      await legacy.query('UPDATE learning_path SET adapted_from_path_id=$2,adapted_from_revision_id=$3,adapted_from_title=$4,adapted_from_parent=false WHERE id=$1',[adapted.pathId,curated.pathId,curated.revisionId,'Curated shapes']);await legacy.query('COMMIT');}
+    finally{legacy.release();}
+    const copy=await myPath(pool,alice,adapted.pathId);
     expect(copy?.adaptedFrom).toBe('Curated shapes');expect(copy?.adaptedFromHref?.pathId).toBe(curated.pathId);expect(copy?.document.revisionIds).toEqual(revisions.slice(0,2));
     await expect(saveParentPath(pool,alice,adapted.pathId,doc([revisions[1]]),copy!.editVersion+5)).rejects.toMatchObject({status:409});
     const second=await saveParentPath(pool,alice,adapted.pathId,doc([revisions[1],revisions[0]],{title:'Our version'}),copy!.editVersion);
@@ -174,7 +180,6 @@ describe('sharing parent paths with the community',()=>{
     const view=await publicPath(pool,shared.pathId);expect(view?.byParent).toBe(true);expect(view?.items.map(item=>item.revisionId)).toEqual([revisions[2]]);
     expect((await browsePaths(pool,{from:'parents'})).some(path=>path.pathId===shared.pathId)).toBe(true);
     expect((await browsePaths(pool,{from:'entrello'})).some(path=>path.pathId===shared.pathId)).toBe(false);
-    const copy=await adaptPath(pool,bob,shared.revisionId);expect((await myPath(pool,bob,copy.pathId))?.adaptedFromParent).toBe(true);
     await addToPlan(pool,bob,{kind:'path',revisionId:shared.revisionId});
     await saveResource(pool,bob,'path',shared.revisionId);
   });

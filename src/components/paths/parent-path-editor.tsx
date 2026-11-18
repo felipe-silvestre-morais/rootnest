@@ -14,7 +14,7 @@ import {confirmAction} from '@/components/ui/confirm';
 type Options={subjects:{id:string;name:string}[];lessons:LessonOption[]};
 type Info={title:string;subject:string;subjectId:string;ageMin:number|null;ageMax:number|null;minutes:number;state:ParentStep['state']};
 const subscribe=(run:()=>void)=>{window.addEventListener('storage',run);return()=>window.removeEventListener('storage',run);};
-const notices:Record<string,string>={created:'Your path is saved. Only you and Entrello admins can see it until you share it.',saved:'Changes saved.',savedShared:'Changes saved. Families who use this path see them straight away.',adapted:'Your own copy is ready. Change anything you like; the original stays as it is.',
+const notices:Record<string,string>={created:'Your path is saved. Only you and Entrello admins can see it until you share it.',saved:'Changes saved.',savedShared:'Changes saved. Families who use this path see them straight away.',
   shared:'Shared with the community. Families can now find it in Learning paths.',unshared:'Sharing stopped. Families who saved it can still use it.'};
 const ages=Array.from({length:11},(_,i)=>i+3);
 

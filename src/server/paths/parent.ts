@@ -100,16 +100,6 @@ export async function createParentPath(pool:Pool,actor:string,input:unknown){con
   const pathId=(await client.query("INSERT INTO learning_path(owner_id,subject_id,kind) VALUES($1,$2,'parent') RETURNING id",[actor,doc.subjectId])).rows[0].id as string;
   return {pathId,revisionId:await writeRevision(client,pathId,doc,lessons)};
 });}
-// Copies any shared or curated published path; the copy is private until shared.
-export async function adaptPath(pool:Pool,actor:string,sourceRevisionId:string){return withContentActor(pool,actor,async client=>{
-  const source=(await client.query("SELECT r.*,p.subject_id,p.kind FROM path_revision r JOIN learning_path p ON p.id=r.path_id WHERE r.id=$1 AND r.status='approved' AND r.visibility='public'",[sourceRevisionId])).rows[0];
-  const items=source?(await client.query('SELECT lesson_id,lesson_revision_id FROM path_item WHERE path_revision_id=$1 ORDER BY position',[source.id])).rows:[];
-  if(!source||!items.length)throw new ContentError('This learning path is not available to adapt.',404);
-  await reserve(client,actor);
-  const pathId=(await client.query("INSERT INTO learning_path(owner_id,subject_id,kind,adapted_from_path_id,adapted_from_revision_id,adapted_from_title,adapted_from_parent) VALUES($1,$2,'parent',$3,$4,$5,$6) RETURNING id",[actor,source.subject_id,source.path_id,source.id,source.title,source.kind==='parent'])).rows[0].id as string;
-  const doc:PathDocument={title:source.title,description:source.description,subjectId:source.subject_id,ageMin:source.age_min,ageMax:source.age_max,goal:source.goal,prerequisites:source.prerequisites,tags:source.tags,revisionIds:items.map(item=>item.lesson_revision_id)};
-  return {pathId,revisionId:await writeRevision(client,pathId,doc,new Map(items.map(item=>[item.lesson_revision_id,item.lesson_id])))};
-});}
 // Saving changes the path in place. A shared path stays shared, so it must still qualify.
 export async function saveParentPath(pool:Pool,actor:string,pathId:string,input:unknown,editVersion:unknown){const doc=parse(input);return withContentActor(pool,actor,async client=>{
   const {latest}=await lockOwn(client,actor,pathId);

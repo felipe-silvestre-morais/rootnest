@@ -38,7 +38,7 @@ export function DecisionPanel({revision,sources,canReview,isAdmin}:{revision:Rev
       <div className="review-actions">
         <Button type="button" disabled={busy} onClick={()=>run(()=>send(url,'POST',{action:'approve',checklist:{...checked,noSourcesNeeded:noSources},publish,reason,editVersion:revision.edit_version}),publish?'Approved and published.':'Approved. Not yet published.')}><Check size={17} aria-hidden="true"/>Approve</Button>
         <Button type="button" variant="secondary" disabled={busy} onClick={()=>run(()=>send(url,'POST',{action:'changes',reason,editVersion:revision.edit_version}),'Changes requested. The lesson is back with its author.')}><RotateCcw size={16} aria-hidden="true"/>Request changes</Button>
-        <button type="button" className="text-link danger-link" disabled={busy} onClick={async()=>{if(await confirmAction({title:'Reject this lesson?',message:'It cannot be sent for review again. The author can duplicate it as a new lesson.',confirmLabel:'Reject lesson',danger:true}))run(()=>send(url,'POST',{action:'reject',reason,editVersion:revision.edit_version}),'Rejected.');}}><X size={15} aria-hidden="true"/>Reject</button>
+        <button type="button" className="text-link danger-link" disabled={busy} onClick={async()=>{if(await confirmAction({title:'Reject this lesson?',message:'It cannot be sent for review again. The author can make a new lesson instead.',confirmLabel:'Reject lesson',danger:true}))run(()=>send(url,'POST',{action:'reject',reason,editVersion:revision.edit_version}),'Rejected.');}}><X size={15} aria-hidden="true"/>Reject</button>
       </div>
       {revision.is_author&&<p className="field-help">You wrote this lesson. Approving it is recorded as a self-review.</p>}
     </form>}
