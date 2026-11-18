@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createPool} from '@/server/db/connection';
 import {withContentActor} from '@/server/db/content-context';
+import {cancelSubscription,currentSubscription,subscribe,viewerAccess} from '@/server/subscriptions/service';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Isolated test database required');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const admin=`premium-admin-${randomUUID()}`,moderator=`premium-mod-${randomUUID()}`,alice=`premium-a-${randomUUID()}`,bob=`premium-b-${randomUUID()}`,subject=`premium-${randomUUID().slice(0,8)}`;
@@ -17,6 +18,31 @@ afterAll(async()=>{
   if(lessons.length)await owner.query('DELETE FROM lesson WHERE id=ANY($1)',[lessons]);
   await owner.query('DELETE FROM auth_user WHERE id=ANY($1)',[users]);await owner.query('DELETE FROM topic WHERE id=$1',[topic]);await owner.query('DELETE FROM subject WHERE id=$1',[subject]);
   await pool.end();await owner.end();
+});
+describe('subscription service',()=>{
+  it('subscribe twice keeps one active subscription',async()=>{
+    const [first,second]=await Promise.all([subscribe(pool,alice,'month'),subscribe(pool,alice,'month')]);
+    expect(first.id).toBe(second.id);
+    expect((await owner.query("SELECT count(*)::int AS n FROM subscription WHERE user_id=$1 AND status='active'",[alice])).rows[0].n).toBe(1);
+    expect(await currentSubscription(pool,alice)).toMatchObject({id:first.id,interval:'month',status:'active'});
+  });
+  it('cancel then subscribe makes a new active row',async()=>{
+    const before=(await currentSubscription(pool,alice))!;
+    expect(await cancelSubscription(pool,alice)).toEqual({canceled:true});
+    expect(await cancelSubscription(pool,alice)).toEqual({canceled:false});
+    expect(await currentSubscription(pool,alice)).toBeNull();
+    const again=await subscribe(pool,alice,'year');expect(again.id).not.toBe(before.id);
+    const days=(new Date(again.renewsAt).getTime()-Date.now())/86400000;expect(days).toBeGreaterThan(360);expect(days).toBeLessThan(370);
+    await cancelSubscription(pool,alice);
+  });
+  it('viewerAccess reflects signed-in and premium',async()=>{
+    expect(await viewerAccess(pool,null)).toEqual({premium:false,signedIn:false});
+    expect(await viewerAccess(pool,alice)).toEqual({premium:false,signedIn:true});
+    expect(await viewerAccess(pool,admin)).toEqual({premium:true,signedIn:true});
+  });
+  it('rejects an unknown interval',async()=>{
+    await expect(subscribe(pool,alice,'week' as 'month')).rejects.toMatchObject({status:400});
+  });
 });
 describe('premium schema',()=>{
   it('rejects a premium contributed lesson',async()=>{

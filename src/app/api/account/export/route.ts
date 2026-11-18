@@ -30,7 +30,10 @@ export async function GET(request:Request) {
       // Spec 20: contribution agreements and the optional creator name.
       const contributionAgreements=(await client.query('SELECT revision_id,terms_version,own_work,rights_transfer,accepted_at FROM contribution_agreement WHERE user_id=$1 ORDER BY accepted_at',[parent.id])).rows;
       const creatorProfile=(await client.query('SELECT name,slug,public,hidden_at,hidden_reason,created_at,updated_at FROM creator_profile WHERE user_id=$1',[parent.id])).rows[0]??null;
-      return {lessons,paths,plan,contributionAgreements,creatorProfile,media,aiRequests,editorialDecisions,pathDecisions,savedLessons,savedPaths,ratings,reports};
+      // Premium: the subscriptions and every subscribe or cancel, with the price at that moment.
+      const subscriptions=(await client.query('SELECT id,plan,billing_interval,status,provider,started_at,current_period_end,canceled_at FROM subscription WHERE user_id=$1 ORDER BY started_at',[parent.id])).rows;
+      const subscriptionEvents=(await client.query('SELECT subscription_id,kind,at,detail FROM subscription_event WHERE user_id=$1 ORDER BY at',[parent.id])).rows;
+      return {lessons,paths,plan,contributionAgreements,creatorProfile,media,aiRequests,editorialDecisions,pathDecisions,savedLessons,savedPaths,ratings,reports,subscriptions,subscriptionEvents};
     });
     track(getPool(),"account_export",{headers:request.headers,actor:parent.id});
     return Response.json({exportedAt:new Date().toISOString(),profile:{id:parent.id,name:parent.name,email:parent.email,emailVerified:parent.emailVerified,image:parent.image,role:parent.role,createdAt:parent.createdAt,updatedAt:parent.updatedAt},...content},{headers:{"Cache-Control":"no-store","Content-Disposition":"attachment; filename=entrello-account.json"}});
