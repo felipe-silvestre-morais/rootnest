@@ -28,5 +28,7 @@ export function readAuthConfig(env: Record<string, string | undefined>) {
 export function safeReturnPath(destination: string | undefined) {
   // Blog posts too, so a family who signed in to give a heart lands back on the post. Only our own simple paths.
   if (destination && /^\/blog(\/[a-z0-9-]{1,220})?$/.test(destination)) return destination;
+  // Pricing, and the mock checkout for one billing interval, for a visitor who chose a plan before signing in.
+  if (destination && /^\/pricing(\/checkout\?interval=(month|year))?$/.test(destination)) return destination;
   return ["/account", "/library", "/plan"].includes(destination ?? "") ? destination! : "/account";
 }

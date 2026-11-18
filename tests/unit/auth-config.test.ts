@@ -22,6 +22,12 @@ describe("parent account configuration", () => {
     }
     expect(safeReturnPath("/library")).toBe("/library");
   });
+  it("returns to pricing and the mock checkout after signing in", () => {
+    expect(safeReturnPath("/pricing")).toBe("/pricing");
+    expect(safeReturnPath("/pricing/checkout?interval=month")).toBe("/pricing/checkout?interval=month");
+    expect(safeReturnPath("/pricing/checkout?interval=year")).toBe("/pricing/checkout?interval=year");
+    for (const destination of ["/pricing/checkout?interval=week", "/pricing/checkout", "/pricing//evil.test", "/pricing/checkout?interval=month&x=//evil.test"]) expect(safeReturnPath(destination)).toBe("/account");
+  });
   it("keeps deployed signup closed by default and requires a configured ingress identity",()=>{
     const deployed={...local,APP_ENV:"production",APP_URL:"https://entrello.example",SMTP_HOST:"smtp.example",SMTP_USER:"test-user",SMTP_PASSWORD:"test-password"};
     expect(()=>readAuthConfig(deployed)).toThrow("Set AUTH_TRUSTED_IP_HEADER");

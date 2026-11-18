@@ -1351,3 +1351,40 @@ h3 > .premium-badge, h2 > .premium-badge, h3 .premium-badge { margin-left: 6px; 
 .access-options { display: flex; gap: 18px; flex-wrap: wrap; }
 .access-options label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 @media (max-width: 600px) { .go-premium { flex-direction: column; } }
+
+/* Pricing, checkout and the account plan */
+.pricing-page { padding-block: 48px 72px; }
+.pricing-intro { max-width: 680px; margin: 0 auto 28px; text-align: center; }
+.pricing-intro h1 { font-size: clamp(34px, 5vw, 50px); margin-block: 6px 12px; }
+.pricing-intro p { color: var(--muted); }
+.billing-toggle { display: flex; justify-content: center; gap: 4px; width: fit-content; margin: 0 auto 28px; padding: 4px; background: #f1f0f8; border-radius: 30px; }
+.billing-toggle button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 30px; background: none; color: var(--muted); font: inherit; font-weight: 650; cursor: pointer; }
+.billing-toggle button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgb(43 48 75 / 12%); }
+.billing-save { font-size: 12px; font-weight: 700; color: #6b4a00; background: var(--color-sunshine); border-radius: 30px; padding: 1px 8px; }
+.pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.plan-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 28px; background: #fff; border: 1px solid var(--line); border-radius: 22px; }
+.plan-card h2 { display: flex; align-items: center; gap: 8px; font-size: 26px; margin: 0; }
+.plan-card.is-featured { border: 2px solid var(--blue); box-shadow: 0 10px 30px rgb(64 87 214 / 12%); }
+.plan-card.is-coming { background: #faf9fd; }
+.plan-card .button { margin-top: auto; justify-content: center; }
+.plan-label { position: absolute; top: 18px; right: 20px; margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); background: #eeedf5; border-radius: 30px; padding: 2px 10px; }
+.plan-price { margin: 6px 0 0; color: var(--muted); }
+.plan-price strong { font-family: var(--display); font-size: 40px; color: var(--ink); line-height: 1.1; }
+.plan-blurb { margin: 0 0 8px; color: var(--muted); font-size: 14px; min-height: 2.6em; }
+.plan-features { list-style: none; padding: 0; margin: 4px 0 22px; display: grid; gap: 10px; }
+.plan-features li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+.plan-features svg { flex-shrink: 0; margin-top: 3px; color: var(--blue); }
+.button.is-current { cursor: default; opacity: .8; }
+.pricing-faq { max-width: 760px; margin: 56px auto 0; }
+.pricing-faq h2 { font-size: 28px; }
+.pricing-faq dl > div { padding-block: 16px; border-bottom: 1px solid var(--line); }
+.pricing-faq dt { font-weight: 700; }
+.pricing-faq dd { margin: 4px 0 0; color: var(--muted); }
+.checkout-page { max-width: 640px; padding-block: 40px 72px; }
+.checkout-card { margin-top: 18px; }
+.checkout-card h1 { display: flex; align-items: center; gap: 10px; font-size: 32px; margin: 0; }
+.checkout-test { display: inline-block; font-weight: 700; color: #6b4a00; background: #fff6d6; border: 1px solid #f0c94a; border-radius: 12px; padding: 6px 12px; }
+.plan-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan-status { color: #1f6b3a; font-weight: 650; }
+.header-premium { margin-left: 6px; }
+@media (max-width: 900px) { .pricing-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; } .plan-blurb { min-height: 0; } }
