@@ -7,6 +7,7 @@ import {contributionLabels,myLessons} from '@/server/contributions/service';
 import {myPaths,parentPathLimit} from '@/server/paths/parent';
 import {getPool} from '@/server/db/client';
 import {plannedKeys} from '@/server/plans/service';
+import {viewerAccess} from '@/server/subscriptions/service';
 import {lessonPath} from '@/features/catalogue/filters';
 import {LibraryList} from '@/components/library/library-list';
 import {Shelf,ShelfCardMissing,ShelfEmpty} from '@/components/library/shelf';
@@ -19,7 +20,7 @@ export const metadata = { title: "My Library" };
 export const dynamic='force-dynamic';
 export default async function LibraryPage({searchParams}:{searchParams:Promise<{section?:string;type?:string;deleted?:string}>}){
   const parent=await requireParent(),pool=getPool(),{section,type,deleted}=await searchParams,made=section==='made',showPaths=type==='path';
-  const [saved,lessons,paths,inPlan]=await Promise.all([getLibrary(pool,parent.id),myLessons(pool,parent.id),myPaths(pool,parent.id),plannedKeys(pool,parent.id)]);
+  const [saved,lessons,paths,inPlan,access]=await Promise.all([getLibrary(pool,parent.id),myLessons(pool,parent.id),myPaths(pool,parent.id),plannedKeys(pool,parent.id),viewerAccess(pool,parent.id)]);
   const open=saved.filter(item=>item.state!=='unavailable'),revisions=(kind:string)=>open.filter(item=>item.kind===kind).map(item=>item.revisionId);
   const cards=await (made?shelfCards(pool,parent.id,showPaths?[]:lessons.map(lesson=>lesson.revisionId),showPaths?paths.map(path=>path.revisionId):[]):shelfCards(pool,parent.id,showPaths?[]:revisions('lesson'),showPaths?revisions('path'):[]));
   const counted=(kind:string)=>made?(kind==='path'?paths.length:lessons.length):saved.filter(item=>item.kind===kind).length;
@@ -28,7 +29,7 @@ export default async function LibraryPage({searchParams}:{searchParams:Promise<{
   return <div className="container library-page"><header className="library-heading"><h1>Your little library</h1><p>Everything you keep and everything you make, in one place. Saving keeps things handy; it does not put them in My Plan.</p></header>
     <nav className="library-sections" aria-label="My Library sections">{sections.map(({href,label,hint,icon:Icon,count,current})=><Link key={href} href={href} aria-current={current?'page':undefined}><span className="library-section-icon"><Icon size={24} aria-hidden="true"/></span><span className="library-section-copy"><strong>{label}</strong><small>{hint}</small></span><span className="library-section-count">{count}</span></Link>)}</nav>
     <ResourceTabs tabs={tabs}/>
-    {!made?<LibraryList items={saved} cards={cards} kind={showPaths?'path':'lesson'} inPlan={inPlan}/>:<>{deleted&&<p role="status" className="form-notice">Path deleted.</p>}
+    {!made?<LibraryList items={saved} cards={cards} kind={showPaths?'path':'lesson'} inPlan={inPlan} premium={access.premium}/>:<>{deleted&&<p role="status" className="form-notice">Path deleted.</p>}
       {!showPaths&&<Shelf id="lessons" title="Lessons" action={lessons.length>0&&<ButtonLink href="/my-lessons/new"><Plus size={17} aria-hidden="true"/>Make a lesson</ButtonLink>} note={<p className="library-shelf-note">Submit a lesson and a Entrello editor will review it. <Link className="text-link" href="/contribution-terms">How sharing lessons works</Link> <Link className="text-link" href="/account#creator-name">Choose a creator name</Link></p>}>
         {lessons.length?<ul className="lesson-grid library-shelf-list">{lessons.map(lesson=>{const card=cards.lessons[lesson.revisionId],footer=<div className="library-shelf-footer"><p className={`contribution-status is-${lesson.status}`}>{contributionLabels[lesson.status]}</p>{lesson.reason&&<p className="contribution-reason"><strong>From the editor:</strong> {lesson.reason}</p>}<div className="library-shelf-actions">{lesson.publicRevisionId&&<Link className="text-link" href={lessonPath(lesson.title,lesson.lessonId)}>See it in Explore</Link>}{!lesson.published&&!['approved','retired','withdrawn'].includes(lesson.status)&&<DeleteContribution revisionId={lesson.revisionId} title={lesson.title}/>}</div></div>;
           return <li key={lesson.lessonId} className="library-shelf-item">{card?<LessonCard lesson={card} href={`/my-lessons/${lesson.revisionId}`} preview={card.pages>0} ribbon="Made by you">{footer}</LessonCard>:<ShelfCardMissing icon={BookOpen} title={lesson.title} href={`/my-lessons/${lesson.revisionId}`} text="Still being written.">{footer}</ShelfCardMissing>}</li>;})}</ul>

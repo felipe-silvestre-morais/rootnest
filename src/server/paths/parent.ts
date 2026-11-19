@@ -1,4 +1,4 @@
-import {assertLessonOpen} from '@/server/access/premium';
+import {assertLessonOpen,PremiumError} from '@/server/access/premium';
 import type {Pool,PoolClient} from 'pg';
 import {ContentError} from '@/features/authoring/document';
 import {validatePath,type PathDocument} from '@/features/paths/document';
@@ -13,11 +13,12 @@ export type ParentStep={lessonId:string;revisionId:string;title:string;subject:s
 export type ShareState={shared:boolean;blocked:string|null;problems:string[]};
 export type ParentPathSummary={pathId:string;revisionId:string;title:string;subject:string;ageMin:number;ageMax:number;lessons:number;minutes:number;updatedAt:string;adaptedFrom:string|null;shared:boolean};
 export type ParentPath=ParentPathSummary&{document:PathDocument;steps:ParentStep[];editVersion:number;adaptedFromHref:{title:string;pathId:string}|null;adaptedFromParent:boolean;share:ShareState};
-// A lesson the parent may build with: one they saved to My Library, or their own.
-export type LessonOption={id:string;lessonId:string;title:string;subject:string;subjectId:string;ageMin:number;ageMax:number;minutes:number;state:'available'|'retired'};
+// A lesson the parent may build with: one they saved to My Library, or their own. locked: Premium, and this parent
+// hasn't got it, so it can be saved but not added to a path.
+export type LessonOption={id:string;lessonId:string;title:string;subject:string;subjectId:string;ageMin:number;ageMax:number;minutes:number;state:'available'|'retired';premium:boolean;locked:boolean};
 export const parentPathLimit=50;
 
-const lessonColumns=`r.id,r.lesson_id AS "lessonId",r.title,s.name AS subject,s.id AS "subjectId",r.age_min AS "ageMin",r.age_max AS "ageMax",r.minutes,CASE WHEN r.visibility='public' THEN 'available' ELSE 'retired' END AS state`;
+const lessonColumns=`r.id,r.lesson_id AS "lessonId",r.title,s.name AS subject,s.id AS "subjectId",r.age_min AS "ageMin",r.age_max AS "ageMax",r.minutes,CASE WHEN r.visibility='public' THEN 'available' ELSE 'retired' END AS state,l.premium,NOT lesson_open(r.id) AS locked`;
 const lessonJoins='JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id';
 async function steps(client:PoolClient,revisionId:string):Promise<ParentStep[]>{
   return (await client.query(`SELECT i.lesson_id,i.lesson_revision_id,r.title,r.age_min,r.age_max,r.minutes,r.visibility,s.name AS subject,s.id AS subject_id FROM path_item i
@@ -39,12 +40,12 @@ async function lockOwn(client:PoolClient,actor:string,pathId:string){
 }
 // New picks come from the parent's library or own lessons; lessons already in this path may stay.
 async function checkLessons(client:PoolClient,actor:string,pathId:string|null,doc:PathDocument){
-  const allowed=new Map((await libraryLessons(client,actor)).map(row=>[row.id,row.lessonId])),kept=new Set<string>();
+  const options=await libraryLessons(client,actor),allowed=new Map(options.map(row=>[row.id,row.lessonId])),kept=new Set<string>();
   if(pathId)for(const row of (await client.query("SELECT i.lesson_revision_id,i.lesson_id FROM path_item i JOIN path_revision p ON p.id=i.path_revision_id JOIN lesson_revision r ON r.id=i.lesson_revision_id AND r.status='approved' WHERE p.path_id=$1",[pathId])).rows){allowed.set(row.lesson_revision_id,row.lesson_id);kept.add(row.lesson_revision_id);}
   if(doc.revisionIds.some(id=>!allowed.has(id)))throw new ContentError('Choose lessons from your library. One of these lessons is not saved there or is no longer available.',409);
   if(new Set(doc.revisionIds.map(id=>allowed.get(id))).size!==doc.revisionIds.length)throw new ContentError('Use each lesson only once.');
   // Newly added premium lessons need Premium; ones already in the path stay, shown locked.
-  for(const id of doc.revisionIds)if(!kept.has(id))await assertLessonOpen(client,id);
+  for(const id of doc.revisionIds)if(!kept.has(id)){const option=options.find(row=>row.id===id);if(option?.locked)throw new PremiumError(`“${option.title}” is a Premium lesson. Go Premium to add it to your path, or leave it out.`);await assertLessonOpen(client,id);}
   return allowed;
 }
 async function writeItems(client:PoolClient,revision:string,doc:PathDocument,lessons:Map<string,string>){

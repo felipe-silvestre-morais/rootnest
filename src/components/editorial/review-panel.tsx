@@ -43,7 +43,7 @@ export function DecisionPanel({revision,sources,canReview,isAdmin}:{revision:Rev
       {revision.is_author&&<p className="field-help">You wrote this lesson. Approving it is recorded as a self-review.</p>}
     </form>}
     {revision.status==='draft'&&<><h2 id="decision-title">Not submitted yet</h2><p className="studio-help">The author submits this draft from Lesson Studio. Sources added now stay with it.</p><Messages error={error} done={done}/></>}
-    {revision.status==='rejected'&&<><h2 id="decision-title">Rejected</h2><p className="studio-help">This lesson stays as history. Duplicate it as a new lesson in the Lesson Studio to rework it.</p><Messages error={error} done={done}/></>}
+    {revision.status==='rejected'&&<><h2 id="decision-title">Rejected</h2><p className="studio-help">This lesson stays as history. Make a new lesson in the Lesson Studio to rework it.</p><Messages error={error} done={done}/></>}
     {revision.status==='approved'&&canReview&&<><h2 id="decision-title">{revision.visibility==='public'?'Published':'Approved, not published'}</h2>
       <p className="studio-help">{revision.visibility==='public'?'Anyone can preview and download this lesson.':'Only reviewers can see it until it is published.'}</p>
       {revision.visibility==='public'&&<div className="form-field"><label htmlFor="unpublish-reason">Reason to unpublish</label><input id="unpublish-reason" value={reason} maxLength={2000} onChange={event=>setReason(event.target.value)}/></div>}

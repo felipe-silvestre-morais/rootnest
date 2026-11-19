@@ -6,15 +6,15 @@ import { dayKey } from "@/features/plans/calendar";
 import { getPool } from "@/server/db/client";
 import { ContinueCard } from "@/components/plans/continue-card";
 import { explorePaths, landingLesson, landingPath } from "@/server/catalogue/explore-cache";
-import { lessonPath } from "@/features/catalogue/filters";
+import { landingShowcase } from "@/server/catalogue/showcase";
 import { landingLessonId, landingPathId } from "@/config/landing";
 
 // The real lesson in the landing photos and a real learning path; any path Explore would show stands in if that one is gone.
-async function Landing() {
+async function Landing({ actor }: { actor: string | null }) {
   // Every visitor sees the same landing content, so it is shared for a few seconds (server/catalogue/explore-cache).
   const pool = getPool(), [found, chosenPath] = await Promise.all([landingLesson(pool, landingLessonId), landingPath(pool, landingPathId)]);
-  const path = chosenPath ?? (await explorePaths(pool, {}, null))[0] ?? null, l = found?.lesson;
-  const lesson = l ? { revisionId: l.id, href: lessonPath(l.title, l.lesson_id), title: l.title, description: l.description, subject: l.subject, ageMin: l.age_min, ageMax: l.age_max, minutes: l.minutes, pages: found.pages.length, guidance: l.parent_guidance ?? "", answers: l.answers ?? [] } : null;
+  // A Premium lesson's answers and later pages stay with Premium viewers (server/catalogue/showcase).
+  const path = chosenPath ?? (await explorePaths(pool, {}, null))[0] ?? null, lesson = await landingShowcase(pool, actor, found ?? null);
   return <LandingPage lesson={lesson} path={path} />;
 }
 
@@ -23,9 +23,9 @@ export const metadata = { title: "Learning starts together", description: "Turn 
 // Visitors meet Entrello; parents with an active plan pick up where they left off.
 export default async function HomePage() {
   const parent = await currentParent();
-  if (!parent) return <Landing />;
+  if (!parent) return <Landing actor={null} />;
   const { entries } = await myPlan(getPool(), parent.id);
-  if (!entries.length) return <Landing />;
+  if (!entries.length) return <Landing actor={parent.id} />;
   return <div className="container continue-page">
     <header className="library-heading"><h1>Continue learning</h1><p>Pick up where you left off, at your own pace. Marking a lesson done records that you did it together. It isn&apos;t a test.</p></header>
     <div className="continue-grid"><ContinueCard entries={entries} serverToday={dayKey()} /></div>

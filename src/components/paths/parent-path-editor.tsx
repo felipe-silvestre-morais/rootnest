@@ -10,6 +10,8 @@ import {Button} from '../ui/button';
 import {AddToPlan} from '../plans/add-to-plan';
 import {pathHref} from './path-card';
 import {confirmAction} from '@/components/ui/confirm';
+import {GoPremium} from '@/components/premium/go-premium';
+import {PremiumBadge} from '@/components/premium/premium-badge';
 
 type Options={subjects:{id:string;name:string}[];lessons:LessonOption[]};
 type Info={title:string;subject:string;subjectId:string;ageMin:number|null;ageMax:number|null;minutes:number;state:ParentStep['state']};
@@ -77,8 +79,9 @@ export function ParentPathEditor({path,options,actorId,notice=''}:{path:ParentPa
           <div className="builder-shelf" role="region" aria-labelledby="shelf-title"><h3 id="shelf-title">Your saved {subjectName} lessons</h3>
             {inSubject.length>6&&<div className="form-field"><label htmlFor="my-path-find">Search your saved lessons</label><input id="my-path-find" type="search" value={query} onChange={e=>setQuery(e.target.value)}/></div>}
             {inSubject.length>0&&<label className="checkbox-field"><input type="checkbox" checked={fitOnly} onChange={e=>setFitOnly(e.target.checked)}/><span>Only lessons for ages {doc.ageMin}–{doc.ageMax}</span></label>}
-            {shelf.length?<ul className="shelf-list">{shelf.map(lesson=>{const added=chosenLessons.has(lesson.lessonId);return <li key={lesson.id} className={added?'is-added':undefined}><div><strong>{lesson.title}</strong><p>Ages {lesson.ageMin}–{lesson.ageMax} · {lesson.minutes} min{lesson.state==='retired'?' · Retired from Explore':''}</p></div>
-              <button type="button" className="button button-secondary shelf-add" disabled={added||doc.revisionIds.length>=30} onClick={()=>add(lesson)}>{added?<><Check size={16} aria-hidden="true"/>Added</>:<><Plus size={16} aria-hidden="true"/>Add</>}<span className="sr-only"> “{lesson.title}”</span></button></li>;})}</ul>
+            {shelf.length?<ul className="shelf-list">{shelf.map(lesson=>{const added=chosenLessons.has(lesson.lessonId);return <li key={lesson.id} className={added?'is-added':undefined}><div><strong>{lesson.title}</strong>{lesson.premium&&<PremiumBadge className="shelf-premium"/>}<p>Ages {lesson.ageMin}–{lesson.ageMax} · {lesson.minutes} min{lesson.state==='retired'?' · Retired from Explore':''}</p></div>
+              {/* A saved Premium lesson can't join a path without Premium; one already in the path stays. */}
+              {lesson.locked&&!added?<GoPremium where="my-path" signedIn compact/>:<button type="button" className="button button-secondary shelf-add" disabled={added||doc.revisionIds.length>=30} onClick={()=>add(lesson)}>{added?<><Check size={16} aria-hidden="true"/>Added</>:<><Plus size={16} aria-hidden="true"/>Add</>}<span className="sr-only"> “{lesson.title}”</span></button>}</li>;})}</ul>
             :<div className="shelf-empty"><p>{inSubject.length?'No saved lessons match. Try another word or include other ages.':`You haven’t saved any ${subjectName} lessons yet.`}</p>
               {!inSubject.length&&<Link className="button button-secondary" href={`/explore?subject=${doc.subjectId}`}>Find {subjectName} lessons to save</Link>}
               {!inSubject.length&&others.length>0&&<p className="field-help">You have saved lessons in {others.map(subject=>`${subject.name} (${subject.count})`).join(', ')}. Choose that subject in step 1 to use them.</p>}</div>}

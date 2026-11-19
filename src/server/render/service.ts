@@ -49,28 +49,28 @@ export function renderFilename(title:string,kind:RenderKind){
   return kind==='pdf'?`${slug}-entrello.pdf`:kind==='guide'?`${slug}-parent-guide-entrello.pdf`:`${slug}-${kind}-entrello.${kind.startsWith('page')?'png':'webp'}`;
 }
 
-// Premium lessons: everyone may see the card and page 1 on screen (view); the rest needs Premium.
-const teaser=(kind:RenderKind,view:boolean)=>kind==='card-1'||kind==='preview-1'||view&&kind==='page-1';
+// Premium lessons: everyone may see the card and the on-screen preview of page 1; full-size pages, the PDF and
+// the guide need Premium (a full-size page 1 would print as well as the download).
+const teaser=(kind:RenderKind)=>kind==='card-1'||kind==='preview-1';
 // Sheet images: a published free lesson's file is kept for a few minutes, then checked again cheaply by its
 // fingerprint; a draft is checked every time. A premium lesson's file is never kept, so no cache hands it on.
 export function previewCache(render:{fingerprint:string;published:boolean;premium:boolean}){
   return {'Cache-Control':render.premium?'private, no-store':render.published?'private, max-age=300':'private, no-cache',ETag:`"${render.fingerprint}"`};
 }
 // Serve the stored render when its fingerprint still matches; otherwise render, store and record it.
-// view is the on-screen page viewer, not a download.
-export async function renderLesson(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,view=false){
-  const render=await renderLessonFile(pool,store,actor,id,kind,limitKey,null,view);return {...render,bytes:render.bytes!};
+export async function renderLesson(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string){
+  const render=await renderLessonFile(pool,store,actor,id,kind,limitKey,null);return {...render,bytes:render.bytes!};
 }
 // The fingerprint names the exact file, so a browser that already has it (If-None-Match) gets no bytes back.
-export async function renderLessonFile(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null,view=false){
+export async function renderLessonFile(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null){
   const started=performance.now();let cache='miss';
-  try{const result=await renderLessonFileInner(pool,store,actor,id,kind,limitKey,cached,view,value=>{cache=value;});
+  try{const result=await renderLessonFileInner(pool,store,actor,id,kind,limitKey,cached,value=>{cache=value;});
     renderTime.record((performance.now()-started)/1000,{kind:family(kind),cache,outcome:'ok'});return result;}
   catch(error){renderTime.record((performance.now()-started)/1000,{kind:family(kind),cache,outcome:'error'});throw error;}
 }
-async function renderLessonFileInner(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null,view:boolean,note:(cache:'browser'|'stored'|'miss')=>void){
+async function renderLessonFileInner(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null,note:(cache:'browser'|'stored'|'miss')=>void){
   const revision=await loadRevision(pool,actor,id),site=readSiteAddress();
-  if(!revision.open&&!teaser(kind,view))throw new PremiumError(premiumMessages.lesson);
+  if(!revision.open&&!teaser(kind))throw new PremiumError(premiumMessages.lesson);
   const pageNumber=kind.includes('-')?Number(kind.split('-')[1]):0;
   if(pageNumber&&!revision.pages.some(page=>page.number===pageNumber)) throw new ContentError('This page is not part of the lesson.',404);
   const source=pageNumber?revision.pages.filter(page=>page.number===pageNumber):revision.pages;

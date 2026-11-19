@@ -8,7 +8,7 @@ import {ingestImage,cleanupMedia} from '@/server/media/service';
 import {previewCache,renderLesson,renderLessonFile} from '@/server/render/service';
 import {readAloudAudio} from '@/server/voice/service';
 import {addToPlan} from '@/server/plans/service';
-import {createParentPath,myPath,saveParentPath} from '@/server/paths/parent';
+import {createParentPath,lessonOptions,myPath,saveParentPath} from '@/server/paths/parent';
 import {saveResource} from '@/server/library/service';
 import {createPath,decidePath} from '@/server/paths/service';
 import {subscribe} from '@/server/subscriptions/service';
@@ -18,6 +18,7 @@ import {createLesson,duplicateLesson,getLesson,saveLesson} from '@/server/author
 import {getAdminPath,publicPath,savePath} from '@/server/paths/service';
 import {currentLessonCards,publishedLesson,readableLesson} from '@/server/catalogue/service';
 import {lessonForViewer,pathForViewer} from '@/server/access/viewer';
+import {landingShowcase} from '@/server/catalogue/showcase';
 if(!process.env.TEST_DATABASE_URL||!new URL(process.env.TEST_DATABASE_URL).pathname.endsWith('_test'))throw new Error('Isolated test database required');
 const pool=createPool({...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL}),owner=createPool({...process.env,DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL});
 const store=createObjectStore({...process.env,S3_BUCKET:'entrello-test'}),run=randomUUID();
@@ -65,11 +66,14 @@ describe('premium access on the server',()=>{
   it('free parent cannot download, print or view page 2 of a premium lesson',async()=>{
     for(const kind of ['pdf','guide','page-1','page-2'] as const)await expect(renderLesson(pool,store,alice,premium.revisionId,kind,key(alice))).rejects.toMatchObject({status:403});
     await expect(renderLessonFile(pool,store,null,premium.revisionId,'preview-2',key('anon'),null)).rejects.toMatchObject({status:403});
-    await expect(renderLesson(pool,store,alice,premium.revisionId,'page-2',key(alice),true)).rejects.toMatchObject({status:403});
+    await expect(renderLesson(pool,store,alice,premium.revisionId,'page-2',key(alice))).rejects.toMatchObject({status:403});
   });
   it('free parent can see page 1 preview and card of a premium lesson',async()=>{
     for(const kind of ['preview-1','card-1'] as const)expect((await renderLessonFile(pool,store,alice,premium.revisionId,kind,key(alice),null)).bytes?.length).toBeGreaterThan(0);
-    expect((await renderLesson(pool,store,null,premium.revisionId,'page-1',key('anon'),true)).bytes.length).toBeGreaterThan(0);
+  });
+  it('the full-size page 1 image stays locked, even for the on-screen viewer',async()=>{
+    for(const actor of [null,alice])await expect(renderLesson(pool,store,actor,premium.revisionId,'page-1',key(actor??'anon'))).rejects.toMatchObject({status:403});
+    expect((await renderLesson(pool,store,bob,premium.revisionId,'page-1',key(bob))).bytes.length).toBeGreaterThan(0);
   });
   it('premium parent can download a premium lesson',async()=>{
     expect((await renderLesson(pool,store,bob,premium.revisionId,'pdf',key(bob))).mimeType).toBe('application/pdf');
@@ -116,6 +120,12 @@ describe('premium access on the server',()=>{
     const made=await createParentPath(pool,alice,pathDoc([free.revisionId],'Mine'));
     const loaded=(await myPath(pool,alice,made.pathId))!;
     await expect(saveParentPath(pool,alice,made.pathId,pathDoc([free.revisionId,premium.revisionId],'Mine'),loaded.editVersion)).rejects.toMatchObject({status:403});
+  });
+  it('the path editor marks saved Premium lessons locked, and the refusal names the lesson',async()=>{
+    await saveResource(pool,alice,'lesson',premium.revisionId);await saveResource(pool,bob,'lesson',premium.revisionId);
+    const option=async(actor:string)=>(await lessonOptions(pool,actor)).lessons.find(lesson=>lesson.id===premium.revisionId);
+    expect(await option(alice)).toMatchObject({premium:true,locked:true});expect(await option(bob)).toMatchObject({premium:true,locked:false});
+    await expect(createParentPath(pool,alice,pathDoc([premium.revisionId],'Named'))).rejects.toThrow('“Premium shapes” is a Premium lesson.');
   });
   it('free parent can re-save a path that already holds a premium lesson',async()=>{
     await saveResource(pool,alice,'lesson',later.revisionId);
@@ -165,6 +175,14 @@ describe('admins choose free or premium',()=>{
     const revisionId=(await owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max,objectives,parent_guidance) VALUES($1,1,'My own',3,5,'[]','') RETURNING id",[lessonId])).rows[0].id;
     await expect(duplicateLesson(pool,alice,revisionId)).rejects.toMatchObject({status:403});
   });
+  it('a parent with a rejected lesson is told to make a new one, not to duplicate it',async()=>{
+    const lessonId=(await owner.query('INSERT INTO lesson(owner_id,primary_topic_id,contributed) VALUES($1,$2,true) RETURNING id',[alice,topic])).rows[0].id;lessonIds.push(lessonId);
+    const revisionId=(await owner.query("INSERT INTO lesson_revision(lesson_id,revision_number,title,age_min,age_max,objectives,parent_guidance) VALUES($1,1,'Turned down',3,5,'[]','') RETURNING id",[lessonId])).rows[0].id;
+    const loaded=await getLesson(pool,alice,revisionId);
+    const legacy=await owner.connect();try{await legacy.query('BEGIN');await legacy.query("SET LOCAL session_replication_role='replica'");await legacy.query("UPDATE lesson_revision SET status='rejected' WHERE id=$1",[revisionId]);await legacy.query('COMMIT');}finally{legacy.release();}
+    const attempt=saveLesson(pool,alice,revisionId,{...loaded.document,title:'Again',objectives:['Find a circle'],pages:[{assetId:await page(alice),alt:'My circle worksheet'}]},loaded.editVersion);
+    await expect(attempt).rejects.toThrow('This lesson can no longer be edited. Make a new lesson to rework it.');
+  });
   it('parent paths cannot be premium',async()=>{
     await expect(createParentPath(pool,alice,{...pathDoc([free.revisionId],'Mine premium'),premium:true})).rejects.toThrow(/Paths made by parents are always free/);
   });
@@ -187,6 +205,14 @@ describe('premium in what parents see',()=>{
 });
 
 describe('what each viewer is sent',()=>{
+  it('the homepage showcase of a premium lesson has no answers and only page 1 for free viewers',async()=>{
+    const data=(await publishedLesson(pool,premium.lessonId))!;
+    for(const actor of [null,alice]){const shown=(await landingShowcase(pool,actor,data))!;expect(shown.answers).toEqual([]);expect(shown.pages).toBe(1);}
+    const open=(await landingShowcase(pool,bob,data))!;expect(open.answers).toEqual(data.lesson.answers);expect(open.pages).toBe(2);
+    const freeData=(await publishedLesson(pool,free.lessonId))!,freeShown=(await landingShowcase(pool,null,freeData))!;
+    expect(freeShown.answers).toEqual(freeData.lesson.answers);expect(freeShown.pages).toBe(2);
+    expect(await landingShowcase(pool,null,null)).toBeNull();
+  });
   it('a free viewer gets no answers for a premium lesson, and audio is locked',async()=>{
     const data=(await publishedLesson(pool,premium.lessonId))!;expect(data.lesson.answers.length).toBeGreaterThan(0);
     const locked=await lessonForViewer(pool,alice,data);

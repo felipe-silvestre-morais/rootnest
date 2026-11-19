@@ -1388,3 +1388,4 @@ h3 > .premium-badge, h2 > .premium-badge, h3 .premium-badge { margin-left: 6px; 
 .plan-status { color: #1f6b3a; font-weight: 650; }
 .header-premium { margin-left: 6px; }
 @media (max-width: 900px) { .pricing-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; } .plan-blurb { min-height: 0; } }
+.shelf-premium { margin-left: 6px; }
