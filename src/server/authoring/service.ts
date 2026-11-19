@@ -92,9 +92,9 @@ export async function readLesson(client:PoolClient,id:string){
   const legacyPages:LegacyPage[]=records.filter(page=>!page.asset_id).map(page=>({pageNumber:page.page_number,orientation:page.orientation,content:page.content}));
   const legacyAssetIds:string[]=legacyPages.length?(await client.query(`SELECT DISTINCT a.asset_id FROM revision_asset a JOIN lesson_page p ON p.revision_id=a.revision_id CROSS JOIN LATERAL jsonb_array_elements(p.content->'blocks') b WHERE p.revision_id=$1 AND p.asset_id IS NULL AND b->>'type'='illustration' AND b->>'assetId'=a.asset_id::text`,[id])).rows.map(row=>row.asset_id):[];
   const document:LessonDocument={title:row.title,description:row.description,topicId:row.primary_topic_id,ageMin:row.age_min,ageMax:row.age_max,difficulty:row.difficulty,minutes:row.minutes,activityType:row.activity_type,objectives:row.objectives,prerequisites:row.prerequisites,parentGuidance:row.parent_guidance,answers:row.answers,tags:row.tags,pages};
-  const narration=(await client.query('SELECT script,audio_key IS NOT NULL AS has_audio,audio_script IS NOT DISTINCT FROM script AS fresh,audio_created_at FROM lesson_narration WHERE revision_id=$1',[id])).rows[0];
+  const narration=(await client.query('SELECT script,audio_key IS NOT NULL AS has_audio,audio_script IS NOT DISTINCT FROM script AS fresh,audio_created_at,audio_mismatch FROM lesson_narration WHERE revision_id=$1',[id])).rows[0];
   if(row.origin==='ai')document.narration=narration?.script??'';
-  const audio=narration?.has_audio?{fresh:narration.fresh as boolean,createdAt:narration.audio_created_at as string}:null;
+  const audio=narration?.has_audio?{fresh:narration.fresh as boolean,createdAt:narration.audio_created_at as string,mismatch:!!narration.audio_mismatch}:null;
   const decision=await latestDecision(client,id);
   // An approved lesson is changed in place, by administrators only; reviewers see who changed it.
   const live=!!row.approved_at&&(await client.query('SELECT app_is_admin() AS admin')).rows[0].admin as boolean;

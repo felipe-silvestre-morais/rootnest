@@ -29,7 +29,7 @@ export const promptGroups:{title:string;entries:PromptEntry[]}[]=[
   {title:'Lesson details',entries:[
     {kind:'details',title:'Lesson details prompt',fields:detailsFields,help:'Sent with the finished pages to write the title, summary, goals, guidance, answers and read-aloud script. Also used by Refresh details with AI.',sent:details},
     {kind:'writing',title:'Writing rules',fields:{},help:'How the lesson details read, whatever the details prompt says. Used for new lessons, lessons from uploaded pages and refreshed details.',sent:details},
-    {kind:'narration',title:'Read-aloud rules',fields:{},help:'How the read-aloud script is written for ElevenLabs. Used wherever lesson details are written.',sent:details},
+    {kind:'narration',title:'Read-aloud rules',fields:{},help:'How the read-aloud script is written to be spoken aloud by the OpenAI voice. Used wherever lesson details are written.',sent:details},
     {kind:'upload',title:'Lesson from uploaded pages',fields:uploadFields,help:'Sent with pages an admin uploads: the AI writes every detail and chooses the subject, topic, ages, difficulty and type.',sent:upload}]},
   {title:'Learning paths',entries:[
     {kind:'path',title:'Learning path prompt',fields:pathFields,help:"Merged with what the creator enters to plan a learning path's lessons.",sent:path},

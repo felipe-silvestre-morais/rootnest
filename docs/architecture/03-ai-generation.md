@@ -17,7 +17,7 @@ Every request has a `kind`. All kinds share the same queue, budget, safety check
 | `path` | Path workshop → Create with AI | input moderation → path outline (+ moderation) → cover image (+ moderation) | A private draft path with **planned lessons** and a cover |
 | `path_cover` | Path editor → New cover | (moderation of the brief) → cover image (+ moderation) | A new cover, applied straight away |
 
-Read-aloud audio is separate. It isn't queued: an admin's click in Lesson Studio sends the lesson's narration script to ElevenLabs from the web app (`src/server/voice/`).
+Read-aloud audio is separate. It isn't queued: an admin's click in Lesson Studio sends the lesson's narration script to OpenAI's Realtime model `gpt-realtime-2.1-mini` from the web app (`src/server/voice/`), in the voice chosen on the AI pilot's Models tab (cedar by default). Bracketed audio tags in older scripts are removed and `[pause]` becomes an ellipsis; the transcript is compared with the script and a reading that strays is flagged in the studio. Its cost is checked against, and counts toward, the monthly AI budget.
 
 ## 3.2 End to end
 
