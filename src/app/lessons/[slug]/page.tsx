@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function LessonPage({ params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug, found = await load(slug);
   if (!found?.data) notFound();
-  const viewer = (await currentParent())?.id ?? null, { lesson, pages, counts, access } = await lessonForViewer(getPool(), viewer, found.data);
+  const parent = await currentParent(), viewer = parent?.id ?? null, { lesson, pages, counts, access } = await lessonForViewer(getPool(), viewer, found.data);
   // Titles can change between revisions; old addresses keep working.
   if (found.parsed.titleSlug !== slugify(lesson.title)) permanentRedirect(lessonPath(lesson.title, lesson.lesson_id));
   const [community, paths, related] = await Promise.all([communityFor(getPool(), null, "lesson", lesson.lesson_id), pathsWithLesson(getPool(), lesson.lesson_id), relatedLessons(getPool(), lesson)]), request = await headers(), origin = siteOrigin();
@@ -42,6 +42,6 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
       typicalAgeRange: `${lesson.age_min}-${lesson.age_max}`, timeRequired: isoMinutes(lesson.minutes), about: lesson.topic, teaches: lesson.objectives, datePublished: lesson.first_published,
       publisher: { "@type": "Organization", name: "Entrello" },
       ...(community.summary.total && community.summary.average != null ? { aggregateRating: { "@type": "AggregateRating", ratingValue: community.summary.average, ratingCount: community.summary.total, bestRating: 5, worstRating: 1 } } : {}) }} />
-    <LessonDetail lesson={lesson} pages={pages} counts={counts} community={community} paths={paths} related={related} access={access} />
+    <LessonDetail lesson={lesson} pages={pages} counts={counts} community={community} paths={paths} related={related} access={access} admin={parent?.role === "admin"} />
   </>;
 }

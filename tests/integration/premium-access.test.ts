@@ -5,7 +5,7 @@ import {createPool} from '@/server/db/connection';
 import {withContentActor} from '@/server/db/content-context';
 import {createObjectStore} from '@/server/media/store';
 import {ingestImage,cleanupMedia} from '@/server/media/service';
-import {previewCache,renderLesson,renderLessonFile} from '@/server/render/service';
+import {lessonOriginal,previewCache,renderLesson,renderLessonFile} from '@/server/render/service';
 import {readAloudAudio} from '@/server/voice/service';
 import {addToPlan} from '@/server/plans/service';
 import {createParentPath,lessonOptions,myPath,saveParentPath} from '@/server/paths/parent';
@@ -101,6 +101,13 @@ describe('premium access on the server',()=>{
     expect((await width(alice,premium.revisionId)).fingerprint).toBe(free_.fingerprint);
     const kinds=(await owner.query("SELECT kind FROM lesson_render WHERE revision_id=$1 AND kind IN ('preview-1','locked-1') ORDER BY kind",[premium.revisionId])).rows.map(row=>row.kind);
     expect(kinds).toEqual(['locked-1','preview-1']);
+  });
+  it('admins download a page exactly as stored, with no footer; nobody else can',async()=>{
+    const key_=(await owner.query('SELECT m.original_key FROM lesson_page p JOIN media_asset m ON m.id=p.asset_id WHERE p.revision_id=$1 AND p.page_number=1',[premium.revisionId])).rows[0].original_key;
+    const file=await lessonOriginal(pool,store,admin,premium.revisionId,1);
+    expect(Buffer.compare(file.bytes,await store.get(key_))).toBe(0);expect(file.mimeType).toBe('image/webp');expect(file.filename).toMatch(/-page-1-original\.webp$/);
+    for(const actor of [bob,alice,null])await expect(lessonOriginal(pool,store,actor,premium.revisionId,1)).rejects.toMatchObject({status:403});
+    await expect(lessonOriginal(pool,store,admin,premium.revisionId,3)).rejects.toMatchObject({status:404});
   });
   it('premium previews are not publicly cacheable',async()=>{
     const render=await renderLessonFile(pool,store,null,premium.revisionId,'preview-1',key('anon'),null);

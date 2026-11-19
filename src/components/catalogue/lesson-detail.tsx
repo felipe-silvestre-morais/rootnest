@@ -24,7 +24,7 @@ import {PremiumBadge} from '@/components/premium/premium-badge';
 import type {LessonAccess} from '@/server/access/viewer';
 type PublishedLesson=NonNullable<Awaited<ReturnType<typeof publishedLesson>>>;
 // access: what this viewer may use. A locked lesson arrives without its answers (lessonForViewer).
-export function LessonDetail({lesson,pages,counts,community,paths,related,access}:{lesson:PublishedLesson['lesson'];pages:PublishedLesson['pages'];counts:PublishedLesson['counts'];community:Community;paths:PathView[];related:CatalogueLesson[];access:LessonAccess}){
+export function LessonDetail({lesson,pages,counts,community,paths,related,access,admin=false}:{admin?:boolean;lesson:PublishedLesson['lesson'];pages:PublishedLesson['pages'];counts:PublishedLesson['counts'];community:Community;paths:PathView[];related:CatalogueLesson[];access:LessonAccess}){
   const {locked,audioLocked,signedIn}=access;
   const base = `/api/lessons/${lesson.id}/download`, list = (items: string[]) => <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
   const answers = (items: string[]) => <ul className="answer-list">{items.map((item, index) => { const { question, answer } = splitAnswer(item); return <li key={index}>{question && <strong>{question}</strong>}{question && answer ? " " : ""}{answer}</li>; })}</ul>;
@@ -44,7 +44,9 @@ export function LessonDetail({lesson,pages,counts,community,paths,related,access
           <div className="download-primary"><a className="button button-primary" href={`${base}?format=pdf&intent=print`} target="_blank" rel="noopener"><Printer size={17} aria-hidden="true" />Print lesson</a><DownloadButton href={`${base}?format=pdf`} label="Download PDF" filename={renderFilename(lesson.title, "pdf")} /></div>
           <div className="download-secondary"><DownloadButton href={`${base}?format=guide`} label="Parent guide and answers (PDF)" filename={renderFilename(lesson.title, "guide")} />
             {pages.map(page => <DownloadButton key={page.page_number} href={`${base}?format=page&page=${page.page_number}`} label={`Page ${page.page_number} as an image`} filename={renderFilename(lesson.title, `page-${page.page_number}` as "page-1")} />)}</div>
-          <p className="field-help">The child&apos;s pages and the parent guide are separate, so answers stay with you.</p></section>}
+          <p className="field-help">The child&apos;s pages and the parent guide are separate, so answers stay with you.</p>
+          {admin && <div className="download-secondary admin-originals"><p className="field-help">Admins only: each page exactly as stored, without the Entrello footer.</p>
+            {pages.map(page => <DownloadButton key={page.page_number} href={`/api/lessons/${lesson.id}/original?page=${page.page_number}`} label={`Page ${page.page_number} original (no footer)`} filename={renderFilename(lesson.title, "page-1").replace(/-page-1-entrello\.png$/, `-page-${page.page_number}-original.webp`)} />)}</div>}</section>}
         {lesson.objectives.length > 0 && <section className="guidance-block"><h2><Lightbulb size={20} aria-hidden="true" /> What you&apos;ll explore</h2>{list(lesson.objectives)}</section>}
         {lesson.prerequisites.length > 0 && <section className="guidance-block"><h2><Backpack size={20} aria-hidden="true" /> What to know first</h2>{list(lesson.prerequisites)}</section>}
         {lesson.parent_guidance.trim() && <section className="guidance-block"><h2><MessagesSquare size={20} aria-hidden="true" /> How to teach it</h2><p className="guidance-text">{lesson.parent_guidance}</p></section>}

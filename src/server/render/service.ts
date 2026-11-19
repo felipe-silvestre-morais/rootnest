@@ -106,6 +106,18 @@ async function renderLessonFileInner(pool:Pool,store:ObjectStore,actor:string|nu
   return {...result,bytes};
 }
 
+// Admins only: a saved page exactly as it is stored, with no Entrello footer, for reuse outside a printed sheet.
+export async function lessonOriginal(pool:Pool,store:ObjectStore,actor:string|null,id:string,page:number){
+  const found=await withContentActor(pool,actor,async client=>{
+    if(!(await client.query('SELECT app_is_admin() AS allowed')).rows[0].allowed)throw new ContentError('Administrator access is required.',403);
+    return (await client.query(`SELECT r.title,m.original_key FROM lesson_revision r JOIN lesson_page p ON p.revision_id=r.id JOIN media_asset m ON m.id=p.asset_id AND m.state='ready'
+      WHERE r.id=$1 AND p.page_number=$2`,[id,page])).rows[0] as {title:string;original_key:string}|undefined;
+  });
+  if(!found)throw new ContentError('This page is not part of the lesson.',404);
+  const slug=renderFilename(found.title,'pdf').replace(/-entrello\.pdf$/,'');
+  return {bytes:await store.get(found.original_key),mimeType:'image/webp',filename:`${slug}-page-${page}-original.webp`};
+}
+
 // Lesson Studio previews unsaved page choices; only people who may open the original file can render it.
 async function assetPage(pool:Pool,store:ObjectStore,actor:string,assetId:string):Promise<SourcePage>{
   const asset=await getAuthorisedAsset(pool,actor,assetId,'original');
