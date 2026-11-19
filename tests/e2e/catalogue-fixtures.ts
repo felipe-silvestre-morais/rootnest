@@ -11,7 +11,8 @@ import {emptyLesson,type LessonDocument} from '../../src/features/authoring/docu
 import {approveForTest} from '../integration/editorial-helpers';
 import {setPublished} from '../../src/server/editorial/service';
 
-export type FixtureLesson={title:string;subject:'maths'|'geography'|'science';ageMin:number;ageMax:number}&Partial<LessonDocument>;
+// pageCount: how many A4 pages the lesson has (one by default), all showing the same picture.
+export type FixtureLesson={title:string;subject:'maths'|'geography'|'science';ageMin:number;ageMax:number;pageCount?:number}&Partial<LessonDocument>;
 // Publishes lessons through the enforced editorial path in the local development services, then removes them completely.
 export async function publishCatalogueFixtures(lessons:FixtureLesson[]){
   const env={...parseEnv(await readFile('.env.local','utf8')),...process.env};
@@ -26,8 +27,8 @@ export async function publishCatalogueFixtures(lessons:FixtureLesson[]){
     const name=lesson.subject[0].toUpperCase()+lesson.subject.slice(1);
     await owner.query('INSERT INTO subject(id,name,icon) VALUES($1,$2,$1) ON CONFLICT DO NOTHING',[lesson.subject,name]);
     const topic=(await owner.query("INSERT INTO topic(subject_id,slug,title) VALUES($1,'first-discoveries','First discoveries') ON CONFLICT(subject_id,slug) DO UPDATE SET title=topic.title RETURNING id",[lesson.subject])).rows[0].id;
-    const {subject:_subject,...fields}=lesson;void _subject;
-    const doc:LessonDocument={...emptyLesson(topic),objectives:['Explore the idea together'],parentGuidance:'Read the page together and talk about what you notice.',answers:['Answers will vary.'],pages:[{assetId:asset,alt:'A lesson page with a large blue square'}],...fields,topicId:topic};
+    const {subject:_subject,pageCount=1,...fields}=lesson;void _subject;
+    const doc:LessonDocument={...emptyLesson(topic),objectives:['Explore the idea together'],parentGuidance:'Read the page together and talk about what you notice.',answers:['Answers will vary.'],pages:Array.from({length:pageCount},()=>({assetId:asset,alt:'A lesson page with a large blue square'})),...fields,topicId:topic};
     const created=await createLesson(pool,admin,doc);
     await withContentActor(pool,admin,client=>approveForTest(client,created.revisionId));
     published.push({...created,title:lesson.title});

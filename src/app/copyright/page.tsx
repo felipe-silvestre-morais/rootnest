@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function CopyrightPage() {
   return <article className="container prose-page legal-page"><span className="section-kicker">Copyright and use</span><h1>Made for your family, owned by Entrello</h1>
-    <p className="lead">Entrello lessons are for parents to use at home with their own children, and for teachers to use with their own class, free of charge. They are not for commercial use. Everything on Entrello belongs to Entrello unless a parent made it. Please read these terms before you print or share anything.</p>
+    <p className="lead">Entrello lessons are for parents to use at home with their own children, and for teachers to use with their own class, at no extra charge. They are not for commercial use. Everything on Entrello belongs to Entrello unless a parent made it. Please read these terms before you print or share anything.</p>
     <p className="legal-notice">© {new Date().getFullYear()} Entrello. All rights reserved.</p>
 
     <section aria-labelledby="owns"><h2 id="owns">1. What belongs to Entrello</h2>
@@ -43,7 +43,7 @@ export default function CopyrightPage() {
       <p>Entrello gives you a personal, free, non-exclusive, non-transferable and revocable permission to use Entrello lessons as follows:</p>
       <ul>
         <li><strong>Parents and guardians</strong> may view, download and print lessons to teach their own children at home, including home education of their own children.</li>
-        <li><strong>Teachers</strong> may use lessons with their own class or group, free of charge, and print only as many copies as the pupils in that group need.</li>
+        <li><strong>Teachers</strong> may use lessons with their own class or group, at no extra charge, and print only as many copies as the pupils in that group need.</li>
         <li><strong>Anyone</strong> may share a link to a lesson page on Entrello.</li>
       </ul>
       <p>Every copy must keep the Entrello name, watermark and credit exactly as they appear. Permission covers only what this section names. Anything else needs Entrello’s written permission first.</p>
