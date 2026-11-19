@@ -37,9 +37,9 @@ export function AuthForm({mode,next="/account",token,notice}:{mode:Mode;next?:st
         }
         router.push(next);return;
       }
-      const origin=window.location.origin;
+      const origin=window.location.origin,verified=`${origin}/sign-in?verified=1${next!=="/account"?`&next=${encodeURIComponent(next)}`:""}`;
       const path=signup ? "sign-up/email" : mode==="forgot" ? "request-password-reset" : reset ? "reset-password" : "send-verification-email";
-      const body=signup ? {name:String(form.get("name")??"").trim(),email,password,parentConfirmed:form.get("parentConfirmed")==="on",callbackURL:`${origin}/sign-in?verified=1`} :
+      const body=signup ? {name:String(form.get("name")??"").trim(),email,password,parentConfirmed:form.get("parentConfirmed")==="on",callbackURL:verified} :
         reset ? {token,newPassword:password} : mode==="forgot" ? {email,redirectTo:`${origin}/reset-password`} : {email,callbackURL:`${origin}/sign-in?verified=1`};
       const response=await fetch(`/api/auth/${path}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       if(!response.ok) {

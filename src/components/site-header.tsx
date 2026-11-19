@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Menu, X, Compass, BookHeart, Route, CircleUserRound, ShieldCheck, Heart, Newspaper } from "lucide-react";
+import { Menu, X, Compass, BookHeart, Route, CircleUserRound, ShieldCheck, Heart, Newspaper, Crown } from "lucide-react";
 import { Brand } from "./brand";
 import { authClient } from "@/lib/auth-client";
 import { OccasionDecor } from "./occasions/occasion-decor";
@@ -21,16 +21,18 @@ export function SiteHeader() {
   const trigger = useRef<HTMLButtonElement>(null);
   // Staff see a link to the admin control centre; the role lives on the server only.
   const actor = session?.user.id;
-  const [staff, setStaff] = useState<{ actor: string; allowed: boolean } | null>(null);
+  const [staff, setStaff] = useState<{ actor: string; allowed: boolean; premium: boolean } | null>(null);
   useEffect(() => {
     if (!actor) return;
     const controller = new AbortController();
     void fetch("/api/account/role", { cache: "no-store", signal: controller.signal }).then(async response => {
-      if (response.ok) { const data = await response.json(); setStaff({ actor, allowed: data.role === "admin" || data.role === "moderator" }); }
+      if (response.ok) { const data = await response.json(); setStaff({ actor, allowed: data.role === "admin" || data.role === "moderator", premium: data.premium === true }); }
     }).catch(() => {});
     return () => controller.abort();
   }, [actor]);
   const isStaff = !!actor && staff?.actor === actor && staff.allowed;
+  // Subscribers (and staff, whose role opens everything) see a Premium marker; everyone else a Pricing link.
+  const isPremium = !!actor && staff?.actor === actor && staff.premium;
   // A small badge on Blog while the newest post is less than a week old, until this browser opens the blog.
   const [newPost, setNewPost] = useState<string | null>(null);
   const onBlog = pathname === "/blog" || pathname.startsWith("/blog/");
@@ -65,11 +67,13 @@ export function SiteHeader() {
       <nav id="main-navigation" aria-label="Main navigation" className={`main-nav ${open ? "is-open" : ""}`}>
         {(isWelcome ? welcomeDestinations : destinations).map(item => <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
           aria-current={pathname === item.href || (item.href === "/blog" && pathname.startsWith("/blog/")) ? "page" : undefined} className="nav-link">{!isWelcome && <item.icon size={18} aria-hidden="true" />}{item.label}{item.href === "/blog" && blogBadge && <span className="nav-badge"><span className="sr-only">, new post</span></span>}</Link>)}
+        {!isPremium && !isWelcome && <Link href="/pricing" onClick={() => setOpen(false)} aria-current={pathname.startsWith("/pricing") ? "page" : undefined} className="nav-link"><Crown size={18} aria-hidden="true" />Pricing</Link>}
+        {isWelcome && <Link href="/pricing" onClick={() => setOpen(false)} aria-current={pathname.startsWith("/pricing") ? "page" : undefined} className="nav-link">Pricing</Link>}
         {isStaff && <Link href="/admin" onClick={() => setOpen(false)} aria-current={pathname.startsWith("/admin") ? "page" : undefined} className="nav-link nav-admin"><ShieldCheck size={18} aria-hidden="true" />Admin</Link>}
         <Link href={isWelcome ? "/explore" : "/help"} className="mobile-help" aria-current={pathname === "/help" ? "page" : undefined} onClick={() => setOpen(false)}>{isWelcome ? "Explore lessons" : "How it works"}</Link>
         <div className="mobile-account-actions">{session ? <Link href="/account" className="button button-secondary" onClick={()=>setOpen(false)}>My account</Link> : <><Link href="/sign-in" className="button button-secondary" onClick={()=>setOpen(false)}>Sign in</Link><Link href="/sign-up" className="button button-primary" onClick={()=>setOpen(false)}>Join Entrello</Link></>}</div>
       </nav>
-      <div className="header-account">{session ? <Link href="/account" className="button button-secondary"><CircleUserRound size={18} aria-hidden="true" />My account</Link> : <><Link href="/sign-in" className="header-sign-in">Sign in</Link><Link href="/sign-up" className="button button-primary">Join Entrello</Link></>}</div>
+      <div className="header-account">{session ? <Link href="/account" className="button button-secondary"><CircleUserRound size={18} aria-hidden="true" />My account{isPremium && <span className="premium-badge premium-badge-sm header-premium"><Crown size={12} aria-hidden="true" />Premium</span>}</Link> : <><Link href="/sign-in" className="header-sign-in">Sign in</Link><Link href="/sign-up" className="button button-primary">Join Entrello</Link></>}</div>
     </div>
     <OccasionDecor slot="garland" /><OccasionDecor slot="hangers" />
   </header>;

@@ -21,7 +21,7 @@ function face(name:'body'|'brand'){
   return faces[name]??=fontkit.create(readFileSync(resolve(process.cwd(),'assets/render/fonts',file)));
 }
 export function textWidth(text:string,name:'body'|'brand',size:number){const font=face(name);return font.layout(text).advanceWidth*size/font.unitsPerEm;}
-function text(value:string,name:'body'|'brand',size:number,x:number,baseline:number,fill:string):Shape{
+export function text(value:string,name:'body'|'brand',size:number,x:number,baseline:number,fill:string):Shape{
   const font=face(name),scale=size/font.unitsPerEm,run=font.layout(value),parts:string[]=[];let pen=0;
   run.glyphs.forEach((glyph,index)=>{
     const position=run.positions[index];

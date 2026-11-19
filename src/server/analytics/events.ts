@@ -28,8 +28,13 @@ export const productEvents = {
   plan_add: { kind },
   plan_remove: {},
   lesson_done: {},
+  // Premium (payment mocked until billing arrives)
+  pricing_view: {},
+  subscribe: { interval: ["month", "year"] },
+  cancel: {},
+  premium_prompt: { where: ["lesson", "audio", "path", "plan", "my-path"] },
   // Making and sharing
-  path_create: { from: ["new", "adapt"] },
+  path_create: { from: ["new"] },
   path_share: {},
   my_lesson_create: {},
   my_lesson_submit: {},

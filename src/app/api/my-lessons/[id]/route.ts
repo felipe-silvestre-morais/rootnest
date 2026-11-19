@@ -1,7 +1,7 @@
 import {memberRequest,apiError,documentBody,validId} from '@/server/authoring/http';
 import {consumeLimit} from '@/server/auth/rate-limit';
 import {getPool} from '@/server/db/client';
-import {duplicateLesson,getLesson,saveLesson} from '@/server/authoring/service';
+import {getLesson,saveLesson} from '@/server/authoring/service';
 import {deleteContribution,submitContribution} from '@/server/contributions/service';
 import {ContentError} from '@/features/authoring/document';
 import {track} from '@/server/analytics/track';
@@ -13,7 +13,6 @@ export async function GET(request:Request,{params}:Context){try{const parent=awa
 export async function PUT(request:Request,{params}:Context){try{const parent=await memberRequest(request,true),body=await documentBody(request);await limited(parent.id);return Response.json(await saveLesson(getPool(),parent.id,validId((await params).id),body.document,body.editVersion),{headers});}catch(error){return apiError(error);}}
 export async function POST(request:Request,{params}:Context){try{
   const parent=await memberRequest(request,true),body=await documentBody(request),id=validId((await params).id);await limited(parent.id);
-  if(body.action==='duplicate')return Response.json(await duplicateLesson(getPool(),parent.id,id),{status:201,headers});
   if(body.action==='submit'){await submitContribution(getPool(),parent.id,id,body);track(getPool(),'my_lesson_submit',{headers:request.headers,actor:parent.id});return Response.json({submitted:true},{headers});}
   throw new ContentError('Choose what to do with this lesson.');
 }catch(error){return apiError(error);}}

@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Watermarked previews are served by the authorised render route. */
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { PremiumBadge } from "@/components/premium/premium-badge";
 import { ArrowUpRight, Clock3, Files, Flame, Shapes, Sparkles, Star, Users } from "lucide-react";
 import type { CardTag } from "@/features/catalogue/explore-order";
 import { isFavourite } from "@/features/community/reviews";
@@ -11,7 +12,7 @@ import { SubjectArt, artFor } from "./discovery-choices";
 import { BrandMark } from "./brand";
 import {RatingBadge} from './community/stars';
 
-export type CardLesson = Pick<CatalogueLesson, "lessonId" | "revisionId" | "title" | "description" | "ageMin" | "ageMax" | "minutes" | "activityType" | "subject" | "pages"> & Partial<Pick<CatalogueLesson, "ratingAverage" | "ratings" | "subjectIcon" | "contributed" | "tag">>;
+export type CardLesson = Pick<CatalogueLesson, "lessonId" | "revisionId" | "title" | "description" | "ageMin" | "ageMax" | "minutes" | "activityType" | "subject" | "pages"> & Partial<Pick<CatalogueLesson, "ratingAverage" | "ratings" | "subjectIcon" | "contributed" | "tag" | "premium">>;
 // Every card says who made it: a Entrello badge and colours, or the community ones. Favourites glow.
 export function CardRibbons({ community, communityLabel = "Made by a parent" }: { community: boolean; communityLabel?: string }) {
   return <span className="card-ribbons">{community ? <span className="card-ribbon is-community"><Users size={13} aria-hidden="true" />{communityLabel}</span> : <span className="card-ribbon is-entrello"><BrandMark size={19} />Made by Entrello</span>}</span>;
@@ -37,7 +38,7 @@ export function LessonCard({ lesson, preview = true, href, ribbon, children }: {
       <CardRibbons community={!!lesson.contributed} communityLabel={ribbon} />
       {preview ? <img src={`/api/lessons/${lesson.revisionId}/preview?page=1&size=card`} alt="" loading="lazy" decoding="async" width={794} height={1123} /> : <SubjectArt subject={artFor(lesson.subject, lesson.subjectIcon)} />}
     </div>
-    <div className="lesson-card-body">{!lesson.contributed && <EntrelloSeal />}<div className="card-label-row"><SubjectChip name={lesson.subject} icon={lesson.subjectIcon}/><RatingBadge average={lesson.ratingAverage??null} total={lesson.ratings??0}/></div>
+    <div className="lesson-card-body">{!lesson.contributed && <EntrelloSeal />}<div className="card-label-row"><SubjectChip name={lesson.subject} icon={lesson.subjectIcon}/>{lesson.premium && <PremiumBadge />}<RatingBadge average={lesson.ratingAverage??null} total={lesson.ratings??0}/></div>
       <h3><Link href={href ?? lessonPath(lesson.title, lesson.lessonId)}>{lesson.title}<ArrowUpRight size={20} aria-hidden="true" /></Link></h3>
       <p>{lesson.description}</p>
       <div className="lesson-meta"><span><Clock3 size={15} aria-hidden="true" />{lesson.minutes} min</span><span><Files size={15} aria-hidden="true" />{lesson.pages} {lesson.pages === 1 ? "page" : "pages"}</span><span><Shapes size={15} aria-hidden="true" />{lessonTypes[lesson.activityType as LessonType] ?? lesson.activityType}</span></div>

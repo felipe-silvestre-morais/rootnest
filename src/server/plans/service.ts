@@ -1,3 +1,4 @@
+import {assertLessonOpen,assertPathOpen} from '@/server/access/premium';
 import type {Pool,PoolClient} from 'pg';
 import {ContentError} from '@/features/authoring/document';
 import {entryLimit,pathDates,type PathSchedule,type PlanKind} from '@/features/plans/calendar';
@@ -8,7 +9,7 @@ import {assignmentsFor,type Assignment,type EntryState} from './progress';
 // Never log or count anything from these records.
 export type {EntryState} from './progress';
 // Specs 18–19: each entry carries its assignments, progress and any newer path version.
-export type PlanEntry={id:string;position:number;kind:PlanKind;identityId:string;revisionId:string;title:string;state:EntryState;ageMin:number|null;ageMax:number|null;minutes:number;own:boolean;assignments:Assignment[];done:number;total:number};
+export type PlanEntry={id:string;position:number;kind:PlanKind;identityId:string;revisionId:string;title:string;state:EntryState;ageMin:number|null;ageMax:number|null;minutes:number;own:boolean;premium:boolean;assignments:Assignment[];done:number;total:number};
 export type MyPlan={entries:PlanEntry[]};
 
 const code=(error:unknown)=>typeof error==='object'&&error?{code:'code' in error?error.code:'',message:'message' in error?String(error.message):''}:{code:'',message:''};
@@ -25,15 +26,15 @@ async function entryIds(client:PoolClient,planId:string){return (await client.qu
 export async function myPlan(pool:Pool,actor:string):Promise<MyPlan>{return withContentActor(pool,actor,async client=>{
   const planId=await planOf(client);if(!planId)return {entries:[]};
   const assignments=await assignmentsFor(client,planId);
-  const lessons=(await client.query(`SELECT e.id,e.position,e.lesson_id,e.lesson_revision_id,e.title AS saved_title,r.title,r.age_min,r.age_max,r.minutes,r.status,r.visibility FROM curriculum_entry e
+  const lessons=(await client.query(`SELECT e.id,e.position,e.lesson_id,e.lesson_revision_id,e.title AS saved_title,r.title,r.age_min,r.age_max,r.minutes,r.status,r.visibility,(SELECT l.premium FROM lesson l WHERE l.id=e.lesson_id) AS premium FROM curriculum_entry e
     LEFT JOIN lesson_revision r ON r.id=e.lesson_revision_id AND r.status<>'withdrawn' WHERE e.curriculum_id=$1 AND e.lesson_id IS NOT NULL`,[planId])).rows;
-  const paths=(await client.query(`SELECT e.id,e.position,e.path_id,e.path_revision_id,e.title AS saved_title,r.title,r.age_min,r.age_max,r.status,r.visibility,p.kind,p.owner_id=$2 AND p.removed_at IS NULL AS own FROM curriculum_entry e
+  const paths=(await client.query(`SELECT e.id,e.position,e.path_id,e.path_revision_id,e.title AS saved_title,r.title,r.age_min,r.age_max,r.status,r.visibility,p.kind,p.premium,p.owner_id=$2 AND p.removed_at IS NULL AS own FROM curriculum_entry e
     LEFT JOIN path_revision r ON r.id=e.path_revision_id AND r.status IN ('approved','draft') LEFT JOIN learning_path p ON p.id=r.path_id WHERE e.curriculum_id=$1 AND e.path_id IS NOT NULL`,[planId,actor])).rows;
   const of=(entry:string)=>assignments.filter(item=>item.entryId===entry),progress=(items:Assignment[])=>({done:items.filter(item=>item.done&&!item.retired).length,total:items.filter(item=>!item.retired).length});
   const entries:PlanEntry[]=lessons.map(row=>({id:row.id,position:row.position,kind:'lesson' as const,identityId:row.lesson_id,revisionId:row.lesson_revision_id,title:row.title??row.saved_title,
-    state:(row.title===null?'unavailable':row.visibility==='public'||row.status!=='approved'?'available':'retired') as EntryState,ageMin:row.age_min,ageMax:row.age_max,minutes:row.minutes??0,own:false,assignments:of(row.id),...progress(of(row.id))}));
+    state:(row.title===null?'unavailable':row.visibility==='public'||row.status!=='approved'?'available':'retired') as EntryState,ageMin:row.age_min,ageMax:row.age_max,minutes:row.minutes??0,own:false,premium:row.premium===true,assignments:of(row.id),...progress(of(row.id))}));
   for(const row of paths){const items=of(row.id);
-    entries.push({id:row.id,position:row.position,kind:'path',identityId:row.path_id,revisionId:row.path_revision_id,title:row.title??row.saved_title,own:row.kind==='parent'&&row.own===true,
+    entries.push({id:row.id,position:row.position,kind:'path',identityId:row.path_id,revisionId:row.path_revision_id,title:row.title??row.saved_title,own:row.kind==='parent'&&row.own===true,premium:row.premium===true,
       state:!row.title?'unavailable':row.own||row.visibility==='public'?'available':row.status==='approved'?'retired':'unavailable',ageMin:row.age_min,ageMax:row.age_max,
       minutes:items.filter(item=>!item.retired).reduce((sum,item)=>sum+item.minutes,0),assignments:items,...progress(items)});
   }
@@ -46,6 +47,8 @@ export async function addToPlan(pool:Pool,actor:string,input:{kind:PlanKind;revi
   const planId=await ensurePlan(client,actor);
   const target=(await client.query(input.kind==='lesson'?'SELECT lesson_id AS identity FROM lesson_revision WHERE id=$1':'SELECT path_id AS identity FROM path_revision WHERE id=$1',[input.revisionId])).rows[0];
   if(!target)throw new ContentError('This is no longer available to add to My Plan.',404);
+  // A free path may hold premium lessons: they join the plan and show locked. Premium items need Premium.
+  await (input.kind==='lesson'?assertLessonOpen:assertPathOpen)(client,input.revisionId);
   const ids=await entryIds(client,planId),position=Number.isInteger(input.position)&&Number(input.position)>=1?Math.min(Number(input.position),ids.length+1):ids.length+1;
   await client.query('UPDATE curriculum_entry SET position=position+1 WHERE curriculum_id=$1 AND position>=$2',[planId,position]);
   const id=(await client.query(input.kind==='lesson'?'INSERT INTO curriculum_entry(curriculum_id,position,lesson_id,lesson_revision_id) VALUES($1,$2,$3,$4) RETURNING id':'INSERT INTO curriculum_entry(curriculum_id,position,path_id,path_revision_id) VALUES($1,$2,$3,$4) RETURNING id',[planId,position,target.identity,input.revisionId])).rows[0].id as string;

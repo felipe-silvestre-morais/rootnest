@@ -5,3 +5,8 @@ it('validates full-age-range paths and rejects duplicates, invalid ages and unbo
   expect(validatePath(doc)).toEqual({...doc,tags:[]});
   for(const change of [{ageMin:2},{ageMax:14},{ageMin:12,ageMax:3},{revisionIds:[]},{revisionIds:Array(31).fill(doc.revisionIds[0])},{revisionIds:[...doc.revisionIds,...doc.revisionIds]},{goal:''},{ownerId:'someone'}])expect(()=>validatePath({...doc,...change})).toThrow();
 });
+it('accepts a path premium flag only as true or false',()=>{
+  expect(validatePath({...doc,premium:true}).premium).toBe(true);
+  expect(validatePath(doc).premium).toBeUndefined();
+  expect(()=>validatePath({...doc,premium:1})).toThrow(/free or premium/);
+});

@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Watermarked previews are served by the authorised render route. */
 import Link from 'next/link';
+import {PremiumBadge} from '../premium/premium-badge';
 import {useState,type ReactNode} from 'react';
 import {Bookmark,BookOpen,CalendarCheck,CalendarPlus,PencilRuler,Route} from 'lucide-react';
 import type {CatalogueLesson} from '@/server/catalogue/service';
@@ -16,8 +17,8 @@ function Thumb({kind,revisionId}:{kind:ShelfItem['kind'];revisionId?:string}){
   return <span className={`plan-card-art is-${kind}`} aria-hidden="true">{revisionId&&!failed?<img src={`/api/lessons/${revisionId}/preview?page=1&size=card`} alt="" loading="lazy" decoding="async" draggable={false} onError={()=>setFailed(true)}/>:<Icon size={24}/>}</span>;
 }
 // The short version of a lesson or path card, used everywhere on My Plan. Drag it onto a day.
-export function PlanCard({kind,title,href,revisionId,lines,onDrag,children}:{kind:ShelfItem['kind'];title:string;href?:string;revisionId?:string;lines:ReactNode;onDrag?:(event:React.DragEvent)=>void;children:ReactNode}){
-  return <li draggable={!!onDrag} onDragStart={onDrag}><article className="plan-card"><Thumb kind={kind} revisionId={revisionId}/><div className="plan-card-copy"><h3>{href?<Link href={href} draggable={false}>{title}</Link>:title}</h3>{lines}</div><div className="plan-card-actions">{children}</div></article></li>;
+export function PlanCard({kind,title,href,revisionId,lines,onDrag,premium=false,children}:{kind:ShelfItem['kind'];title:string;href?:string;revisionId?:string;lines:ReactNode;onDrag?:(event:React.DragEvent)=>void;premium?:boolean;children:ReactNode}){
+  return <li draggable={!!onDrag} onDragStart={onDrag}><article className="plan-card"><Thumb kind={kind} revisionId={revisionId}/><div className="plan-card-copy"><h3>{href?<Link href={href} draggable={false}>{title}</Link>:title}{premium&&<> <PremiumBadge/></>}</h3>{lines}</div><div className="plan-card-actions">{children}</div></article></li>;
 }
 const about=(item:ShelfItem)=>item.kind==='lesson'?`Ages ${item.lesson.ageMin}–${item.lesson.ageMax}, ${item.lesson.minutes} min`:`${item.path.items.length} ${item.path.items.length===1?'lesson':'lessons'}, about ${item.path.minutes} min`;
 const artOf=(item:ShelfItem)=>item.kind==='lesson'?(item.lesson.pages>0?item.revisionId:undefined):item.path.items[0]?.revisionId;

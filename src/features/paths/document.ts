@@ -1,12 +1,13 @@
 import {ContentError,lessonTypes,normalizeTag,tagLimit,tagPattern,uuidPattern,type LessonDocument,type LessonType} from '@/features/authoring/document';
 import {defaultLook,orientations,pageLook,pageOneLimit,pageTwoActivities,paperSizes,type PageLook,type PageTwoActivity} from '@/features/ai/input';
-export type PathDocument={title:string;description:string;subjectId:string;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags?:string[];revisionIds:string[]};
+export type PathDocument={title:string;description:string;subjectId:string;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags?:string[];revisionIds:string[];premium?:boolean};
 export const emptyPath=(subjectId=''):PathDocument=>({title:'',description:'',subjectId,ageMin:3,ageMax:5,goal:'',prerequisites:[],tags:[],revisionIds:[]});
 // Parent paths (Spec 16) may leave the learning goal empty.
 // minLessons is 0 when planned lessons (still to be generated) fill the path instead.
 export function validatePath(input:unknown,allowIncomplete=false,requireGoal=true,minLessons=1):PathDocument{
-  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['title','description','subjectId','ageMin','ageMax','goal','prerequisites','tags','revisionIds'].includes(key)))throw new ContentError('Check the path fields.');
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['title','description','subjectId','ageMin','ageMax','goal','prerequisites','tags','revisionIds','premium'].includes(key)))throw new ContentError('Check the path fields.');
   const v=input as Record<string,unknown>;
+  if(v.premium!==undefined&&typeof v.premium!=='boolean')throw new ContentError('Choose free or premium.');
   const text=(key:string,max:number,min=0)=>{const value=v[key];if(typeof value!=='string'||value.trim().length<min||value.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value))throw new ContentError(`${key}: use ${min}–${max} characters.`);return value.trim();};
   if(!Number.isInteger(v.ageMin)||!Number.isInteger(v.ageMax)||Number(v.ageMin)<3||Number(v.ageMin)>13||Number(v.ageMax)<3||Number(v.ageMax)>13||!allowIncomplete&&Number(v.ageMin)>Number(v.ageMax))throw new ContentError('Choose an age range from 3 to 13, youngest first.');
   if(typeof v.subjectId!=='string'||!(allowIncomplete&&v.subjectId===''||/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.subjectId)))throw new ContentError('Choose a subject.');
@@ -16,7 +17,7 @@ export function validatePath(input:unknown,allowIncomplete=false,requireGoal=tru
   const tags=[...new Set(((v.tags??[]) as string[]).map(normalizeTag))];
   if(tags.length>tagLimit)throw new ContentError(`Use up to ${tagLimit} tags.`);
   if(tags.some(tag=>!tagPattern.test(tag)))throw new ContentError('Tags: use 2–40 letters and numbers.');
-  return {title:text('title',180,allowIncomplete?0:1),description:text('description',1200),subjectId:v.subjectId,ageMin:Number(v.ageMin),ageMax:Number(v.ageMax),goal:text('goal',1200,allowIncomplete||!requireGoal?0:1),prerequisites:v.prerequisites.map(item=>(item as string).trim()),tags,revisionIds:v.revisionIds as string[]};
+  return {title:text('title',180,allowIncomplete?0:1),description:text('description',1200),subjectId:v.subjectId,ageMin:Number(v.ageMin),ageMax:Number(v.ageMax),goal:text('goal',1200,allowIncomplete||!requireGoal?0:1),prerequisites:v.prerequisites.map(item=>(item as string).trim()),tags,revisionIds:v.revisionIds as string[],...(v.premium===undefined?{}:{premium:v.premium as boolean})};
 }
 // A lesson the path still needs: a title, a description and the lesson studio's choices, generated into a real lesson later.
 export type PlannedOptions={activityStyle:LessonType;difficulty:LessonDocument['difficulty'];paperSize:typeof paperSizes[number];orientation:typeof orientations[number]}&PageLook;

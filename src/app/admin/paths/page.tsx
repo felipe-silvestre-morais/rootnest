@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Page images are served by the signed media route. */
 import Link from 'next/link';
+import {PremiumBadge} from '@/components/premium/premium-badge';
 import {AlertTriangle,Clock,Heart,Plus,Route,Sparkles,User} from 'lucide-react';
 import {requireReviewer} from '@/server/authoring/http';
 import {listTopics} from '@/server/authoring/service';
@@ -58,7 +59,7 @@ function WorkshopCard({path}:{path:WorkshopPath}){
     <span className="studio-card-state">{badgeLabels[path.state]}</span>
     <div className="studio-card-body">
       <p className="studio-card-subject">{path.subject}</p>
-      <h3><Link href={open}>{path.title}</Link></h3>
+      <h3><Link href={open}>{path.title}</Link>{path.premium&&<> <PremiumBadge/></>}</h3>
       <p className="studio-card-meta">Ages {path.ageMin}–{path.ageMax} · {count(path.lessons,'lesson')}{path.minutes?` · about ${path.minutes} min`:''}</p>
       <p className="studio-card-tags">{path.byParent&&<span className="studio-maker is-parent"><User size={13} aria-hidden="true"/>By a parent{path.parentName?`: ${path.parentName}`:''}</span>}
         {path.ai&&<span className="studio-maker is-ai"><Sparkles size={13} aria-hidden="true"/>Planned with AI</span>}

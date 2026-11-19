@@ -11,14 +11,14 @@ import {signAssetLink} from '../media/links';
 import {readAuthConfig} from '@/config/auth';
 import {exploreOrder,isRecent,orderForExplore,stepTag,type CardTag} from '@/features/catalogue/explore-order';
 import {favouriteRating,isFavourite} from '@/features/community/reviews';
-export type PathItem={lessonId:string;revisionId:string;title:string;description:string;subject:string;subjectIcon:string|null;contributed:boolean;ageMin:number;ageMax:number;minutes:number;activityType:string;pages:number;ratingAverage:number|null;ratings:number;position:number};
-export type PathView={pathId:string;revisionId:string;title:string;description:string;subjectId:string;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags:string[];minutes:number;items:PathItem[];ratingAverage:number|null;ratings:number;byParent:boolean;creator:{name:string;slug:string}|null;publishedAt:string|null;coverAssetId:string|null;tag?:CardTag|null;step?:number|null};
+export type PathItem={lessonId:string;revisionId:string;title:string;description:string;subject:string;subjectIcon:string|null;contributed:boolean;premium:boolean;ageMin:number;ageMax:number;minutes:number;activityType:string;pages:number;ratingAverage:number|null;ratings:number;position:number};
+export type PathView={pathId:string;revisionId:string;premium:boolean;title:string;description:string;subjectId:string;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;goal:string;prerequisites:string[];tags:string[];minutes:number;items:PathItem[];ratingAverage:number|null;ratings:number;byParent:boolean;creator:{name:string;slug:string}|null;publishedAt:string|null;coverAssetId:string|null;tag?:CardTag|null;step?:number|null};
 export type PathSource='entrello'|'parents';
 // requestStatus comes from the lesson's latest AI request and draftStatus from its draft's review; approvedRevisionId is set once a reviewer
 // approves the lesson, and publishedRevisionId once it is also public and can join the path.
 export type PlannedLesson={id:string;title:string;description:string;position:number;topicId:string|null;requestId:string|null;requestStatus:string|null;draftRevisionId:string|null;draftStatus:string|null;approvedRevisionId:string|null;publishedRevisionId:string|null}&PlannedOptions&PlannedPages;
 export type PathFilters={age?:number|null;subject?:string|null;from?:PathSource|null;tag?:string|null;q?:string};
-const base=`SELECT r.*,p.subject_id,p.kind,p.owner_id,s.name AS subject,s.icon AS subject_icon FROM path_revision r JOIN learning_path p ON p.id=r.path_id JOIN subject s ON s.id=p.subject_id`;
+const base=`SELECT r.*,p.subject_id,p.kind,p.owner_id,p.premium,s.name AS subject,s.icon AS subject_icon FROM path_revision r JOIN learning_path p ON p.id=r.path_id JOIN subject s ON s.id=p.subject_id`;
 // The current public revision of each path, for browsing and matching.
 const LATEST=`SELECT DISTINCT ON(r.path_id) r.*,p.subject_id,p.kind FROM path_revision r JOIN learning_path p ON p.id=r.path_id WHERE r.status='approved' AND r.visibility='public' ORDER BY r.path_id,r.revision_number DESC`;
 // Path revisions are read in batches: each row is checked by row security, so one query per path made Explore take seconds.
@@ -26,7 +26,7 @@ async function views(client:PoolClient,ids:string[]):Promise<PathView[]>{
   if(!ids.length)return [];
   const rows=(await client.query(`${base} WHERE r.id=ANY($1::uuid[])`,[ids])).rows;
   const items=new Map<string,PathItem[]>(),counts=new Map<string,number>();
-  for(const {path_revision_id,rating_average,...row} of (await client.query(`SELECT i.path_revision_id,i.lesson_id AS "lessonId",i.lesson_revision_id AS "revisionId",r.title,r.description,s.name AS subject,s.icon AS "subjectIcon",l.contributed,r.age_min AS "ageMin",r.age_max AS "ageMax",r.minutes,r.activity_type AS "activityType",(SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=r.id) AS pages,rs.average AS rating_average,coalesce(rs.total,0) AS ratings,i.position FROM path_item i JOIN lesson_revision r ON r.id=i.lesson_revision_id JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id LEFT JOIN LATERAL rating_summary('lesson',i.lesson_id) rs ON true WHERE i.path_revision_id=ANY($1::uuid[]) ORDER BY i.path_revision_id,i.position`,[ids])).rows)
+  for(const {path_revision_id,rating_average,...row} of (await client.query(`SELECT i.path_revision_id,i.lesson_id AS "lessonId",i.lesson_revision_id AS "revisionId",r.title,r.description,s.name AS subject,s.icon AS "subjectIcon",l.contributed,l.premium,r.age_min AS "ageMin",r.age_max AS "ageMax",r.minutes,r.activity_type AS "activityType",(SELECT count(*)::int FROM lesson_page p WHERE p.revision_id=r.id) AS pages,rs.average AS rating_average,coalesce(rs.total,0) AS ratings,i.position FROM path_item i JOIN lesson_revision r ON r.id=i.lesson_revision_id JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id LEFT JOIN LATERAL rating_summary('lesson',i.lesson_id) rs ON true WHERE i.path_revision_id=ANY($1::uuid[]) ORDER BY i.path_revision_id,i.position`,[ids])).rows)
     items.set(path_revision_id,[...items.get(path_revision_id)??[],{...row,ratingAverage:rating_average==null?null:Number(rating_average)}]);
   for(const row of (await client.query('SELECT path_revision_id,count(*)::int AS n FROM path_item WHERE path_revision_id=ANY($1::uuid[]) GROUP BY path_revision_id',[ids])).rows)counts.set(row.path_revision_id,row.n);
   const ratings=new Map((await client.query("SELECT p.id,rs.average,rs.total FROM unnest($1::uuid[]) p(id) LEFT JOIN LATERAL rating_summary('path',p.id) rs ON true",[rows.map(row=>row.path_id)])).rows.map(row=>[row.id as string,row]));
@@ -39,7 +39,7 @@ async function views(client:PoolClient,ids:string[]):Promise<PathView[]>{
     // A path with a lesson the reader cannot see is left out.
     if(!row||list.length!==(counts.get(id)??0))return [];
     const rating=ratings.get(row.path_id),creator=row.kind==='parent'&&row.owner_id?creators.get(row.owner_id)??null:null;
-    return [{pathId:row.path_id,revisionId:row.id,title:row.title,description:row.description,subjectId:row.subject_id,subject:row.subject,subjectIcon:row.subject_icon??null,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,minutes:list.reduce((sum,item)=>sum+item.minutes,0),items:list,ratingAverage:rating?.average==null?null:Number(rating.average),ratings:rating?.total??0,byParent:row.kind==='parent',creator,publishedAt:row.approved_at??null,coverAssetId:row.cover_asset_id??null}];
+    return [{pathId:row.path_id,revisionId:row.id,title:row.title,description:row.description,subjectId:row.subject_id,subject:row.subject,subjectIcon:row.subject_icon??null,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,minutes:list.reduce((sum,item)=>sum+item.minutes,0),items:list,ratingAverage:rating?.average==null?null:Number(rating.average),ratings:rating?.total??0,byParent:row.kind==='parent',premium:row.premium===true,creator,publishedAt:row.approved_at??null,coverAssetId:row.cover_asset_id??null}];
   });
 }
 async function view(client:PoolClient,id:string):Promise<PathView|null>{return (await views(client,[id]))[0]??null;}
@@ -95,7 +95,7 @@ export const workshopStates=['all','draft','waiting','problem','published','priv
 export type WorkshopState=typeof workshopStates[number];
 export const workshopSorts=['recent','oldest','title'] as const,workshopSizes=['small','medium','large'] as const,workshopNeeds=['planned','broken'] as const,workshopMade=['entrello','parent'] as const;
 export type WorkshopQuery={q:string;state:WorkshopState;subject:string|null;age:number|null;size:typeof workshopSizes[number]|null;needs:typeof workshopNeeds[number]|null;made:typeof workshopMade[number]|null;sort:typeof workshopSorts[number];page:number};
-export type WorkshopPath={id:string;pathId:string;title:string;description:string;state:Exclude<WorkshopState,'all'>;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;updatedAt:string;problem:string;byParent:boolean;parentName:string;
+export type WorkshopPath={id:string;pathId:string;title:string;premium:boolean;description:string;state:Exclude<WorkshopState,'all'>;subject:string;subjectIcon:string|null;ageMin:number;ageMax:number;updatedAt:string;problem:string;byParent:boolean;parentName:string;
   lessons:number;minutes:number;planned:number;notGenerated:number;inReview:number;broken:number;families:number;ai:boolean;images:string[]};
 export const workshopPageSize=24;
 // Anything unexpected in the address falls back to the default rather than failing.
@@ -114,7 +114,8 @@ export async function searchWorkshop(pool:Pool,actor:string,query:WorkshopQuery)
   const counts=result.counts as Partial<Record<WorkshopState,number>>,all=Object.values(counts).reduce((sum,n)=>sum+(n??0),0);
   // The media route accepts links up to 60 seconds ahead.
   const secret=readAuthConfig(process.env).secret,expires=Math.floor(Date.now()/1000)+60,link=(asset:string)=>`/api/media/${asset}/file?variant=preview&expires=${expires}&signature=${signAssetLink(secret,asset,'preview',actor,expires)}`;
-  const items=(result.items as (Omit<WorkshopPath,'images'>&{pageAssets:string[]})[]).map(({pageAssets,...item})=>({...item,images:pageAssets.map(link)}));
+  const ids=(result.items as {pathId:string}[]).map(item=>item.pathId),premium=new Set((await client.query('SELECT id FROM learning_path WHERE id=ANY($1::uuid[]) AND premium',[ids])).rows.map(row=>row.id as string));
+  const items=(result.items as (Omit<WorkshopPath,'images'|'premium'>&{pageAssets:string[]})[]).map(({pageAssets,...item})=>({...item,premium:premium.has(item.pathId),images:pageAssets.map(link)}));
   return {items:items as WorkshopPath[],counts:{...counts,all} as Record<WorkshopState,number>};
 });}
 // The path editor's choices: subjects, and the topics that have published lessons for the lesson search.
@@ -127,7 +128,7 @@ export async function pathOptions(pool:Pool,actor:string){return withContentActo
 // Add existing lessons: published lessons by words, subject, topic, type, difficulty and the path's ages, newest first.
 export const PATH_LESSON_PAGE=20;
 export type PathLessonQuery={q:string;subject:string|null;topic:string|null;type:keyof typeof lessonTypes|null;difficulty:(typeof difficulties)[number]|null;ageMin:number|null;ageMax:number|null;offset:number};
-export type PathLessonResult={id:string;lesson_id:string;title:string;description:string;revision_number:number;age_min:number;age_max:number;subject:string;topic:string;activity_type:string;difficulty:string;published_at:string|null};
+export type PathLessonResult={id:string;lesson_id:string;title:string;premium:boolean;description:string;revision_number:number;age_min:number;age_max:number;subject:string;topic:string;activity_type:string;difficulty:string;published_at:string|null};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Unknown or malformed values are dropped. Ages are kept only as a valid pair, so the search finds lessons that fit the whole range.
 export function pathLessonQuery(params:Record<string,string|undefined>):PathLessonQuery{
@@ -150,7 +151,7 @@ export async function searchPathLessons(pool:Pool,actor:string,query:PathLessonQ
   // Every word must appear in the title, summary, tags, topic or subject.
   for(const word of query.q.split(/\s+/).filter(Boolean).slice(0,8))add("concat_ws(' ',c.title,c.description,c.tags::text,t.title,s.name) ILIKE ?",`%${word.replace(/[\\%_]/g,match=>`\\${match}`)}%`);
   values.push(PATH_LESSON_PAGE+1,query.offset);
-  const rows=(await client.query(`SELECT c.id,c.lesson_id,c.title,c.description,c.revision_number,c.age_min,c.age_max,s.name AS subject,t.title AS topic,c.activity_type,c.difficulty,c.approved_at AS published_at,count(*) OVER()::int AS total
+  const rows=(await client.query(`SELECT c.id,c.lesson_id,c.title,c.description,c.revision_number,c.age_min,c.age_max,l.premium,s.name AS subject,t.title AS topic,c.activity_type,c.difficulty,c.approved_at AS published_at,count(*) OVER()::int AS total
     FROM (SELECT DISTINCT ON (r.lesson_id) r.* FROM lesson_revision r WHERE r.status='approved' AND r.visibility='public' ORDER BY r.lesson_id,r.revision_number DESC) c
     JOIN lesson l ON l.id=c.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id
     ${where.length?`WHERE ${where.join(' AND ')}`:''} ORDER BY c.approved_at DESC NULLS LAST,c.created_at DESC,c.id LIMIT $${values.length-1} OFFSET $${values.length}`,values)).rows;
@@ -166,7 +167,8 @@ async function dependencies(client:PoolClient,doc:PathDocument,keep:string[]=[])
 }
 async function writeItems(client:PoolClient,id:string,doc:PathDocument,keep:string[]=[]){const rows=await dependencies(client,doc,keep);await client.query('DELETE FROM path_item WHERE path_revision_id=$1',[id]);for(const [index,revision] of doc.revisionIds.entries())await client.query('INSERT INTO path_item(path_revision_id,lesson_id,lesson_revision_id,position) VALUES($1,$2,$3,$4)',[id,rows.find(row=>row.id===revision)!.lesson_id,revision,index+1]);}
 async function insert(client:PoolClient,pathId:string,number:number,doc:PathDocument){const revision=(await client.query('INSERT INTO path_revision(path_id,revision_number,title,description,age_min,age_max,goal,prerequisites,tags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',[pathId,number,doc.title,doc.description,doc.ageMin,doc.ageMax,doc.goal,JSON.stringify(doc.prerequisites),JSON.stringify(doc.tags??[])])).rows[0];await writeItems(client,revision.id,doc);return {pathId,revisionId:revision.id as string,editVersion:0};}
-export async function createPath(pool:Pool,actor:string,input:unknown,plannedInput?:unknown){const planned=validatePlanned(plannedInput,Array.isArray((input as PathDocument|null)?.revisionIds)?(input as PathDocument).revisionIds.length:0),doc=validatePath(input,false,true,planned.length?0:1);return withContentActor(pool,actor,async client=>{await assertAdmin(client);const path=(await client.query('INSERT INTO learning_path(owner_id,subject_id) VALUES($1,$2) RETURNING id',[actor,doc.subjectId])).rows[0];const result=await insert(client,path.id,1,doc);await writePlanned(client,path.id,planned);return result;});}
+export const parentPathsFree='Paths made by parents are always free.';
+export async function createPath(pool:Pool,actor:string,input:unknown,plannedInput?:unknown){const planned=validatePlanned(plannedInput,Array.isArray((input as PathDocument|null)?.revisionIds)?(input as PathDocument).revisionIds.length:0),doc=validatePath(input,false,true,planned.length?0:1);return withContentActor(pool,actor,async client=>{await assertAdmin(client);const path=(await client.query('INSERT INTO learning_path(owner_id,subject_id,premium) VALUES($1,$2,$3) RETURNING id',[actor,doc.subjectId,doc.premium===true])).rows[0];const result=await insert(client,path.id,1,doc);await writePlanned(client,path.id,planned);return result;});}
 async function plannedLessons(client:PoolClient,pathId:string):Promise<PlannedLesson[]>{return (await client.query(`SELECT p.id,p.title,p.description,p.position,p.topic_id AS "topicId",p.request_id AS "requestId",p.activity_style AS "activityStyle",p.difficulty,p.paper_size AS "paperSize",p.orientation,p.page_count AS "pageCount",p.page_one AS "pageOne",p.page_two_activity AS "pageTwoActivity",p.page_two_idea AS "pageTwoIdea",p.image_style AS "imageStyle",p.text_amount AS "textAmount",p.sections,g.status AS "requestStatus",g.revision_id AS "draftRevisionId",dr.status AS "draftStatus",
   (SELECT r.id FROM lesson_revision r WHERE r.lesson_id=dr.lesson_id AND r.status='approved' ORDER BY r.revision_number DESC LIMIT 1) AS "approvedRevisionId",
   (SELECT r.id FROM lesson_revision r WHERE r.lesson_id=(SELECT d.lesson_id FROM lesson_revision d WHERE d.id=g.revision_id) AND r.status='approved' AND r.visibility='public' ORDER BY r.revision_number DESC LIMIT 1) AS "publishedRevisionId"
@@ -213,13 +215,13 @@ export async function generatePlannedLesson(pool:Pool,actor:string,config:AiConf
   return createGenerationRequest(pool,actor,config,{topicId:planned.topicId,ageMin:planned.ageMin,ageMax:planned.ageMax,difficulty:planned.difficulty,activityStyle:planned.activityStyle,paperSize:planned.paperSize,orientation:planned.orientation,goal:plannedPrompt(planned),notes:'',plannedLessonId:planned.id,imageStyle:planned.imageStyle,textAmount:planned.textAmount,sections:planned.sections,
     pageCount:planned.pageCount,...(planned.pageOne?{pageOne:planned.pageOne}:{}),...(planned.pageCount===2?{pageTwo:{activity:planned.pageTwoActivity??'hands-on',idea:planned.pageTwoIdea}}:{})});
 }
-export type PathLesson={id:string;lesson_id:string;title:string;revision_number:number;age_min:number;age_max:number;subject:string;state:'published'|'retired'|'draft'|'pending'|'rejected'|'withdrawn'};
+export type PathLesson={id:string;lesson_id:string;title:string;revision_number:number;age_min:number;age_max:number;subject:string;premium:boolean;state:'published'|'retired'|'draft'|'pending'|'rejected'|'withdrawn'};
 export async function getAdminPath(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{
   await assertReviewer(client);let row=(await client.query(`${base} WHERE r.id=$1`,[id])).rows[0];if(!row)throw new ContentError('This path could not be found.',404);
   if((await client.query('SELECT removed_at FROM learning_path WHERE id=$1 FOR SHARE',[row.path_id])).rows[0]?.removed_at)throw new ContentError('This path was deleted.',404);
   row=(await client.query(`${base} WHERE r.id=$1`,[id])).rows[0];
   const data=await view(client,id);if(!data)throw new ContentError('This path includes unavailable content. Create a new draft and replace it.',409);
-  const document:PathDocument={title:data.title,description:data.description,subjectId:data.subjectId,ageMin:data.ageMin,ageMax:data.ageMax,goal:data.goal,prerequisites:data.prerequisites,tags:data.tags,revisionIds:data.items.map(item=>item.revisionId)};
+  const document:PathDocument={title:data.title,description:data.description,subjectId:data.subjectId,ageMin:data.ageMin,ageMax:data.ageMax,goal:data.goal,prerequisites:data.prerequisites,tags:data.tags,revisionIds:data.items.map(item=>item.revisionId),premium:row.premium as boolean};
   const events=(await client.query('SELECT action,reason,created_at FROM path_event WHERE path_id=$1 ORDER BY created_at DESC LIMIT 30',[row.path_id])).rows,planned=await plannedLessons(client,row.path_id);
   const aiPlanned=!!(await client.query("SELECT FROM generation_request g JOIN path_revision r ON r.id=g.path_revision_id WHERE r.path_id=$1 AND g.kind='path'",[row.path_id])).rowCount;
   const publishRequest=((await client.query('SELECT requested_at AS "requestedAt",problem FROM path_publish_request WHERE path_id=$1',[row.path_id])).rows[0]??null) as {requestedAt:string;problem:string}|null;
@@ -227,7 +229,7 @@ export async function getAdminPath(pool:Pool,actor:string,id:string){return with
   const parentName=byParent?((await client.query('SELECT admin_account_name($1) AS name',[row.owner_id])).rows[0]?.name as string|null)??'':'';
   const changes=(await client.query('SELECT id,fields,created_at,actor_id=app_actor() AS by_me FROM path_change WHERE path_id=$1 ORDER BY created_at DESC LIMIT 20',[row.path_id])).rows as {id:string;fields:string[];created_at:string;by_me:boolean}[];
   // The path's own lessons, published or not: the picker only lists published ones.
-  const lessons=(await client.query(`SELECT r.id,r.lesson_id,r.title,r.revision_number,r.age_min,r.age_max,s.name AS subject,
+  const lessons=(await client.query(`SELECT r.id,r.lesson_id,r.title,r.revision_number,r.age_min,r.age_max,s.name AS subject,l.premium,
     CASE WHEN r.status='approved' AND r.visibility='public' THEN 'published' WHEN r.status='approved' THEN 'retired' ELSE r.status::text END AS state
     FROM path_item i JOIN lesson_revision r ON r.id=i.lesson_revision_id JOIN lesson l ON l.id=r.lesson_id JOIN topic t ON t.id=l.primary_topic_id JOIN subject s ON s.id=t.subject_id
     WHERE i.path_revision_id=$1 ORDER BY i.position`,[id])).rows as PathLesson[];
@@ -246,12 +248,16 @@ export async function savePath(pool:Pool,actor:string,id:string,input:unknown,ve
   if(!byParent&&!doc.goal)throw new ContentError('goal: use 1–1200 characters.');
   if(row.edit_version!==version)throw new ContentError('Someone saved a newer version. Your changes are still here; copy them before reloading.',409);
   const before=live?await documentOf(client,row):null;if(live)await liveEdit(client);
+  // Free or premium is the admin's choice; parents' paths are always free. Leaving it out keeps it.
+  const current=(await client.query('SELECT premium FROM learning_path WHERE id=$1',[row.path_id])).rows[0].premium as boolean;doc.premium??=current;
+  if(doc.premium&&byParent)throw new ContentError(parentPathsFree);
+  if(doc.premium!==current)await client.query('UPDATE learning_path SET premium=$2 WHERE id=$1',[row.path_id,doc.premium]);
   await client.query('UPDATE learning_path SET subject_id=$2 WHERE id=$1 AND subject_id<>$2',[row.path_id,doc.subjectId]);
   await client.query('UPDATE path_revision SET title=$2,description=$3,age_min=$4,age_max=$5,goal=$6,prerequisites=$7,tags=$8,edit_version=edit_version+1,updated_at=now() WHERE id=$1',[id,doc.title,doc.description,doc.ageMin,doc.ageMax,doc.goal,JSON.stringify(doc.prerequisites),JSON.stringify(doc.tags??[])]);await writeItems(client,id,doc,byParent?before!.revisionIds:[]);if(plannedInput!==undefined)await writePlanned(client,row.path_id,planned);else if(!doc.revisionIds.length&&!(await client.query('SELECT FROM path_planned_lesson WHERE path_id=$1',[row.path_id])).rowCount)throw new ContentError('Choose 1–30 different lessons.');
   if(before){await checkLivePath(client);const fields=changedPathParts(before,doc);if(fields.length)await client.query('INSERT INTO path_change(path_id,actor_id,fields) VALUES($1,$2,$3)',[row.path_id,actor,JSON.stringify(fields)]);}
   return {revisionId:id,editVersion:version+1,planned:await plannedLessons(client,row.path_id)};
 });}
-const pathLabels:[keyof PathDocument|'ages',string][]=[['title','title'],['description','summary'],['subjectId','subject'],['ages','ages'],['goal','learning goal'],['prerequisites','what to know first'],['tags','tags'],['revisionIds','lessons']];
+const pathLabels:[keyof PathDocument|'ages',string][]=[['title','title'],['description','summary'],['subjectId','subject'],['ages','ages'],['goal','learning goal'],['prerequisites','what to know first'],['tags','tags'],['revisionIds','lessons'],['premium','access']];
 function changedPathParts(before:PathDocument,after:PathDocument){
   const same=(key:keyof PathDocument|'ages')=>key==='ages'?before.ageMin===after.ageMin&&before.ageMax===after.ageMax:JSON.stringify(before[key]??null)===JSON.stringify(after[key]??null);
   return pathLabels.filter(([key])=>!same(key)).map(([,label])=>label);
@@ -259,7 +265,8 @@ function changedPathParts(before:PathDocument,after:PathDocument){
 async function documentOf(client:PoolClient,row:{id:string;path_id:string;title:string;description:string;age_min:number;age_max:number;goal:string;prerequisites:string[];tags:string[]}):Promise<PathDocument>{
   const subject=(await client.query('SELECT subject_id FROM learning_path WHERE id=$1',[row.path_id])).rows[0].subject_id as string;
   const items=(await client.query('SELECT lesson_revision_id FROM path_item WHERE path_revision_id=$1 ORDER BY position',[row.id])).rows.map(item=>item.lesson_revision_id as string);
-  return {title:row.title,description:row.description,subjectId:subject,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,revisionIds:items};
+  const premium=(await client.query('SELECT premium FROM learning_path WHERE id=$1',[row.path_id])).rows[0].premium as boolean;
+  return {title:row.title,description:row.description,subjectId:subject,ageMin:row.age_min,ageMax:row.age_max,goal:row.goal,prerequisites:row.prerequisites,tags:row.tags,revisionIds:items,premium};
 }
 // A live edit (migration 0045): the database lets an approved path change, then checks it once the edit is done.
 export const liveEdit=(client:PoolClient)=>client.query("SELECT set_config('entrello.live_path_edit','on',true)");
@@ -293,7 +300,7 @@ export async function pathCoverKey(pool:Pool,actor:string|null,id:string,variant
 // "Duplicate as a new path": a private draft copy with the same lessons; the original is unchanged.
 export async function duplicatePath(pool:Pool,actor:string,id:string){return withContentActor(pool,actor,async client=>{
   await assertAdmin(client);const row=(await client.query(`${base} WHERE r.id=$1`,[id])).rows[0];if(!row)throw new ContentError('Path not found.',404);
-  const path=(await client.query('INSERT INTO learning_path(owner_id,subject_id) VALUES($1,$2) RETURNING id',[actor,row.subject_id])).rows[0].id as string;
+  const path=(await client.query('INSERT INTO learning_path(owner_id,subject_id,premium) VALUES($1,$2,$3) RETURNING id',[actor,row.subject_id,row.premium])).rows[0].id as string;
   const next=(await client.query('INSERT INTO path_revision(path_id,revision_number,title,description,age_min,age_max,goal,prerequisites,tags,cover_asset_id) VALUES($1,1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',[path,row.title,row.description,row.age_min,row.age_max,row.goal,JSON.stringify(row.prerequisites),JSON.stringify(row.tags),row.cover_asset_id??null])).rows[0];
   // Copies remain editable even if a lesson has retired; it must be replaced before publishing.
   await client.query('INSERT INTO path_item(path_revision_id,lesson_id,lesson_revision_id,position) SELECT $1,lesson_id,lesson_revision_id,position FROM path_item WHERE path_revision_id=$2',[next.id,id]);return {pathId:path,revisionId:next.id as string,editVersion:0};

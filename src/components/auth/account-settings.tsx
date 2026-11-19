@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import {ButtonLink} from '@/components/ui/button';
 import {clearStudioDrafts} from '@/components/studio/draft-recovery';
 
-export function AccountSettings({name,email,role,creator}:{name:string;email:string;role:string;creator?:React.ReactNode}) {
+export function AccountSettings({name,email,role,creator,plan}:{name:string;email:string;role:string;creator?:React.ReactNode;plan?:React.ReactNode}) {
   const router=useRouter();
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
@@ -35,6 +35,7 @@ export function AccountSettings({name,email,role,creator}:{name:string;email:str
   return <div className="container account-page"><div className="account-title"><div><span className="section-kicker">A little space of your own</span><h1>Your parent account</h1></div><Button variant="secondary" onClick={signOut}><LogOut size={17} aria-hidden="true" />Sign out</Button></div>
     {(role==='admin'||role==='moderator')&&<section className="settings-card admin-account-link"><div><p className="admin-bar-label"><ShieldCheck size={16} aria-hidden="true"/>Entrello staff · {role==='admin'?'Administrator':'Moderator'}</p><h2>Admin control centre</h2><p>Lesson Studio, editorial review, the path workshop, moderation and beta readiness are all in one place, separate from your parent account.</p></div><ButtonLink href="/admin">Open the control centre</ButtonLink></section>}
     {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-notice" role="status">{message}</p>}
+    {plan}
     <div className="account-columns"><section className="settings-card"><h2>Your details</h2><p className="settings-intro">Just the information we need for your parent account.</p><form className="account-form" onSubmit={save}><div className="form-field"><label htmlFor="display-name">Your name</label><input id="display-name" name="name" defaultValue={name} required minLength={1} maxLength={80} autoComplete="name" /></div><div className="form-field"><label htmlFor="account-email">Email address</label><input id="account-email" value={email} readOnly type="email" /><p className="field-help"><ShieldCheck size={15} aria-hidden="true" />Email confirmed · {role==='parent'?'Parent account':`${role} account`}</p></div><Button disabled={busy} type="submit">Save name</Button></form></section>
     <section className="settings-card"><h2>Your information, in your hands</h2><p className="settings-intro">Download a copy of your profile and any learning content you&apos;ve created. Passwords and security tokens are never included.</p><a className="button button-secondary" href="/api/account/export" download="entrello-account.json"><Download size={17} aria-hidden="true" />Download my data</a><div className="account-security-note"><h3>Need a new password?</h3><p>We&apos;ll send a secure link to your email.</p><a href="/forgot-password" className="text-link">Reset my password</a></div></section></div>
     {creator}

@@ -42,7 +42,7 @@ test.afterAll(async()=>{const owner=await ownerPool();try{
 const dayOffset=(days:number)=>{const date=new Date();date.setDate(date.getDate()+days);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;};
 const dayLabel=(days:number)=>{const date=new Date();date.setDate(date.getDate()+days);return date.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});};
 
-test('a parent adapts a path and plans lessons on a calendar with undo',async({page,request,isMobile},info)=>{
+test('a parent makes a path and plans lessons on a calendar with undo',async({page,request,isMobile},info)=>{
   test.setTimeout(150000);const main=page.locator('#main-content');page.on('dialog',dialog=>void dialog.accept());
   await page.goto('/plan');await expect(page.getByRole('heading',{name:'Sign in to make a plan'})).toBeVisible();
   await signUp(page,request);
@@ -56,9 +56,12 @@ test('a parent adapts a path and plans lessons on a calendar with undo',async({p
   await expect(main.getByRole('region',{name:'Your saved Science lessons'})).toContainText(titles[2]);await axe(page);await fits(page);
   await mkdir('artifacts/spec-16',{recursive:true});await page.screenshot({path:`artifacts/spec-16/new-path-${info.project.name}.png`,fullPage:true});
   await page.goto(pathHref(pathTitle,curated.pathId));await expect(main.getByRole('button',{name:'Adapt this path'})).toHaveCount(0);
-  // The button is parked for now; adapting itself still works.
-  const adapted=await(await page.request.post('/api/my-paths',{headers:{origin:'http://127.0.0.1:3000'},data:{fromRevisionId:curated.revisionId}})).json();await page.goto(`/my-paths/${adapted.pathId}?adapted=1`);await expect(page.getByRole('status').filter({hasText:'Your own copy is ready'})).toBeVisible();
-  await expect(page.locator('.adapted-note')).toContainText(pathTitle);
+  // Parents can't copy a path: the old adapt request is refused, so the parent makes their own with the same two lessons.
+  const refused=await page.request.post('/api/my-paths',{headers:{origin:'http://127.0.0.1:3000'},data:{fromRevisionId:curated.revisionId}});expect(refused.status()).toBe(400);
+  // A parent's path is built from their library, so save the two lessons first.
+  for(const lesson of fixtures.lessons.slice(0,2))expect((await page.request.post('/api/library',{headers:{origin:'http://127.0.0.1:3000'},data:{kind:'lesson',id:lesson.revisionId}})).ok()).toBe(true);
+  const adapted=await(await page.request.post('/api/my-paths',{headers:{origin:'http://127.0.0.1:3000'},data:{document:{title:pathTitle,description:'',subjectId:'science',ageMin:4,ageMax:9,goal:'',prerequisites:[],tags:['nature'],revisionIds:fixtures.lessons.slice(0,2).map(lesson=>lesson.revisionId)}}})).json();await page.goto(`/my-paths/${adapted.pathId}?notice=created`);await expect(page.getByRole('status').filter({hasText:'Your path is saved.'})).toBeVisible();
+  await expect(page.locator('.adapted-note')).toHaveCount(0);
   await main.getByRole('button',{name:`Add “${titles[2]}”`}).click();
   await main.getByRole('button',{name:`Move “${titles[2]}” up`}).click();await expect(main.getByText(`Moved “${titles[2]}” to position 2 of 3.`)).toBeAttached();
   await main.getByLabel(`Step number for “${titles[0]}”`).selectOption({label:'2'});

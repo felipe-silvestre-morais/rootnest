@@ -1,4 +1,5 @@
 'use client';
+import {PremiumBadge} from '@/components/premium/premium-badge';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {BookOpen,Loader2,Plus,Search,X} from 'lucide-react';
@@ -57,7 +58,7 @@ function LessonSearch({subjects,topics,ageMin,ageMax,chosen,room,onAdd,close}:Pr
     {notice&&<p role="status" className="form-notice">{notice}</p>}
     {!loading&&!error&&!items.length&&<p className="form-notice">{filtering?'No published lessons match. Try fewer words or clear a filter.':'No lessons are published yet.'}</p>}
     {items.length>0&&<ul className="path-lessons-results">{items.map(item=>{const added=chosen.has(item.lesson_id),ok=fits(item);
-      return <li key={item.id}><div><strong>{item.title}</strong><p>{item.subject} · {item.topic} · Ages {item.age_min}–{item.age_max}</p><p>{typeName(item.activity_type)} · {item.difficulty[0].toUpperCase()+item.difficulty.slice(1)}{item.published_at?` · Published ${date(item.published_at)}`:''}</p>{!ok&&<p className="path-step-warning">It does not cover ages {ageMin}–{ageMax}. Change the path ages to add it.</p>}</div>
+      return <li key={item.id}><div><strong>{item.title}</strong>{item.premium&&<> <PremiumBadge/></>}<p>{item.subject} · {item.topic} · Ages {item.age_min}–{item.age_max}</p><p>{typeName(item.activity_type)} · {item.difficulty[0].toUpperCase()+item.difficulty.slice(1)}{item.published_at?` · Published ${date(item.published_at)}`:''}</p>{!ok&&<p className="path-step-warning">It does not cover ages {ageMin}–{ageMax}. Change the path ages to add it.</p>}</div>
         <button type="button" className="button button-secondary" disabled={added||!ok||room<=0} aria-label={added?`${item.title} is in the path`:`Add ${item.title}`} onClick={()=>add(item)}>{added?'Added':<><Plus size={16} aria-hidden="true"/>Add</>}</button></li>;})}</ul>}
     {more&&<Button type="button" variant="secondary" disabled={loading} onClick={()=>load(items.length)}>{loading?<><Loader2 size={16} className="spin" aria-hidden="true"/>Loading…</>:'Show more lessons'}</Button>}
     <div className="button-row"><Button type="button" onClick={close}>Done</Button></div>

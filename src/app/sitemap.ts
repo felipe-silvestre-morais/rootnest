@@ -10,7 +10,7 @@ export const dynamic='force-dynamic';
 export default async function sitemap():Promise<MetadataRoute.Sitemap>{
   const origin=siteOrigin(),[entries,posts]=await Promise.all([sitemapEntries(getPool()),blogSitemap(getPool())]);
   return [
-    ...['/','/explore','/explore?view=paths','/blog','/blog/all','/about','/help','/privacy','/copyright'].map(path=>({url:`${origin}${path}`,changeFrequency:'weekly' as const,priority:path==='/'?1:path==='/explore'?0.9:0.6})),
+    ...['/','/explore','/explore?view=paths','/pricing','/blog','/blog/all','/about','/help','/privacy','/copyright'].map(path=>({url:`${origin}${path}`,changeFrequency:'weekly' as const,priority:path==='/'?1:path==='/explore'?0.9:0.6})),
     ...entries.lessons.map(item=>({url:`${origin}${lessonPath(item.title,item.id)}`,lastModified:item.updated,changeFrequency:'monthly' as const,priority:0.8})),
     ...entries.paths.map(item=>({url:`${origin}${pathHref(item.title,item.id)}`,lastModified:item.updated,changeFrequency:'monthly' as const,priority:0.7})),
     ...posts.map(item=>({url:`${origin}${blogPath(item.title,item.id)}`,lastModified:item.updated,changeFrequency:'monthly' as const,priority:0.6}))
