@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import {PDFDocument,PDFName,PDFString,StandardFonts,rgb,LineCapStyle,type PDFPage,type PDFFont} from 'pdf-lib';
 import {splitAnswer} from '@/features/catalogue/answers';
-import {watermark,slimWatermark,shapesToSvg,BRAND,FOOTER_HEIGHT,SLIM_HEIGHT,type Address,type Shape} from './watermark';
+import {watermark,slimWatermark,shapesToSvg,text,textWidth,BRAND,FOOTER_HEIGHT,SLIM_HEIGHT,type Address,type Shape} from './watermark';
 
 // Bump when output changes so stored renders are regenerated.
 export const RENDER_VERSION=3;
@@ -25,15 +25,43 @@ function sheetSvg(sheet:Sheet,site:Address,label:string,px:number){
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(sheet.width*px)}" height="${Math.round(sheet.height*px)}" viewBox="0 0 ${sheet.width} ${sheet.height}"><g transform="translate(${A4.margin} ${sheet.footerY})">${shapesToSvg(mark.shapes)}</g></svg>`);
 }
 
+// Premium page 1 for viewers without Premium: the top third stays readable so a parent can judge the lesson,
+// the rest is blurred behind a Go Premium band, and a diagonal mark crosses the readable part. It is drawn into
+// the image itself, so opening the image on its own shows the same thing.
+export const LOCKED_SHARP=1/3;
+function lockedSvg(sheet:Sheet,px:number){
+  const {width,height}=sheet,cut=Math.round(height*px*LOCKED_SHARP)/px;
+  // The mark spans the readable part corner to corner.
+  const mark='PREMIUM PREVIEW',angle=Math.atan2(cut,width)*180/Math.PI,span=Math.hypot(width,cut)*0.78;
+  const size=span/textWidth(mark,'brand',1),markShape=text(mark,'brand',size,-span/2,size*0.36,BRAND.blue);
+  const bandW=Math.min(width-2*A4.margin-24,400),bandH=74,bandX=(width-bandW)/2,bandY=cut+(sheet.footerY-cut)*0.32;
+  const title='This is a Premium lesson.',note='Go Premium to see the whole page, print it and get the answers.';
+  const titleSize=17,noteSize=Math.min(10,(bandW-28)/textWidth(note,'body',1));
+  const lines=[text(title,'brand',titleSize,bandX+(bandW-textWidth(title,'brand',titleSize))/2,bandY+31,BRAND.ink),
+    text(note,'body',noteSize,bandX+(bandW-textWidth(note,'body',noteSize))/2,bandY+54,BRAND.muted)];
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width*px)}" height="${Math.round(height*px)}" viewBox="0 0 ${width} ${height}">`+
+    `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.55"/></linearGradient></defs>`+
+    `<rect x="0" y="${cut-28}" width="${width}" height="28" fill="url(#fade)"/><rect x="0" y="${cut}" width="${width}" height="${sheet.footerY-A4.gap-cut}" fill="#fff" fill-opacity="0.55"/>`+
+    `<g transform="translate(${width/2} ${cut/2}) rotate(${-angle})" opacity="0.2">${shapesToSvg([markShape])}</g>`+
+    `<rect x="${bandX}" y="${bandY}" width="${bandW}" height="${bandH}" rx="14" fill="#fff" stroke="${BRAND.line}" stroke-width="1"/>`+
+    `<rect x="${bandX}" y="${bandY}" width="6" height="${bandH}" rx="3" fill="${BRAND.sun}"/>${shapesToSvg(lines)}</svg>`);
+}
+
 // A complete A4 sheet as an image: the untouched page artwork plus the watermark footer.
-export async function renderSheetImage(page:SourcePage,site:Address,options:{dpi:number;format:'webp'|'png';index?:number;count?:number}){
+export async function renderSheetImage(page:SourcePage,site:Address,options:{dpi:number;format:'webp'|'png';index?:number;count?:number;locked?:boolean}){
   const sheet=layoutSheet(page.width,page.height),px=options.dpi/72;
   const width=Math.round(sheet.width*px),height=Math.round(sheet.height*px);
   const artwork=await sharp(page.image).resize(Math.max(1,Math.round(sheet.placed.width*px)),Math.max(1,Math.round(sheet.placed.height*px)),{fit:'fill'}).flatten({background:'#ffffff'}).toBuffer();
-  const output=sharp({create:{width,height,channels:3,background:'#ffffff'}}).composite([
+  let output=sharp({create:{width,height,channels:3,background:'#ffffff'}}).composite([
     {input:artwork,left:Math.round(sheet.placed.x*px),top:Math.round(sheet.placed.y*px)},
     {input:sheetSvg(sheet,site,pageLabel(options.index??0,options.count??1),px),left:0,top:0}
   ]);
+  if(options.locked){
+    // The Entrello footer below the artwork stays sharp.
+    const plain=await output.png().toBuffer(),cut=Math.round(height*LOCKED_SHARP),footer=Math.round((sheet.footerY-A4.gap)*px);
+    const blurred=await sharp(plain).extract({left:0,top:cut,width,height:footer-cut}).blur(Math.max(6,10*px)).toBuffer();
+    output=sharp(plain).composite([{input:blurred,left:0,top:cut},{input:lockedSvg(sheet,px),left:0,top:0}]);
+  }
   return options.format==='png'?output.png({compressionLevel:9}).toBuffer():output.webp({quality:82}).toBuffer();
 }
 

@@ -52,6 +52,9 @@ export function renderFilename(title:string,kind:RenderKind){
 // Premium lessons: everyone may see the card and the on-screen preview of page 1; full-size pages, the PDF and
 // the guide need Premium (a full-size page 1 would print as well as the download).
 const teaser=(kind:RenderKind)=>kind==='card-1'||kind==='preview-1';
+// Without Premium, page 1 of a premium lesson is the protected copy: readable top third, blurred rest, 72 DPI.
+// It is stored as its own kind so it and the clear preview never stand in for each other.
+type StoredKind=RenderKind|'locked-1';
 // Sheet images: a published free lesson's file is kept for a few minutes, then checked again cheaply by its
 // fingerprint; a draft is checked every time. A premium lesson's file is never kept, so no cache hands it on.
 export function previewCache(render:{fingerprint:string;published:boolean;premium:boolean}){
@@ -71,14 +74,15 @@ export async function renderLessonFile(pool:Pool,store:ObjectStore,actor:string|
 async function renderLessonFileInner(pool:Pool,store:ObjectStore,actor:string|null,id:string,kind:RenderKind,limitKey:string,cached:string|null,note:(cache:'browser'|'stored'|'miss')=>void){
   const revision=await loadRevision(pool,actor,id),site=readSiteAddress();
   if(!revision.open&&!teaser(kind))throw new PremiumError(premiumMessages.lesson);
+  const locked=kind==='preview-1'&&!revision.open,storedKind:StoredKind=locked?'locked-1':kind;
   const pageNumber=kind.includes('-')?Number(kind.split('-')[1]):0;
   if(pageNumber&&!revision.pages.some(page=>page.number===pageNumber)) throw new ContentError('This page is not part of the lesson.',404);
   const source=pageNumber?revision.pages.filter(page=>page.number===pageNumber):revision.pages;
-  const fingerprint=createHash('sha256').update(JSON.stringify([RENDER_VERSION,kind,site,revision.pages.length,source.map(page=>[page.number,page.sha256,page.width,page.height]),kind==='guide'?guideOf(revision):kind==='pdf'?revision.title:''])).digest('hex');
+  const fingerprint=createHash('sha256').update(JSON.stringify([RENDER_VERSION,storedKind,site,revision.pages.length,source.map(page=>[page.number,page.sha256,page.width,page.height]),kind==='guide'?guideOf(revision):kind==='pdf'?revision.title:''])).digest('hex');
   const mimeType=kind==='pdf'||kind==='guide'?'application/pdf':kind.startsWith('page')?'image/png':'image/webp';
   const result={mimeType,filename:renderFilename(revision.title,kind),fingerprint,published:revision.published,premium:revision.premium};
   if(cached===fingerprint){note('browser');return {...result,bytes:null};}
-  const stored=(await withContentActor(pool,actor,client=>client.query('SELECT object_key FROM lesson_render WHERE revision_id=$1 AND kind=$2 AND fingerprint=$3',[id,kind,fingerprint]))).rows[0];
+  const stored=(await withContentActor(pool,actor,client=>client.query('SELECT object_key FROM lesson_render WHERE revision_id=$1 AND kind=$2 AND fingerprint=$3',[id,storedKind,fingerprint]))).rows[0];
   if(stored){try{const bytes=await store.get(stored.object_key);note('stored');return {...result,bytes};}catch{/* A missing object is rendered again below. */}}
   // Published revisions are a fixed, cached set, so the catalogue never hits this limit; it bounds
   // re-renders of drafts and private revisions, whose content can keep changing.
@@ -91,13 +95,13 @@ async function renderLessonFileInner(pool:Pool,store:ObjectStore,actor:string|nu
     const pages:SourcePage[]=await Promise.all(source.map(async page=>({image:await store.get(page.key),width:page.width,height:page.height})));
     if(kind==='pdf')return renderLessonPdf(pages,{title:revision.title},site);
     // Cards show a page about 300 pixels wide, so their copy is smaller than the preview and still sharp on dense screens.
-    return renderSheetImage(pages[0],site,{dpi:kind.startsWith('page')?200:kind.startsWith('card')?64:96,format:kind.startsWith('page')?'png':'webp',index:pageNumber-1,count:revision.pages.length});
+    return renderSheetImage(pages[0],site,{dpi:kind.startsWith('page')?200:kind.startsWith('card')?64:locked?72:96,format:kind.startsWith('page')?'png':'webp',index:pageNumber-1,count:revision.pages.length,locked});
   });
   const key=`renders/${id}/${randomUUID()}.${mimeType==='application/pdf'?'pdf':mimeType==='image/png'?'png':'webp'}`;
   try{
     await withContentActor(pool,actor,client=>client.query('SELECT reserve_render_object($1,$2)',[id,key]));
     await store.put(key,bytes,mimeType);
-    await withContentActor(pool,actor,client=>client.query('SELECT record_lesson_render($1,$2,$3,$4,$5,$6)',[id,kind,fingerprint,key,mimeType,bytes.length]));
+    await withContentActor(pool,actor,client=>client.query('SELECT record_lesson_render($1,$2,$3,$4,$5,$6)',[id,storedKind,fingerprint,key,mimeType,bytes.length]));
   }catch(error){log.warn('render.store_failed',{kind:family(kind),...(typeof error==='object'&&error&&'code' in error?{pg_code:String((error as {code:unknown}).code)}:{})});}
   return {...result,bytes};
 }

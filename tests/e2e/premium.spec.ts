@@ -52,6 +52,6 @@ test('free parent upgrades and cancels',async({page,request})=>{
 
   await main.getByRole('button',{name:'Cancel Premium'}).click();
   const dialog=page.getByRole('dialog',{name:'Cancel Premium?'});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Cancel Premium'}).click();
-  await expect(main.getByRole('status').filter({hasText:"Premium cancelled. You're on the free plan."})).toBeVisible();await expect(main.getByText('Free plan')).toBeVisible();
+  await expect(main.getByRole('status').filter({hasText:"Premium cancelled. You're on the free plan."})).toBeVisible();await expect(main.getByText('Free plan',{exact:true})).toBeVisible();
   await locked();
 });

@@ -58,6 +58,8 @@ test('a parent makes a path and plans lessons on a calendar with undo',async({pa
   await page.goto(pathHref(pathTitle,curated.pathId));await expect(main.getByRole('button',{name:'Adapt this path'})).toHaveCount(0);
   // Parents can't copy a path: the old adapt request is refused, so the parent makes their own with the same two lessons.
   const refused=await page.request.post('/api/my-paths',{headers:{origin:'http://127.0.0.1:3000'},data:{fromRevisionId:curated.revisionId}});expect(refused.status()).toBe(400);
+  // A parent's path is built from their library, so save the two lessons first.
+  for(const lesson of fixtures.lessons.slice(0,2))expect((await page.request.post('/api/library',{headers:{origin:'http://127.0.0.1:3000'},data:{kind:'lesson',id:lesson.revisionId}})).ok()).toBe(true);
   const adapted=await(await page.request.post('/api/my-paths',{headers:{origin:'http://127.0.0.1:3000'},data:{document:{title:pathTitle,description:'',subjectId:'science',ageMin:4,ageMax:9,goal:'',prerequisites:[],tags:['nature'],revisionIds:fixtures.lessons.slice(0,2).map(lesson=>lesson.revisionId)}}})).json();await page.goto(`/my-paths/${adapted.pathId}?notice=created`);await expect(page.getByRole('status').filter({hasText:'Your path is saved.'})).toBeVisible();
   await expect(page.locator('.adapted-note')).toHaveCount(0);
   await main.getByRole('button',{name:`Add “${titles[2]}”`}).click();

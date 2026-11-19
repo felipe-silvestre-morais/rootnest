@@ -90,6 +90,18 @@ describe('premium access on the server',()=>{
     expect(await open(alice,later.revisionId)).toBe(false);expect(await open(null,later.revisionId)).toBe(false);expect(await open(bob,later.revisionId)).toBe(true);
     await owner.query('UPDATE lesson SET premium=false WHERE id=$1',[later.lessonId]);
   });
+  it('free viewers get a protected page 1 of a premium lesson; Premium viewers get the clear one',async()=>{
+    const width=async(actor:string|null,revision:string)=>{const render=await renderLessonFile(pool,store,actor,revision,'preview-1',key(actor??'anon'),null);
+      return {fingerprint:render.fingerprint,width:(await sharp(render.bytes!).metadata()).width};};
+    const [anon,free_,paid,freeLesson]=await Promise.all([width(null,premium.revisionId),width(alice,premium.revisionId),width(bob,premium.revisionId),width(alice,free.revisionId)]);
+    // The protected copy is a different, smaller file (72 DPI against 96), so it never serves a Premium viewer or the other way round.
+    expect(anon.fingerprint).toBe(free_.fingerprint);expect(free_.fingerprint).not.toBe(paid.fingerprint);
+    expect(free_.width).toBeLessThan(paid.width!);expect(freeLesson.width).toBe(paid.width);
+    // Asking again serves the stored protected copy, not the Premium one stored for the same page.
+    expect((await width(alice,premium.revisionId)).fingerprint).toBe(free_.fingerprint);
+    const kinds=(await owner.query("SELECT kind FROM lesson_render WHERE revision_id=$1 AND kind IN ('preview-1','locked-1') ORDER BY kind",[premium.revisionId])).rows.map(row=>row.kind);
+    expect(kinds).toEqual(['locked-1','preview-1']);
+  });
   it('premium previews are not publicly cacheable',async()=>{
     const render=await renderLessonFile(pool,store,null,premium.revisionId,'preview-1',key('anon'),null);
     expect(render.premium).toBe(true);expect(previewCache(render)['Cache-Control']).toBe('private, no-store');
