@@ -44,15 +44,15 @@ What Entrello does for parents and staff, with links to the specs behind each pa
 
 | Home | Explore lessons |
 |---|---|
-| ![Entrello home page with a search box and lesson and path tabs](../screenshots/home.png) | ![Explore showing Geography lesson cards made by Entrello and by parents](../screenshots/explore-lessons.png) |
+| ![Entrello home page with a search box and lesson and path tabs](../screenshots/home.png) | ![Explore showing Geography lesson cards with previews of their printable sheets](../screenshots/explore-lessons.png) |
 
 | Lesson page | Related lessons and paths |
 |---|---|
-| ![A lesson page with its A4 sheet, share, save and plan buttons, and tags](../screenshots/lesson.png) | ![The learning path containing a lesson, and a You might also like row](../screenshots/lesson-related.png) |
+| ![A lesson page with its A4 sheet, share, save and plan buttons, and tags](../screenshots/lesson.png) | ![A You might also like row of related lessons](../screenshots/lesson-related.png) |
 
 | Learning paths | A learning path |
 |---|---|
-| ![Learning path cards with stacked lesson previews](../screenshots/paths.png) | ![A learning path with its goal and ordered lessons](../screenshots/path.png) |
+| ![Learning path cards with illustrations and numbered steps](../screenshots/paths.png) | ![A learning path with its goal and ordered lessons](../screenshots/path.png) |
 
 <img src="../screenshots/lesson-mobile.png" alt="The lesson page on a phone" width="280">
 

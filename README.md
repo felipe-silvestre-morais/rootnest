@@ -12,7 +12,7 @@ Parents browse lessons by age and subject, print them as A4 sheets, and follow l
 
 | Explore lessons | A learning path |
 |---|---|
-| ![Lesson cards filtered to Geography, made by editors and by parents](docs/screenshots/explore-lessons.png) | ![A maths learning path with four short lessons for ages 3–5](docs/screenshots/path.png) |
+| ![Geography lesson cards, each showing a preview of its printable sheet](docs/screenshots/explore-lessons.png) | ![A Geography learning path with six lessons for ages 3–13](docs/screenshots/path.png) |
 
 > **Status:** a working product in private-beta preparation. Hosting, payments and real lesson artwork are still to come. See [Roadmap](#roadmap).
 
